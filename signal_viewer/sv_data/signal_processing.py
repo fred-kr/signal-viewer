@@ -1,5 +1,3 @@
-# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
-
 """
 Filters and standardization applied to a section's signal, and the ready-made cleaning pipelines.
 
@@ -49,8 +47,8 @@ def signal_filter(
         highcut=highcut,
         method=method,
         order=order,
-        window_size=window_size,  # pyright: ignore[reportArgumentType]
-        powerline=powerline,  # pyright: ignore[reportArgumentType]
+        window_size=window_size,
+        powerline=powerline,
         show=show,
     )
     return np.asarray(out, dtype=np.float64)

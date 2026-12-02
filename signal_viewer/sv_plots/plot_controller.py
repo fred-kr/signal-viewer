@@ -1,5 +1,3 @@
-# pyright: reportOptionalMemberAccess=false
-
 """`PlotController`: the two linked pyqtgraph plots of the Graph page (signal with peaks above, rate below)."""
 
 from collections.abc import Sequence
