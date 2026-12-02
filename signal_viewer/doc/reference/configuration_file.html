@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configuration file - SignalViewer User Guide</title>
+<link rel="stylesheet" href="../stylesheet.css">
+</head>
+<body>
+
+<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Configuration file</p>
+
+<h1>Configuration file</h1>
+
+<p>A configuration file is a JSON file that holds one processing configuration: the filter steps, the
+standardization, the peak detection method with its parameters, and the rate settings. This page describes format
+version 1 (current as of December 2026) for readers who write, edit or check such a file by hand or with a
+script. To create, export and import configurations in the application, see
+<a href="../user_guide/configurations.html">Configurations</a>.</p>
+
+<p>The same format is used in three places: the files written by <b>Export</b>, the files of your own
+configurations in the <a href="#library">library folder</a>, and the <code>configurations/</code> members of a
+<a href="project_file.html">project file</a>.</p>
+
+<h2 id="example"><a name="example"></a>A complete file</h2>
+
+<p>The ECG NeuroKit template with the powerline filter changed from 50 to 60 Hz. Save it as a <code>.json</code>
+file and it imports without findings.</p>
+
+<pre id="example-configuration">{
+  "format": "signal-viewer/processing-configuration",
+  "format_version": 1,
+  "id": "0f3c9a5e7b1d4c2e9a6f8d2b4e7c1a35",
+  "name": "ECG NeuroKit, 60 Hz mains",
+  "description": "Zebrafish ECG recorded in the US lab",
+  "based_on": "template.ecg_neurokit",
+  "created": "2026-12-02T18:20:11+00:00",
+  "modified": "2026-12-02T18:42:03+00:00",
+  "environment": {
+    "python": "3.14.10",
+    "signal_viewer": "0.4.2",
+    "neurokit2": "0.3.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "polars": "2.2.0",
+    "wfdb": "5.15.0"
+  },
+  "processing": {
+    "filters": [
+      {"method": "butterworth", "lowcut": 0.5, "highcut": null, "order": 5},
+      {"method": "powerline", "powerline": 60.0}
+    ],
+    "standardization": null
+  },
+  "peak_detection": {
+    "method": "neurokit",
+    "parameters": {
+      "smoothwindow": 0.01,
+      "avgwindow": 0.75,
+      "gradthreshweight": 1.5,
+      "minlenweight": 0.3,
+      "mindelay": 0.3
+    }
+  },
+  "rate": {
+    "method": "rolling_window",
+    "window_length": 60,
+    "step": 10,
+    "incomplete_windows": "drop"
+  }
+}</pre>
+
+<h2 id="fields"><a name="fields"></a>Top-level fields</h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Required</th><th>Meaning</th></tr>
+    <tr><td><code>format</code></td><td>string</td><td>yes</td><td>Always <code>"signal-viewer/processing-configuration"</code>. Any other value is an error.</td></tr>
+    <tr><td><code>format_version</code></td><td>integer</td><td>yes</td><td><code>1</code>. A higher number than the application knows is an error.</td></tr>
+    <tr><td><code>id</code></td><td>string</td><td>no</td><td>Identifies the configuration in the library. Missing: a new id is assigned (warning). An id that exists in the library is replaced by a new one on import, so an import never overwrites. Ids starting with <code>template.</code> are the built-in templates.</td></tr>
+    <tr><td><code>name</code></td><td>string</td><td>no, default <code>"Unnamed configuration"</code></td><td>Name shown in the dropdown. A name that is taken gets a counter on import: <code>ECG NeuroKit, 60 Hz mains (2)</code>.</td></tr>
+    <tr><td><code>description</code></td><td>string</td><td>no, default <code>""</code></td><td>Free text shown in the tooltip.</td></tr>
+    <tr><td><code>based_on</code></td><td>string or null</td><td>no, default <code>null</code></td><td>Id of the template the configuration was derived from. Informational.</td></tr>
+    <tr><td><code>created</code>, <code>modified</code></td><td>string</td><td>no</td><td>ISO 8601 time in UTC. <code>modified</code> is set on every save in the application.</td></tr>
+    <tr><td><code>environment</code></td><td>object</td><td>no</td><td>Versions of Python and of the packages that compute results, at the last save. Versions that differ from the running ones are reported as a note; nothing is changed.</td></tr>
+    <tr><td><code>processing</code></td><td>object</td><td>no</td><td><code>filters</code> and <code>standardization</code>, see below. Missing: no filtering, no standardization.</td></tr>
+    <tr><td><code>peak_detection</code></td><td>object</td><td>yes</td><td><code>method</code> and <code>parameters</code>, see below.</td></tr>
+    <tr><td><code>rate</code></td><td>object</td><td>no</td><td>See below. Missing: the defaults are used (warning).</td></tr>
+</table>
+
+<h2 id="filters"><a name="filters"></a><code>processing.filters</code>: the filter steps</h2>
+
+<p>A list of steps, applied in order, each to the outcome of the one before. An empty list means the signal is not
+filtered. Every step has a <code>method</code> and only the parameters that method uses.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th><code>method</code></th><th>Shown as</th><th>Parameters</th></tr>
+    <tr><td><code>butterworth</code></td><td>Butterworth</td><td><code>lowcut</code>, <code>highcut</code>, <code>order</code></td></tr>
+    <tr><td><code>butterworth_ba</code></td><td>ButterworthLegacy</td><td><code>lowcut</code>, <code>highcut</code>, <code>order</code></td></tr>
+    <tr><td><code>butterworth_zi</code></td><td>ButterworthZI</td><td><code>lowcut</code>, <code>highcut</code>, <code>order</code></td></tr>
+    <tr><td><code>bessel</code></td><td>Bessel</td><td><code>lowcut</code>, <code>highcut</code>, <code>order</code></td></tr>
+    <tr><td><code>fir</code></td><td>FIR</td><td><code>lowcut</code>, <code>highcut</code>, <code>window_size</code></td></tr>
+    <tr><td><code>savgol</code></td><td>SavGol</td><td><code>order</code>, <code>window_size</code></td></tr>
+    <tr><td><code>powerline</code></td><td>Powerline</td><td><code>powerline</code></td></tr>
+</table>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Parameter</th><th>Type</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
+    <tr><td><code>lowcut</code></td><td>number or null</td><td>0.5</td><td>0 to 100000</td><td>Lower cutoff in Hz. <code>null</code> or 0: no lower cutoff.</td></tr>
+    <tr><td><code>highcut</code></td><td>number or null</td><td>8.0</td><td>0 to 100000</td><td>Upper cutoff in Hz. <code>null</code> or 0: no upper cutoff.</td></tr>
+    <tr><td><code>order</code></td><td>integer</td><td>3</td><td>1 to 10</td><td>Filter order; for <code>savgol</code> the polynomial degree.</td></tr>
+    <tr><td><code>window_size</code></td><td>integer or <code>"default"</code></td><td>100</td><td>5 to 1000000</td><td>Window length in samples. <code>"default"</code> lets neurokit2 choose (about a third of a second).</td></tr>
+    <tr><td><code>powerline</code></td><td>number</td><td>50.0</td><td>0 to 100000</td><td>Mains frequency in Hz.</td></tr>
+</table>
+
+<h2 id="standardization"><a name="standardization"></a><code>processing.standardization</code></h2>
+
+<p><code>null</code> for no standardization, or an object:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td><code>method</code></td><td>string</td><td><code>"std"</code> (ZScore: mean and standard deviation) or <code>"mad"</code> (ZScoreRobust: median and median absolute deviation).</td></tr>
+    <tr><td><code>window_size</code></td><td>integer or null</td><td>Length of the rolling window in samples, 5 to 999999. <code>null</code>: over the whole section. Ignored for <code>"mad"</code>.</td></tr>
+</table>
+
+<h2 id="detection"><a name="detection"></a><code>peak_detection</code></h2>
+
+<p><code>method</code> is one of the values below. <code>parameters</code> holds the parameters of that method;
+methods without parameters take an empty object or none. Meaning, unit and effect of each parameter are in the
+<a href="dock_parameters.html#peak-detection">Parameter Inputs reference</a>.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th><code>method</code></th><th>Shown as</th><th>Parameters: default (range)</th></tr>
+    <tr><td><code>local_maxima</code>, <code>local_minima</code></td><td>LocalMaxima, LocalMinima</td><td><code>search_radius</code>: 111 (1 to 10000), samples</td></tr>
+    <tr><td><code>ppg_elgendi</code></td><td>PPG_Elgendi</td><td><code>peakwindow</code>: 0.111 (0.05 to 5), <code>beatwindow</code>: 0.667 (0.1 to 5), <code>beatoffset</code>: 0.02 (0 to 1), <code>mindelay</code>: 0.3 (0 to 10)</td></tr>
+    <tr><td><code>neurokit</code></td><td>ECG_NeuroKit</td><td><code>smoothwindow</code>: 0.01 (0.01 to 10), <code>avgwindow</code>: 0.75 (0.01 to 10), <code>gradthreshweight</code>: 1.5 (0.1 to 10), <code>minlenweight</code>: 0.3 (0.01 to 10), <code>mindelay</code>: 0.3 (0.01 to 10)</td></tr>
+    <tr><td><code>emrich2023</code></td><td>ECG_Emrich_2023</td><td><code>window_seconds</code>: 2.0 (1 to 100), <code>window_overlap</code>: 0.5 (0.01 to 1), <code>accelerated</code>: true (true or false)</td></tr>
+    <tr><td><code>gamboa2008</code></td><td>ECG_Gamboa_2008</td><td><code>tol</code>: 0.002 (0.001 to 0.01)</td></tr>
+    <tr><td><code>promac</code></td><td>ECG_Promac</td><td><code>threshold</code>: 0.33 (0 to 1), <code>gaussian_sd</code>: 100 (0 to 100000), ms</td></tr>
+    <tr><td><code>wfdb_xqrs</code></td><td>ECG_XQRS</td><td><code>search_radius</code>: 90 (5 to 99999), <code>peak_dir</code>: <code>"up"</code> (<code>"up"</code>, <code>"down"</code>, <code>"both"</code>, <code>"compare"</code>), <code>min_peak_distance</code>: 10 (0 to 100000)</td></tr>
+    <tr><td><code>pantompkins</code>, <code>hamilton2002</code>, <code>martinez2004</code>, <code>christov2004</code>, <code>nabian2018</code>, <code>engzee2012</code>, <code>manikandan2012</code>, <code>elgendi2010</code>, <code>kalidas2017</code>, <code>rodrigues2021</code></td><td>ECG_PanTompkins_1985, ECG_Hamilton_2002, ECG_Martinez_2004, ECG_Christov_2004, ECG_Nabian_2018, ECG_EngzeeMod_2012, ECG_Manikandan_2012, ECG_Elgendi_2010, ECG_Kalidas_2017, ECG_Rodrigues_2021</td><td>none</td></tr>
+</table>
+
+<h2 id="rate"><a name="rate"></a><code>rate</code></h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
+    <tr><td><code>method</code></td><td>string</td><td><code>"rolling_window"</code></td><td><code>"rolling_window"</code>, <code>"instantaneous"</code></td><td>Peaks counted per window, or one value per sample from the peak intervals.</td></tr>
+    <tr><td><code>window_length</code></td><td>integer</td><td>60</td><td>1 to 10000</td><td>Length of a window in seconds. Rolling window only.</td></tr>
+    <tr><td><code>step</code></td><td>integer</td><td>10</td><td>1 to 600</td><td>Seconds between the starts of consecutive windows. Rolling window only.</td></tr>
+    <tr><td><code>incomplete_windows</code></td><td>string</td><td><code>"drop"</code></td><td><code>"drop"</code>, <code>"approximate"</code>, <code>"repeat_last"</code></td><td>What happens to the shorter windows at the end of a section.</td></tr>
+</table>
+
+<h2 id="check"><a name="check"></a>The compatibility check</h2>
+
+<p>Every configuration is checked when it is read: on import, for each file of the library when the application
+starts, and for each configuration inside a project. The check exists because a file can outlive the version that
+wrote it: methods and parameters may have been renamed, removed or given other limits since.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Severity</th><th>Condition</th><th>Effect</th></tr>
+    <tr><td>Error</td><td>Not a JSON object, wrong <code>format</code>, <code>format_version</code> newer than the application</td><td rowspan="3">The configuration is not usable. Import is refused. A library file is skipped and left on disk. In a project, the section is opened without its configuration (see <a href="project_file.html#findings">Project file</a>).</td></tr>
+    <tr><td>Error</td><td>A filter, standardization, detection or rate method, or another listed value, that does not exist in this version</td></tr>
+    <tr><td>Error</td><td>A value of the wrong type; <code>peak_detection.method</code> missing</td></tr>
+    <tr><td>Warning</td><td>A field that does not exist in this version</td><td>The field is ignored.</td></tr>
+    <tr><td>Warning</td><td>A parameter of the method is missing</td><td>The default of this version is used.</td></tr>
+    <tr><td>Warning</td><td>A value outside the range of this version</td><td>The value is moved to the nearest limit.</td></tr>
+    <tr><td>Note</td><td><code>environment</code> names other package versions than the running ones</td><td>None. Results can differ slightly between versions of the numerical libraries.</td></tr>
+</table>
+
+<p>Each finding names the field and says what was done. Three examples as they appear in the report:</p>
+
+<pre>Error: peak_detection.method: The peak detection method 'nonexistent' does not exist in this version.
+Warning: processing.filters[0].order: 99 is above the maximum and was changed to 10.
+Warning: processing.filters[0].zzz: This field does not exist in this version and is ignored.</pre>
+
+<p>On import, errors are listed and nothing is imported. Warnings are listed with the question whether to import
+the adjusted configuration. Notes alone do not interrupt the import.</p>
+
+<h2 id="library"><a name="library"></a>Where your configurations are stored</h2>
+
+<p>Each of your configurations is one file named <code>&lt;id&gt;.json</code> in the library folder:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>System</th><th>Folder</th></tr>
+    <tr><td>Windows</td><td><code>%APPDATA%\QuackTech\SignalViewer\configurations</code></td></tr>
+    <tr><td>macOS</td><td><code>~/Library/Application Support/QuackTech/SignalViewer/configurations</code></td></tr>
+    <tr><td>Linux</td><td><code>~/.local/share/QuackTech/SignalViewer/configurations</code></td></tr>
+</table>
+
+<p>Set the environment variable <code>SIGNAL_VIEWER_CONFIG_DIR</code> to use another folder, for example one shared
+by a lab. The folder is read once when the application starts. Files that fail the check with an error are skipped,
+stay on disk and are named in one message of the <a href="dock_log.html">Status Log</a>. The templates are part of
+the application and have no file. <code>--reset-settings</code> does not delete the library.</p>
+
+<h2 id="limits"><a name="limits"></a>What a configuration does not hold</h2>
+
+<ul>
+    <li>The sampling rate. Parameters given in samples (<code>window_size</code>, <code>search_radius</code>,
+        <code>min_peak_distance</code>) fit one sampling rate only; adjust them for recordings with another.</li>
+    <li>Manual peak edits, section bounds and results. These belong to one recording and are stored in a
+        <a href="project_file.html">project file</a>, next to the configuration of each section.</li>
+</ul>
+
+</body>
+</html>

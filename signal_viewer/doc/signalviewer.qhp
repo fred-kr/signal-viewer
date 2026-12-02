@@ -22,10 +22,18 @@
                     <section title="Lock and unlock" ref="user_guide/sections.html#lock"/>
                     <section title="Channels" ref="user_guide/sections.html#channels"/>
                 </section>
+                <section title="Configurations" ref="user_guide/configurations.html">
+                    <section title="Templates" ref="user_guide/configurations.html#templates"/>
+                    <section title="Make your own configuration" ref="user_guide/configurations.html#create"/>
+                    <section title="Edit, rename, delete" ref="user_guide/configurations.html#edit"/>
+                    <section title="Export and import" ref="user_guide/configurations.html#export"/>
+                    <section title="Compatibility report" ref="user_guide/configurations.html#report"/>
+                </section>
                 <section title="Preprocessing the signal" ref="user_guide/preprocessing.html">
-                    <section title="Pipelines" ref="user_guide/preprocessing.html#pipeline"/>
-                    <section title="Custom filter" ref="user_guide/preprocessing.html#filter"/>
+                    <section title="Filter steps" ref="user_guide/preprocessing.html#steps"/>
+                    <section title="Filter methods" ref="user_guide/preprocessing.html#filter"/>
                     <section title="Standardization" ref="user_guide/preprocessing.html#standardization"/>
+                    <section title="Pipelines of earlier versions" ref="user_guide/preprocessing.html#former"/>
                 </section>
                 <section title="Detecting and editing peaks" ref="user_guide/peak_detection.html">
                     <section title="Detection methods" ref="user_guide/peak_detection.html#methods"/>
@@ -37,6 +45,12 @@
                     <section title="Result tables" ref="user_guide/results.html#tables"/>
                     <section title="Result plot" ref="user_guide/results.html#plot"/>
                     <section title="Export to Excel" ref="user_guide/results.html#export"/>
+                </section>
+                <section title="Projects" ref="user_guide/projects.html">
+                    <section title="Save a project" ref="user_guide/projects.html#save"/>
+                    <section title="Open a project" ref="user_guide/projects.html#open"/>
+                    <section title="Unsaved changes" ref="user_guide/projects.html#unsaved"/>
+                    <section title="Export the parts" ref="user_guide/projects.html#export"/>
                 </section>
             </section>
             <section title="Reference" ref="reference/main_window.html">
@@ -50,6 +64,8 @@
                 <section title="File Metadata dialog" ref="reference/dialog_metadata.html"/>
                 <section title="Settings" ref="reference/settings.html"/>
                 <section title="File formats" ref="reference/file_formats.html"/>
+                <section title="Configuration file" ref="reference/configuration_file.html"/>
+                <section title="Project file" ref="reference/project_file.html"/>
                 <section title="Command line flags" ref="reference/command_line.html"/>
             </section>
         </toc>
@@ -76,7 +92,14 @@
             <keyword name="Remove section" ref="user_guide/sections.html#remove"/>
             <keyword name="Section summary" ref="user_guide/sections.html#summary"/>
             <keyword name="Channel switcher" ref="user_guide/sections.html#channels"/>
-            <keyword name="Pipeline" ref="user_guide/preprocessing.html#pipeline"/>
+            <keyword name="Pipeline" ref="user_guide/preprocessing.html#former"/>
+            <keyword name="Configuration" ref="user_guide/configurations.html"/>
+            <keyword name="Template" ref="user_guide/configurations.html#templates"/>
+            <keyword name="Import configuration" ref="user_guide/configurations.html#import"/>
+            <keyword name="Export configuration" ref="user_guide/configurations.html#export"/>
+            <keyword name="Compatibility check" ref="reference/configuration_file.html#check"/>
+            <keyword name="Configuration file" ref="reference/configuration_file.html"/>
+            <keyword name="Filter steps" ref="user_guide/preprocessing.html#steps"/>
             <keyword name="Filter" ref="user_guide/preprocessing.html#filter"/>
             <keyword name="Butterworth" ref="user_guide/preprocessing.html#filter"/>
             <keyword name="Powerline" ref="user_guide/preprocessing.html#filter"/>
@@ -97,6 +120,8 @@
             <keyword name="Find peaks in selection" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Remove peaks in selection" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Manual edits" ref="user_guide/peak_detection.html#edit"/>
+            <keyword name="Manual edit warning" ref="user_guide/peak_detection.html#edit-warning"/>
+            <keyword name="Update Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rolling window" ref="user_guide/results.html#rate"/>
             <keyword name="Instantaneous rate" ref="user_guide/results.html#rate"/>
@@ -110,6 +135,14 @@
             <keyword name="Save to Excel" ref="user_guide/results.html#export"/>
             <keyword name="group_var" ref="user_guide/results.html#export"/>
             <keyword name="Copy to clipboard" ref="user_guide/results.html#tables"/>
+            <keyword name="Project" ref="user_guide/projects.html"/>
+            <keyword name="Save project" ref="user_guide/projects.html#save"/>
+            <keyword name="Open project" ref="user_guide/projects.html#open"/>
+            <keyword name="Unsaved changes" ref="user_guide/projects.html#unsaved"/>
+            <keyword name="Session state" ref="user_guide/projects.html#export"/>
+            <keyword name="Raw data export" ref="user_guide/projects.html#export"/>
+            <keyword name="Project file" ref="reference/project_file.html"/>
+            <keyword name="svproj" ref="reference/project_file.html"/>
             <keyword name="Keyboard shortcuts" ref="reference/main_window.html#shortcuts"/>
             <keyword name="Menus" ref="reference/main_window.html#menus"/>
             <keyword name="Toolbars" ref="reference/main_window.html#toolbars"/>
@@ -123,7 +156,7 @@
             <keyword name="Click radius" ref="reference/settings.html"/>
             <keyword name="Float precision" ref="reference/settings.html"/>
             <keyword name="Text file separator" ref="reference/settings.html"/>
-            <keyword name="Rate computation method" ref="reference/settings.html"/>
+            <keyword name="Rate computation method" ref="user_guide/results.html#rate"/>
             <keyword name="Command line" ref="reference/command_line.html"/>
             <keyword name="Debug log" ref="reference/command_line.html"/>
             <keyword name="Reset settings" ref="reference/command_line.html"/>

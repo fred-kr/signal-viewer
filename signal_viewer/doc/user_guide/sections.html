@@ -61,9 +61,9 @@ locked sections have results on the <a href="results.html">Results page</a> and 
 <p>Locking needs at least three peaks; with fewer an error message explains why nothing happened.</p>
 
 <p><b>Unlock Section</b> makes a locked section editable again. Its previous result is kept until the next processing
-step or peak edit, so unlocking and locking again without changes is harmless. Changing the
-<a href="../reference/settings.html">rate computation method</a> does not touch locked sections either: unlock and
-lock again to recompute them with the new method.</p>
+step or peak edit, so unlocking and locking again without changes is harmless. A locked section also keeps its
+<a href="results.html#rate">rate settings</a>: unlock it, press <b>Update Rate</b> and lock it again to compute its
+result with other ones.</p>
 
 <h2 id="remove"><a name="remove"></a>Remove a section</h2>
 
@@ -74,9 +74,9 @@ are renumbered, so <i>Section 003</i> becomes <i>Section 002</i> when 002 is del
 <h2 id="summary"><a name="summary"></a>Section summary</h2>
 
 <p><b>Show Section Summary</b> (command bar or context menu) opens a dialog with the section's name, size in samples,
-sampling rate, first and last row in the file, the number of peaks, and the full processing history: the pipeline
-or filters applied with their parameters, the standardization, the detection method and its parameters, and the
-rate computation method. Hovering a section in the list shows a shorter version of the same as a tooltip.</p>
+sampling rate, first and last row in the file, the number of peaks, and the full processing history: the name of
+the configuration, the filter steps with their parameters, the standardization, the detection method and its
+parameters, and the rate settings. Hovering a section in the list shows a shorter version of the same as a tooltip.</p>
 
 <h2 id="channels"><a name="channels"></a>Channels</h2>
 
@@ -86,7 +86,8 @@ channel has its own base section and its own list of sections, and switching bac
 them. The channel is part of every section's name, e.g. <i>Section 001 (ECG)</i>.</p>
 
 <p>The Excel export writes the sections of every loaded channel, in one workbook or one per channel; see
-<a href="results.html#export">Export to Excel</a>. If the info channel of the file is itself selected as the channel
+<a href="results.html#export">Export to Excel</a>. A <a href="projects.html">project file</a> stores every loaded
+channel with its sections. If the info channel of the file is itself selected as the channel
 to edit, that channel has no info channel.</p>
 
 <p class="nav">Next: <a href="preprocessing.html">Preprocessing the signal</a></p>

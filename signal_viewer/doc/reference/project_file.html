@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project file - SignalViewer User Guide</title>
+<link rel="stylesheet" href="../stylesheet.css">
+</head>
+<body>
+
+<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Project file</p>
+
+<h1>Project file</h1>
+
+<p>A project file (<code>.svproj</code>) holds one analysis completely: the raw data of the channels that were
+loaded, every section with its processed signal and peaks, the manual peak edits, the configuration each section
+was processed with, and the results of locked sections. This page describes format version 1 (current as of
+December 2026) for readers who want to read a project outside the application or understand the report shown when
+one is opened. To save and open projects in the application, see
+<a href="../user_guide/projects.html">Projects</a>.</p>
+
+<p>A project file is a ZIP archive. Its members are JSON files, which describe the analysis, and Apache Arrow IPC
+files, which hold the numbers. Any unzip tool lists them (rename the file to <code>.zip</code> if the tool insists),
+and Python or R read them without SignalViewer:</p>
+
+<pre id="example-read">import io
+import json
+import zipfile
+
+import polars as pl
+
+with zipfile.ZipFile("fish_07.svproj") as project:
+    header = json.loads(project.read("project.json"))
+    session = json.loads(project.read("session.json"))
+    print(header["source_file"]["name"], "at", header["metadata"]["sampling_rate"], "Hz")
+
+    for channel in session["channels"]:
+        for number, section in enumerate(channel["sections"], start=1):
+            frame = pl.read_ipc(io.BytesIO(project.read(section["frame"])))
+            configuration = json.loads(project.read(section["configuration"]))
+            edits = section["manual_peak_edits"]
+            print(
+                f"{channel['column']} section {number}: rows {section['bounds'][0]} to {section['bounds'][1]}, "
+                f"{frame['is_peak'].sum()} peaks ({len(edits['added'])} added, {len(edits['removed'])} removed), "
+                f"configuration '{configuration['name']}'"
+            )
+            if section["locked"]:
+                rate = pl.read_ipc(io.BytesIO(project.read(section["rate_result"])))
+                print(f"  locked, mean rate {rate['rate_bpm'].mean():.1f} per minute in {rate.height} windows")</pre>
+
+<p>Output for the project used as the example on this page: a 60 s test recording at 100 Hz whose <code>ECG</code>
+column is a 1.5 Hz sine, with two sections of 30 s. The first one has a peak added by hand and is locked.</p>
+
+<pre id="example-read-output">fish_07.csv at 100 Hz
+ECG section 1: rows 0 to 2999, 46 peaks (1 added, 0 removed), configuration 'Local maxima, 0.3 s radius'
+  locked, mean rate 91.2 per minute in 5 windows
+ECG section 2: rows 3000 to 5999, 45 peaks (0 added, 0 removed), configuration 'Local maxima, 0.3 s radius'</pre>
+
+<p>The example needs Python 3.10 or later and the <code>polars</code> package. It assumes that every section has a
+<code>frame</code> and a <code>configuration</code>; both can be <code>null</code>, see the
+<a href="#session">section fields</a>.</p>
+
+<h2 id="layout"><a name="layout"></a>The archive holds one member per channel, section and result</h2>
+
+<pre id="example-layout">project.json                      where the data came from, sampling rate, columns of the recording
+session.json                      channels, sections, manual peak edits, and the names of the members below
+data/ch00.arrow                   raw data of the first channel
+configurations/ch00_s001.json     configuration of section 1 of the first channel
+configurations/ch00_s002.json
+sections/ch00_s001.arrow          processed signal and peaks of section 1
+sections/ch00_s002.arrow
+results/ch00_s001_peaks.arrow     result tables of section 1, which is locked
+results/ch00_s001_rate.arrow</pre>
+
+<ul>
+    <li>Member names are generated: <code>ch00</code> is the first channel in <code>session.json</code>,
+        <code>s001</code> its first section. Column names never appear in a member name, so any column name is
+        safe. Always take member names from <code>session.json</code> instead of building them.</li>
+    <li>The Arrow members are compressed with zstd inside the Arrow format. The ZIP stores them as they are, so
+        nothing is compressed twice.</li>
+    <li>A save writes the whole archive to <code>&lt;name&gt;.svproj.tmp</code> and then replaces the project file
+        with it. A save that fails (full disk, crash) leaves the previous file intact.</li>
+</ul>
+
+<h2 id="project"><a name="project"></a><code>project.json</code> describes the recording</h2>
+
+<pre id="example-project-json">{
+  "format": "signal-viewer/project",
+  "format_version": 1,
+  "saved": "2026-12-02T19:48:39+00:00",
+  "environment": {
+    "python": "3.14.10",
+    "signal_viewer": "0.4.2",
+    "neurokit2": "0.3.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "polars": "2.2.0",
+    "wfdb": "5.15.0"
+  },
+  "source_file": {
+    "name": "fish_07.csv",
+    "path": "D:/recordings/fish_07.csv",
+    "relative_path": "fish_07.csv",
+    "size_bytes": 263103
+  },
+  "metadata": {
+    "sampling_rate": 100,
+    "info_column": "temperature",
+    "columns": {
+      "time": "Float64",
+      "ECG": "Float64",
+      "temperature": "Float64"
+    }
+  }
+}</pre>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td><code>format</code></td><td>string</td><td>Always <code>"signal-viewer/project"</code>.</td></tr>
+    <tr><td><code>format_version</code></td><td>integer</td><td><code>1</code>. A project with a higher number than the application knows is not opened.</td></tr>
+    <tr><td><code>saved</code></td><td>string</td><td>Time of the save, ISO 8601 in UTC.</td></tr>
+    <tr><td><code>environment</code></td><td>object</td><td>Versions of Python and of the packages that compute results, at the time of the save.</td></tr>
+    <tr><td><code>source_file.name</code></td><td>string</td><td>File name of the recording.</td></tr>
+    <tr><td><code>source_file.path</code></td><td>string</td><td>Absolute path of the recording when the project was saved.</td></tr>
+    <tr><td><code>source_file.relative_path</code></td><td>string or null</td><td>Path of the recording relative to the folder of the project. <code>null</code> when they were on different drives.</td></tr>
+    <tr><td><code>source_file.size_bytes</code></td><td>integer or null</td><td>Size of the recording, to notice that it was replaced.</td></tr>
+    <tr><td><code>metadata.sampling_rate</code></td><td>integer</td><td>Samples per second. Required, greater than 0.</td></tr>
+    <tr><td><code>metadata.info_column</code></td><td>string or null</td><td>Column of the recording used as info channel.</td></tr>
+    <tr><td><code>metadata.columns</code></td><td>object</td><td>Every column of the recording with the name of its polars data type. The numeric ones are the channels the application offers.</td></tr>
+</table>
+
+<p>The recording is looked for at <code>path</code>, then at <code>relative_path</code> next to the project, then
+by <code>name</code> next to the project. It is only needed for channels the project does not hold. The header of
+an EDF recording, shown in the File Metadata dialog, is not stored: it is read from the recording when that is
+found.</p>
+
+<h2 id="session"><a name="session"></a><code>session.json</code> describes channels and sections</h2>
+
+<pre id="example-session-json">{
+  "format": "signal-viewer/session",
+  "format_version": 1,
+  "active": {"channel": "ECG", "section": 2},
+  "channels": [
+    {
+      "column": "ECG",
+      "signal": "ecg",
+      "info": "temperature",
+      "data": "data/ch00.arrow",
+      "sections": [
+        {
+          "bounds": [0, 2999],
+          "locked": true,
+          "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
+          "peaks_detected": true,
+          "manual_peak_edits": {"added": [3], "removed": []},
+          "configuration": "configurations/ch00_s001.json",
+          "frame": "sections/ch00_s001.arrow",
+          "peaks": "results/ch00_s001_peaks.arrow",
+          "rate_result": "results/ch00_s001_rate.arrow"
+        },
+        {
+          "bounds": [3000, 5999],
+          "locked": false,
+          "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
+          "peaks_detected": true,
+          "manual_peak_edits": {"added": [], "removed": []},
+          "configuration": "configurations/ch00_s002.json",
+          "frame": "sections/ch00_s002.arrow",
+          "peaks": null,
+          "rate_result": null
+        }
+      ]
+    }
+  ]
+}</pre>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td><code>active.channel</code></td><td>string</td><td>Column of the channel that was being edited.</td></tr>
+    <tr><td><code>active.section</code></td><td>integer</td><td>Active section of that channel: 0 is the base section (the whole channel), 1 the first entry of <code>sections</code>.</td></tr>
+    <tr><td><code>channels[].column</code></td><td>string</td><td>Name of the column in the recording.</td></tr>
+    <tr><td><code>channels[].signal</code>, <code>info</code></td><td>string, string or null</td><td>Names of the signal and info column inside the Arrow members: the column names in lower case with special characters replaced.</td></tr>
+    <tr><td><code>channels[].data</code></td><td>member name</td><td>Raw data of the channel. Required: a project whose raw data cannot be read is not opened.</td></tr>
+</table>
+
+<p>Each entry of <code>sections</code>:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td><code>bounds</code></td><td>two integers</td><td>First and last row of the section in the channel, both included.</td></tr>
+    <tr><td><code>locked</code></td><td>boolean</td><td>Whether the section was locked. A locked section has both result members.</td></tr>
+    <tr><td><code>rate</code></td><td>object</td><td>Rate settings of the section, in the form of the <a href="configuration_file.html#rate"><code>rate</code> block of a configuration</a>. Present for every section, also one without a configuration.</td></tr>
+    <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection method of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
+    <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find Peaks in Selection count as added.</td></tr>
+    <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings. <code>null</code> for a section that was never run or was reset.</td></tr>
+    <tr><td><code>frame</code></td><td>member name or null</td><td>Processed signal and peaks. <code>null</code> for a section nothing was done to yet.</td></tr>
+    <tr><td><code>peaks</code>, <code>rate_result</code></td><td>member name or null</td><td>Result tables of a locked section, else <code>null</code>.</td></tr>
+</table>
+
+<p>The configuration and the list of manual edits say how a section got into its state. With them, the raw data and
+the same package versions, the processed signal and the peaks can be computed again; the project stores them anyway,
+so that opening it does not depend on that.</p>
+
+<h2 id="arrow"><a name="arrow"></a>The Arrow members hold the numbers</h2>
+
+<p>Columns of the example project. <code>ecg</code> and <code>temperature</code> are the <code>signal</code> and
+<code>info</code> names of the channel.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Member</th><th>Rows</th><th>Columns</th></tr>
+    <tr><td><code>data/ch00.arrow</code></td><td>One per sample of the recording</td><td><code>index</code> (Int32, row in the recording, from 0), <code>ecg</code> (the raw signal, as read), <code>temperature</code> (the info column; absent when the channel has none).</td></tr>
+    <tr><td><code>sections/ch00_s001.arrow</code></td><td>One per sample of the section, in order</td><td><code>ecg_processed</code> (signal after filtering and standardization), <code>is_peak</code> (Int8: 1 at a peak), <code>is_manual</code> (Int8: 1 at a peak added by hand, -1 where one was removed, else 0). Row <i>i</i> belongs to row <code>bounds[0] + i</code> of the data member.</td></tr>
+    <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak Indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>global_index</code>, <code>temperature</code>.</td></tr>
+    <tr><td><code>results/ch00_s001_rate.arrow</code></td><td>One per rate window</td><td>The Calculated Rate table: <code>section_index</code>, <code>peaks_in_window</code>, <code>rows_in_window</code>, the statistics of the info column, <code>rate_bpm</code>.</td></tr>
+</table>
+
+<p>The result tables are described column by column in
+<a href="../user_guide/results.html#tables">Result tables</a>.</p>
+
+<h2 id="configuration"><a name="configuration"></a>The configuration members are configuration files</h2>
+
+<p>Each <code>configurations/</code> member has the format of an exported
+<a href="configuration_file.html">configuration file</a>, so extracting one gives a file that can be imported.
+Sections that were run with the same configuration each hold their own copy, because their rate settings can
+differ. The configuration of both sections of the example:</p>
+
+<pre id="example-configuration-member">{
+  "format": "signal-viewer/processing-configuration",
+  "format_version": 1,
+  "id": "0f3c9a5e7b1d4c2e9a6f8d2b4e7c1a35",
+  "name": "Local maxima, 0.3 s radius",
+  "description": "Test recording: a sine instead of an ECG",
+  "based_on": "template.ecg_neurokit",
+  "created": "2026-12-02T18:20:11+00:00",
+  "modified": "2026-12-02T18:42:03+00:00",
+  "environment": {
+    "python": "3.14.10",
+    "signal_viewer": "0.4.2",
+    "neurokit2": "0.3.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "polars": "2.2.0",
+    "wfdb": "5.15.0"
+  },
+  "processing": {
+    "filters": [
+      {"method": "butterworth", "lowcut": 0.5, "highcut": null, "order": 5},
+      {"method": "powerline", "powerline": 50.0}
+    ],
+    "standardization": null
+  },
+  "peak_detection": {
+    "method": "local_maxima",
+    "parameters": {"search_radius": 30}
+  },
+  "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"}
+}</pre>
+
+<h2 id="open"><a name="open"></a>Opening loads the stored state</h2>
+
+<p>Opening a project runs no filter and no peak detection. Processed signals, peaks and the result tables of locked
+sections are taken from the file, so a project opens identically in a later version, also when a method it used
+was changed or removed since. One thing is computed: the rate shown for a section that is not locked, from its
+stored peaks and rate settings, as after any peak edit.</p>
+
+<p>A project holds the channels that were loaded when it was saved. The other numeric columns of the recording stay
+in the channel list and are read from the recording when you switch to them. That fails with an error message when
+the recording is not found.</p>
+
+<h2 id="findings"><a name="findings"></a>Findings when a project is opened</h2>
+
+<p>Everything that could not be restored exactly is listed in one report. Errors mean the project is not opened and
+what was loaded before stays loaded.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Severity</th><th>Condition</th><th>Effect</th></tr>
+    <tr><td>Error</td><td>Not a ZIP archive; <code>project.json</code> or <code>session.json</code> missing or not readable; wrong <code>format</code>; <code>format_version</code> newer than the application</td><td rowspan="3">The project is not opened.</td></tr>
+    <tr><td>Error</td><td>The raw data member of a channel is missing or not readable</td></tr>
+    <tr><td>Error</td><td>No sampling rate, or no channel</td></tr>
+    <tr><td>Warning</td><td>The <code>frame</code> member of a section is missing, not readable, lacks a column or does not have one row per sample of <code>bounds</code></td><td>The section is restored with its bounds and rate settings only: raw signal, no peaks, no configuration, not locked.</td></tr>
+    <tr><td>Warning</td><td>A result member of a locked section is missing or not readable</td><td>The section is restored unlocked, with its signal and peaks. Lock it again to compute the result.</td></tr>
+    <tr><td>Warning</td><td><code>bounds</code> is not a range inside the channel</td><td>The section is skipped.</td></tr>
+    <tr><td>Warning</td><td>The configuration of a section fails the <a href="configuration_file.html#check">compatibility check</a> with an error</td><td>Signal, peaks and results of the section are loaded. The section has no usable configuration: to process it again, choose another one. The stored configuration is kept and written back unchanged when the project is saved, until the section is run or reset.</td></tr>
+    <tr><td>Warning</td><td>The compatibility check of a configuration gives warnings</td><td>As for an import: unknown fields ignored, missing parameters filled with defaults, values moved into range. The stored signal and peaks are not affected.</td></tr>
+    <tr><td>Warning</td><td>The <code>rate</code> of a section is not usable</td><td>The rate settings of the section's configuration are used, or the defaults when it has none.</td></tr>
+    <tr><td>Note</td><td>The recording was not found</td><td>The channels the project does not hold cannot be loaded. Everything stored opens normally.</td></tr>
+    <tr><td>Note</td><td>The recording has another size than when the project was saved</td><td>None. Channels read from it now may not match the stored ones.</td></tr>
+    <tr><td>Note</td><td><code>environment</code> names other package versions than the running ones</td><td>None.</td></tr>
+</table>
+
+<h2 id="limits"><a name="limits"></a>Limits</h2>
+
+<ul>
+    <li>A save rewrites the whole archive and runs on the main thread behind a wait cursor. Expect seconds for
+        recordings of several hundred MB.</li>
+    <li>No command replays the configurations and manual edits of a project to verify that they still reproduce
+        the stored peaks.</li>
+    <li>The library of your configurations is not part of a project. A project holds the configurations its
+        sections were run with; import them from the project to use them elsewhere.</li>
+    <li>The rate of a section that is not locked is not stored. Lock a section to store its result tables.</li>
+</ul>
+
+</body>
+</html>

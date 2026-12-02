@@ -20,6 +20,7 @@
     <tr><td><code>.tsv</code></td><td>Tab-separated text</td><td></td></tr>
     <tr><td><code>.xls</code>, <code>.xlsx</code></td><td>Excel workbook</td><td>The first sheet is read.</td></tr>
     <tr><td><code>.feather</code>, <code>.arrow</code>, <code>.ipc</code></td><td>Apache Arrow IPC</td><td>Fast to open; the natural export format of pandas and polars.</td></tr>
+    <tr><td><code>.svproj</code></td><td>SignalViewer project</td><td>A saved analysis: opens with its channels, sections, peaks and results instead of going through the Import page. See <a href="project_file.html">Project file</a>.</td></tr>
     <tr><td><code>.edf</code></td><td>European Data Format</td><td>Read with the mne library. Every channel of the recording is offered as a column; the sampling rate comes from the header. Trailing all-zero padding is removed.</td></tr>
 </table>
 
@@ -43,8 +44,12 @@ to be entered.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Export</th><th>Content</th></tr>
-    <tr><td>CSV (table context menu)</td><td>The result table shown (Peak Indices or Calculated Rate) of the active section, comma-separated with a header row.</td></tr>
-    <tr><td>XLSX (Save to Excel)</td><td>Every section of every loaded channel: sheets <code>r_data</code>, <code>Detected Peaks</code>, <code>Rate Data</code>, <code>Global Bounds</code>. Described in <a href="../user_guide/results.html#export">Export to Excel</a>.</td></tr>
+    <tr><td>Project, <code>.svproj</code> (File &gt; Save Project)</td><td>The whole analysis: raw data of the loaded channels, sections, processed signals, peaks, manual edits, configurations, results of locked sections. A ZIP archive of JSON and Arrow IPC files. Described in <a href="project_file.html">Project file</a>.</td></tr>
+    <tr><td>XLSX (Save to Excel; File &gt; Export &gt; Results to Excel...)</td><td>Every section of every loaded channel: sheets <code>r_data</code>, <code>Detected Peaks</code>, <code>Rate Data</code>, <code>Global Bounds</code>. Described in <a href="../user_guide/results.html#export">Export to Excel</a>.</td></tr>
+    <tr><td>CSV (File &gt; Export &gt; Results to CSV...; table context menu)</td><td>The result table shown (Peak Indices or Calculated Rate) of the active section, comma-separated with a header row.</td></tr>
+    <tr><td>Configuration, <code>.json</code> (Export... in the Parameter Inputs dock; File &gt; Export &gt; Configuration of Active Section...)</td><td>One processing configuration. Described in <a href="configuration_file.html">Configuration file</a>.</td></tr>
+    <tr><td>Session state, <code>.json</code> (File &gt; Export &gt; Session State...)</td><td>The <a href="project_file.html#session"><code>session.json</code></a> of a project with the configuration of each section written out in place and without the names of data members: channels, section bounds, lock state, rate settings, manual peak edits. No data.</td></tr>
+    <tr><td>Raw data, <code>.arrow</code> or <code>.csv</code> (File &gt; Export &gt; Raw Data of Active Channel...)</td><td><code>index</code>, the raw signal and the info channel of the active channel, under their cleaned column names. Arrow IPC with zstd compression, or comma-separated text when the file name ends in <code>.csv</code>.</td></tr>
 </table>
 
 </body>

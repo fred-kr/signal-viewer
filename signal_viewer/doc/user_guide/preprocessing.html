@@ -11,54 +11,57 @@
 
 <h1>Preprocessing the signal</h1>
 
-<p>Preprocessing removes drift, noise and mains interference before peaks are detected. You choose it in the
-Parameter Inputs dock (right side of the Graph page) and it applies to the active section only. The raw signal is
-never changed: processing writes a processed copy, and <b>Reset Signal</b> brings the raw signal back at any
-time.</p>
+<p>Preprocessing removes drift, noise and mains interference before peaks are detected. It is the first part of a
+<a href="configurations.html">configuration</a>: a list of filter steps followed by an optional standardization.
+<b>Run</b> in the Parameter Inputs dock (right side of the Graph page) applies the selected configuration to the
+active section: it processes the signal and then detects the peaks. The raw signal is never changed. Processing
+writes a processed copy, and <b>Reset Signal</b> brings the raw signal back at any time.</p>
 
-<p>The dock holds the <b>Pipeline</b> dropdown and a command bar. Select a pipeline and press <b>Run</b>: the
-signal is processed and the peaks are detected in one step. Every input has a tooltip with its meaning, unit,
-default and range; the complete list is in the
-<a href="../reference/dock_parameters.html#preprocessing">Parameter Inputs reference</a>.</p>
+<h2 id="templates"><a name="templates"></a>Start with a template</h2>
 
-<h2 id="pipeline"><a name="pipeline"></a>Pipelines</h2>
-
-<p>A <b>Pipeline</b> is a ready-made cleaning procedure from the neurokit2 library, matched to a signal type and
-to a detection method. Selecting a pipeline also selects that detection method, so <b>Run</b> needs no further
-input. You can still choose another method afterwards
-(<a href="peak_detection.html#settings">Peak Settings</a>).</p>
+<p>The <b>Configuration</b> dropdown of the dock lists three templates, each a cleaning procedure of the neurokit2
+library together with the detection method it was made for. Select the one for your signal and press <b>Run</b>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
-    <tr><th>Pipeline</th><th>Signal</th><th>What it applies</th><th>Detection method it selects</th></tr>
-    <tr><td>PPG_Elgendi</td><td>PPG</td><td>Butterworth band-pass 0.5 to 8 Hz, order 3. The default.</td><td>PPG_Elgendi</td></tr>
-    <tr><td>ECG_Emrich_2023</td><td>ECG</td><td>Butterworth high-pass 4 Hz, order 2.</td><td>ECG_Emrich_2023</td></tr>
-    <tr><td>ECG_NeuroKit</td><td>ECG</td><td>Butterworth high-pass 0.5 Hz, order 5, then a 50 Hz powerline filter.</td><td>ECG_NeuroKit</td></tr>
-    <tr><td>ECG_BioSPPy</td><td>ECG</td><td>FIR band-pass 0.67 to 45 Hz, mean removed.</td><td>ECG_Hamilton_2002 (the detector BioSPPy uses)</td></tr>
-    <tr><td>ECG_PanTompkins_1985</td><td>ECG</td><td>Butterworth band-pass 5 to 15 Hz, order 1, one direction.</td><td>ECG_PanTompkins_1985</td></tr>
-    <tr><td>ECG_Hamilton_2002</td><td>ECG</td><td>Butterworth band-pass 8 to 16 Hz, order 1, one direction.</td><td>ECG_Hamilton_2002</td></tr>
-    <tr><td>ECG_Elgendi_2010</td><td>ECG</td><td>Butterworth band-pass 8 to 20 Hz, order 2, one direction.</td><td>ECG_Elgendi_2010</td></tr>
-    <tr><td>ECG_EngzeeMod_2012</td><td>ECG</td><td>Butterworth band-stop 48 to 52 Hz, order 4, one direction (removes the 50 Hz mains band only).</td><td>ECG_EngzeeMod_2012</td></tr>
+    <tr><th>Template</th><th>Signal</th><th>Filter steps</th><th>Detection method</th></tr>
+    <tr><td>PPG Elgendi</td><td>PPG</td><td>Butterworth band-pass 0.5 to 8 Hz, order 3. The default.</td><td>PPG_Elgendi</td></tr>
+    <tr><td>ECG NeuroKit</td><td>ECG</td><td>Butterworth high-pass 0.5 Hz, order 5, then Powerline 50 Hz.</td><td>ECG_NeuroKit</td></tr>
+    <tr><td>ECG Emrich</td><td>ECG</td><td>Butterworth high-pass 4 Hz, order 2.</td><td>ECG_Emrich_2023</td></tr>
 </table>
 
-<p>"One direction" filters introduce a small, constant delay of the processed signal against the raw one. The peak
-positions are reported on the processed signal.</p>
+<p>When a template does not fit the recording, change it: the edit button next to the dropdown opens the
+configuration editor, and the changed template is saved as a configuration of your own. The steps are in
+<a href="configurations.html#create">Make your own configuration from a template</a>. The rest of this page
+describes the <b>Preprocessing</b> tab of the editor. Every input has a tooltip with its meaning, unit, default and
+range; the complete list is in the
+<a href="../reference/dock_parameters.html#preprocessing">Parameter Inputs reference</a>.</p>
 
-<h2 id="custom"><a name="custom"></a>Custom processing</h2>
+<h2 id="steps"><a name="steps"></a>Filter steps are applied from top to bottom</h2>
 
-<p>The first entry of the dropdown, <b>Custom</b>, stands for "no pipeline". It enables the edit button next to the
-dropdown, which opens the parameters dialog on its <b>Preprocessing</b> tab. There you choose a filter and a
-standardization yourself; <b>Run</b> then applies those instead of a pipeline. With neither chosen, the detection
-runs on the raw signal.</p>
+<p>The <b>Filter Steps</b> list shows one line per step, for example:</p>
 
-<p>While a pipeline is selected the edit button is disabled and the Preprocessing tab is locked. The custom
-values are kept and come back when you select <b>Custom</b> again. Selecting <b>Custom</b> does not change the
-detection method.</p>
+<pre>Butterworth high-pass 0.5 Hz, order 5
+Powerline 50 Hz</pre>
 
-<h2 id="filter"><a name="filter"></a>Custom filter</h2>
+<p>The first step filters the raw signal, every further step the outcome of the step before. The buttons next to
+the list change it:</p>
 
-<p>In the <b>Filter Parameters</b> group, <b>Method</b> chooses one filter of the neurokit2 library and the inputs
-below hold its settings. Each method uses a different subset of the parameters; the inputs a method does not use
-are disabled.</p>
+<ul>
+    <li><b>Add</b> inserts a Butterworth step with default values below the selected step.</li>
+    <li><b>Remove</b> deletes the selected step.</li>
+    <li><b>Move up</b> and <b>Move down</b> change the order.</li>
+</ul>
+
+<p>Select a step to edit it in the <b>Selected Step</b> group; the line in the list follows your edits. An empty
+list means the signal is not filtered and the detection runs on the raw signal (or on the standardized raw signal).
+The order matters for filters that are not zero-phase and wherever a later step depends on what an earlier one
+removed. A common order is: remove drift (high-pass), then mains interference (powerline), then smooth.</p>
+
+<h2 id="filter"><a name="filter"></a>Each step is one filter method</h2>
+
+<p>In the <b>Selected Step</b> group, <b>Method</b> chooses a filter of the neurokit2 library and the inputs below
+hold its settings. Each method uses a different subset of the parameters; the inputs a method does not use are
+disabled.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Method</th><th>Uses</th><th>Notes</th></tr>
@@ -71,12 +74,16 @@ are disabled.</p>
     <tr><td>Powerline</td><td>Powerline</td><td>Removes mains interference at 50 Hz (Europe) or 60 Hz (North America).</td></tr>
 </table>
 
-<p>A cutoff of 0 means "no cutoff on that side": lower cutoff 0.5 Hz with upper cutoff 0 is a high-pass.</p>
+<p>A cutoff of 0 means "no cutoff on that side": lower cutoff 0.5 Hz with upper cutoff 0 is a high-pass. A lower
+cutoff above the upper cutoff makes a band-stop: lower 52 Hz with upper 48 Hz removes the band from 48 to 52 Hz.</p>
+
+<p>A cutoff at or above half the sampling rate cannot be applied. Run then stops with an error message naming the
+configuration, and the section is back at its raw signal.</p>
 
 <h2 id="standardization"><a name="standardization"></a>Standardization</h2>
 
 <p>In the <b>Standardization Parameters</b> group, <b>Method</b> rescales the filtered signal so that amplitude
-thresholds of the detection methods behave the same across recordings. It runs after the filter.</p>
+thresholds of the detection methods behave the same across recordings. It runs after the last filter step.</p>
 <ul>
     <li><b>ZScore</b> subtracts the mean and divides by the standard deviation. With <b>Rolling Window</b> both are
         computed inside a moving window of <b>Window Size</b> samples, which also removes slow drift; the window
@@ -87,18 +94,37 @@ thresholds of the detection methods behave the same across recordings. It runs a
 
 <h2 id="apply"><a name="apply"></a>Run, restore defaults, reset</h2>
 
-<p><b>Run</b> (in the dock, and in the parameters dialog) processes the signal and then detects the peaks. It
-always starts from the raw signal: earlier processing of the section and all its peaks are discarded first, then
-the pipeline, or the custom filter followed by the standardization, is applied. The detection follows on the
-processed signal. <i>Show Section Summary</i> in the Sections dock lists the steps a section has been through.</p>
+<p><b>Run</b> (in the dock, and in the editor) processes the signal and then detects the peaks. It always starts
+from the raw signal: earlier processing of the section and all its peaks are discarded first, then the filter
+steps and the standardization are applied in order. The detection follows on the processed signal, and the section
+takes over the rate settings of the configuration. <i>Show Section Summary</i> in the Sections dock names the
+configuration a section was run with and lists its steps.</p>
 
-<p><b>Restore Defaults</b> in the parameters dialog puts every input of the visible tab back to its default value
-without touching the signal. <b>Reset Signal</b> in the dock restores the raw signal of the section and removes its
-peaks.</p>
+<p><b>Restore Defaults</b> in the editor puts the inputs of the visible tab back to their default values, on this
+tab those of the selected step and of the standardization, without touching the signal. <b>Reset Signal</b> in the
+dock restores the raw signal of the section and removes its peaks and its record of the configuration.</p>
 
 <p class="note">Processing is not possible on the base section or on a locked section. Detected peaks and manual
-edits do not survive a new run: settle the pipeline and the detection parameters first, then correct single
-peaks.</p>
+edits do not survive a new run: settle the configuration first, then correct single peaks.</p>
+
+<h2 id="former"><a name="former"></a>Rebuild a pipeline of an earlier version</h2>
+
+<p>Earlier versions offered eight fixed pipelines instead of templates. Three of them are the templates above
+with the same numbers, so results do not change. Four more were a single filter step and can be rebuilt as a
+configuration with one step and the detection method of the same name:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Former pipeline</th><th>Method</th><th>Lower cutoff</th><th>Upper cutoff</th><th>Order</th><th>Detection method</th></tr>
+    <tr><td>ECG_PanTompkins_1985</td><td>ButterworthZI</td><td>5 Hz</td><td>15 Hz</td><td>1</td><td>ECG_PanTompkins_1985</td></tr>
+    <tr><td>ECG_Hamilton_2002</td><td>ButterworthZI</td><td>8 Hz</td><td>16 Hz</td><td>1</td><td>ECG_Hamilton_2002</td></tr>
+    <tr><td>ECG_Elgendi_2010</td><td>ButterworthZI</td><td>8 Hz</td><td>20 Hz</td><td>2</td><td>ECG_Elgendi_2010</td></tr>
+    <tr><td>ECG_EngzeeMod_2012</td><td>ButterworthZI</td><td>52 Hz</td><td>48 Hz</td><td>4</td><td>ECG_EngzeeMod_2012</td></tr>
+</table>
+
+<p>ButterworthZI filters in one direction, which delays the processed signal slightly against the raw one; the peak
+positions are reported on the processed signal. The eighth pipeline, ECG_BioSPPy (FIR band-pass 0.67 to 45 Hz with
+the mean removed), used a filter design that the filter steps do not offer and cannot be rebuilt exactly. An FIR
+step from 0.67 to 45 Hz with the detection method ECG_Hamilton_2002 comes closest.</p>
 
 <p class="nav">Next: <a href="peak_detection.html">Detecting and editing peaks</a></p>
 

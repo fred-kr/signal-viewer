@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects - SignalViewer User Guide</title>
+<link rel="stylesheet" href="../stylesheet.css">
+</head>
+<body>
+
+<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Projects</p>
+
+<h1>Projects</h1>
+
+<p>A <b>project</b> is one file (<code>.svproj</code>) that holds an analysis completely: the raw data of the
+channels you worked on, every section with its processed signal and peaks, your manual peak edits, the
+configuration each section was processed with, and the results of locked sections. Save a project to continue
+tomorrow, to hand an analysis to a colleague, or to archive how a result came about. This page shows how to save
+and open a project and how to export its parts. It assumes you have loaded a recording
+(<a href="getting_started.html">Getting started</a>).</p>
+
+<h2 id="save"><a name="save"></a>Save a project</h2>
+
+<ol>
+    <li>Choose <b>File &gt; Save Project</b> or press <b>Ctrl+S</b>. The entry is available once data is
+        loaded.</li>
+    <li>The first time, pick a folder and a file name. The proposal is the name of the recording with the extension
+        <code>.svproj</code>, e.g. <code>fish_07.svproj</code> for <code>fish_07.edf</code>.</li>
+</ol>
+
+<p>The window title changes to the name of the project. From then on <b>Ctrl+S</b> saves to the same file without
+asking. <b>File &gt; Save Project As...</b> (Ctrl+Shift+S) saves under a new name and continues in the new file;
+the old file stays as it is.</p>
+
+<p>While something has changed since the last save, the window title ends in an asterisk:
+<i>SignalViewer - fish_07.svproj*</i>. Every change to a section counts: Run, a peak edit, a new rate, locking,
+unlocking, creating or deleting a section.</p>
+
+<p>A save writes a complete new file and then replaces the old one. If it fails, for example because the disk is
+full, an error message says so and the previous file is unchanged. Saving a recording of several hundred MB takes
+a few seconds, during which the window does not react.</p>
+
+<h2 id="open"><a name="open"></a>Open a project</h2>
+
+<p>Choose <b>File &gt; Open Project...</b> and pick the file. <b>Open File...</b> accepts projects as well, and a
+saved project appears under <b>Recent Data Files</b> on the Import page.</p>
+
+<p>SignalViewer switches to the Graph page and shows the channel and the section that were active when the project
+was saved. Sections, processed signals, peaks, manual edits, lock state and result tables are exactly as they were
+saved. Nothing is filtered or detected again, so a project opens the same way in a later version of SignalViewer,
+also when a method it used has changed since.</p>
+
+<p>When something in the file could not be restored exactly, one report lists what and how it was handled. For
+example, a section whose configuration uses a method that no longer exists opens with its signal, peaks and
+results, but without a configuration to run again. A project with an error, such as a file that is not a project
+or was written by a newer version, is not opened, and what you had loaded stays loaded. All findings are explained
+in the <a href="../reference/project_file.html#findings">project file reference</a>.</p>
+
+<h2 id="channels"><a name="channels"></a>A project holds the channels you loaded</h2>
+
+<p>A project stores the raw data of every channel that was loaded when it was saved: the channel chosen on the
+Import page and every channel you switched to. For these, the recording is no longer needed. You can move the
+project to another computer without it.</p>
+
+<p>The other channels of the recording stay in the <b>Channel</b> dropdown. Switching to one reads it from the
+recording, which SignalViewer looks for at its original place and next to the project file. If it is not found, an
+error message says so and the channel you were on stays active. To make a project independent of the recording for
+a further channel, switch to that channel once and save.</p>
+
+<p><b>Load Data</b> on the Import page reads the recording again and discards all sections. With a project open it
+is refused when the recording is not found.</p>
+
+<h2 id="unsaved"><a name="unsaved"></a>Unsaved changes</h2>
+
+<p>Before anything discards your work, SignalViewer asks <i>Save the changes to 'fish_07.edf' as a project?</i>
+This happens on <b>Close File</b>, on opening another file or project, on <b>Load Data</b> for a recording that is
+already loaded, and on closing the window.</p>
+
+<ul>
+    <li><b>Save</b> saves the project (asking for a file name if there is none yet) and goes on. If the save fails
+        or you cancel the file dialog, nothing is closed.</li>
+    <li><b>Discard</b> goes on without saving.</li>
+    <li><b>Cancel</b> returns to the application.</li>
+</ul>
+
+<p>The question is not asked when nothing has changed since the last save, or since the recording was loaded.</p>
+
+<h2 id="contents"><a name="contents"></a>What is and is not in a project</h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Stored</th><th>Not stored</th></tr>
+    <tr>
+        <td>
+            Raw signal and info channel of every loaded channel<br>
+            Sampling rate and the column list of the recording<br>
+            Every section: bounds, processed signal, peaks, rate settings, lock state<br>
+            Every manual peak edit since the last Run of a section<br>
+            The configuration each section was run with, complete<br>
+            Peak and rate tables of locked sections<br>
+            The active channel and section<br>
+            Versions of SignalViewer and of the packages that compute results
+        </td>
+        <td>
+            Channels that were never loaded (read from the recording when needed)<br>
+            The rate table of a section that is not locked (computed from the peaks on opening)<br>
+            The EDF header shown in the File Metadata dialog (read from the recording when it is found)<br>
+            Your library of configurations (it belongs to the computer, not to a project)<br>
+            Settings, zoom and window layout
+        </td>
+    </tr>
+</table>
+
+<p>The configuration and the manual edits of a section are its record: together with the raw data they say how the
+peaks came about. A configuration alone reproduces a section only as long as no peak was edited by hand.</p>
+
+<h2 id="export"><a name="export"></a>Export the parts of a project</h2>
+
+<p><b>File &gt; Export</b> writes each part in a format other tools read. Nothing needs to be saved as a project
+first.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Entry</th><th>Writes</th><th>Format</th></tr>
+    <tr><td>Results to Excel...</td><td>Peak and rate tables of every section of every loaded channel</td><td><code>.xlsx</code>, see <a href="results.html#export">Export to Excel</a></td></tr>
+    <tr><td>Results to CSV...</td><td>The result table shown on the Results page, for the active section</td><td><code>.csv</code></td></tr>
+    <tr><td>Configuration of Active Section...</td><td>The configuration the active section was last run with, with the section's current rate settings</td><td><code>.json</code> <a href="../reference/configuration_file.html">configuration file</a>, importable in the Parameter Inputs dock</td></tr>
+    <tr><td>Session State...</td><td>For every loaded channel: section bounds, lock state, rate settings, manual peak edits and the configuration of each section. No data.</td><td><code>.json</code>, for reading and for scripts. It cannot be opened as a project.</td></tr>
+    <tr><td>Raw Data of Active Channel...</td><td>Row index, raw signal and info channel of the active channel, as read from the recording</td><td><code>.arrow</code> (Arrow IPC), or <code>.csv</code> when the file name ends in <code>.csv</code></td></tr>
+</table>
+
+<p><b>Configuration of Active Section</b> shows a warning instead of writing a file when the active section was
+never run. To export a configuration from your library, use <b>Export...</b> in the Parameter Inputs dock
+(<a href="configurations.html#export">Export a configuration</a>).</p>
+
+<h2 id="outside"><a name="outside"></a>Read a project without SignalViewer</h2>
+
+<p>A project file is a ZIP archive of JSON and Apache Arrow files. Rename it to <code>.zip</code> to look inside
+with a file manager, or read it from Python or R. The layout, every field and a Python example are in the
+<a href="../reference/project_file.html">project file reference</a>.</p>
+
+<p class="nav">Back to the <a href="../index.html">start page</a></p>
+
+</body>
+</html>

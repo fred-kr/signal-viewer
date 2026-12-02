@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Configurations - SignalViewer User Guide</title>
+<link rel="stylesheet" href="../stylesheet.css">
+</head>
+<body>
+
+<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Configurations</p>
+
+<h1>Configurations</h1>
+
+<p>A <b>configuration</b> is everything between the raw signal of a section and its result, under one name: the
+filter steps, the standardization, the peak detection method with its parameters, and the rate settings.
+<b>Run</b> applies the configuration selected in the Parameter Inputs dock as a whole. This page shows how to make
+your own configuration from a template, keep it, and pass it on. It assumes you have loaded a recording and created
+a section (<a href="getting_started.html">Getting started</a>, <a href="sections.html">Working with sections</a>).</p>
+
+<h2 id="templates"><a name="templates"></a>Three templates come with the application</h2>
+
+<p>The entries with a lock at the top of the <b>Configuration</b> dropdown are templates. They can be run as they
+are, and they cannot be changed or deleted.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Template</th><th>Signal</th><th>Filter steps</th><th>Detection method</th></tr>
+    <tr><td>PPG Elgendi</td><td>PPG</td><td>Butterworth band-pass 0.5 to 8 Hz, order 3</td><td>PPG_Elgendi</td></tr>
+    <tr><td>ECG NeuroKit</td><td>ECG</td><td>Butterworth high-pass 0.5 Hz, order 5, then Powerline 50 Hz</td><td>ECG_NeuroKit</td></tr>
+    <tr><td>ECG Emrich</td><td>ECG</td><td>Butterworth high-pass 4 Hz, order 2</td><td>ECG_Emrich_2023</td></tr>
+</table>
+
+<p>All three compute the rate in a rolling window of 60 s that starts every 10 s. Hover the dropdown to read the
+summary of the selected configuration.</p>
+
+<h2 id="create"><a name="create"></a>Make your own configuration from a template</h2>
+
+<p>Example: your ECG was recorded in North America, so the mains interference is at 60 Hz instead of 50 Hz.</p>
+
+<ol>
+    <li>Select <b>ECG NeuroKit</b> in the <b>Configuration</b> dropdown.</li>
+    <li>Press the edit button next to the dropdown. The configuration editor opens. Name and description are greyed
+        out, and a note says that changes to a template are saved as a new configuration.</li>
+    <li>On the <b>Preprocessing</b> tab, select the step <i>Powerline 50 Hz</i> in the <b>Filter Steps</b> list and
+        set <b>Powerline</b> to 60.</li>
+    <li>Press <b>Run</b>. You are asked for a name; the proposal is <i>ECG NeuroKit (custom)</i>. Enter
+        <i>ECG NeuroKit, 60 Hz mains</i> and confirm.</li>
+</ol>
+
+<p>The new configuration is stored, selected in the dropdown and applied to the active section. The editor stays
+open, now showing your configuration with an editable name. Adjust a parameter and press <b>Run</b> again until the
+peaks fit; every Run saves the configuration under its name. <b>OK</b> saves and closes without running.
+<b>Cancel</b> closes and drops the edits made since the editor was opened or since the last Run.</p>
+
+<p>Cancelling the name prompt saves nothing and leaves the editor open. A template that you opened and did not
+change is never saved as a copy: <b>Run</b> then runs the template itself.</p>
+
+<p>To start a configuration without changing anything yet, use <b>Duplicate</b> in the menu of the <b>...</b>
+button. It stores a copy named <i>ECG NeuroKit (copy)</i> and selects it.</p>
+
+<h2 id="edit"><a name="edit"></a>Edit, rename or delete one of your configurations</h2>
+
+<ul>
+    <li><b>Edit:</b> select it and press the edit button. <b>OK</b> and <b>Run</b> save the changes under its name.
+        The name must not be empty and must not be the name of another configuration; otherwise a message says so
+        and the editor stays open.</li>
+    <li><b>Rename:</b> change <b>Name</b> in the editor and press <b>OK</b>.</li>
+    <li><b>Delete:</b> select it and choose <b>Delete</b> in the menu of the <b>...</b> button. After you confirm,
+        its file is removed from this computer. This cannot be undone.</li>
+</ul>
+
+<p>Sections that were already processed keep their state when their configuration is edited or deleted. Each
+section stores the configuration it was run with (see <a href="projects.html">Projects</a>). To apply a changed
+configuration to a section, run it there again.</p>
+
+<p>Your configurations are stored on this computer, one file each, and are listed again the next time the
+application starts. The folder is named in the
+<a href="../reference/configuration_file.html#library">configuration file reference</a>.</p>
+
+<h2 id="tabs"><a name="tabs"></a>What the three tabs of the editor hold</h2>
+
+<ul>
+    <li><b>Preprocessing:</b> the filter steps in the order they are applied, and the standardization. See
+        <a href="preprocessing.html">Preprocessing the signal</a>.</li>
+    <li><b>Peak detection:</b> the detection method and its parameters. See
+        <a href="peak_detection.html#methods">Detection methods</a>.</li>
+    <li><b>Rate calculation:</b> the rate computation method and the rolling window. See
+        <a href="results.html#rate">Rate calculation</a>. To change only these on a section whose peaks you have
+        already corrected, press <b>Update Rate</b> in the dock instead of Run: Run discards manual peak edits.</li>
+</ul>
+
+<p>Every input is listed with unit, default and range in the
+<a href="../reference/dock_parameters.html#dialog">Parameter Inputs reference</a>.</p>
+
+<h2 id="export"><a name="export"></a>Export a configuration</h2>
+
+<ol>
+    <li>Select the configuration in the dropdown. Templates can be exported too.</li>
+    <li>Choose <b>Export...</b> in the menu of the <b>...</b> button and pick a file name. The proposal for the
+        example above is <code>ECG_NeuroKit_60_Hz_mains.json</code>.</li>
+</ol>
+
+<p>The file is plain JSON and holds the complete configuration and the versions of the packages it was last saved
+with. Give it to a colleague, attach it to a lab notebook, or keep it with the paper. Its format is described in
+the <a href="../reference/configuration_file.html">configuration file reference</a>.</p>
+
+<p><b>File &gt; Export &gt; Configuration of Active Section...</b> writes the same kind of file from a section
+instead of from the library: the configuration that section was last run with, carrying the section's current rate
+settings.</p>
+
+<h2 id="import"><a name="import"></a>Import a configuration</h2>
+
+<ol>
+    <li>Choose <b>Import...</b> in the menu of the <b>...</b> button.</li>
+    <li>Pick a configuration file (<code>.json</code>), or a project file (<code>.svproj</code>) to import the
+        configurations its sections were run with.</li>
+</ol>
+
+<p>The imported configuration is added to the dropdown and selected. An import never replaces one of your
+configurations: when the name is taken, the imported one gets a counter, e.g.
+<i>ECG NeuroKit, 60 Hz mains (2)</i>.</p>
+
+<h2 id="report"><a name="report"></a>Read the compatibility report</h2>
+
+<p>A configuration file can come from another version of SignalViewer, in which a method or a parameter was
+renamed, removed or given other limits. Every file is therefore checked before it is imported. When something does
+not fit, a report lists each finding with the field it concerns:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>The report says</th><th>What happens</th><th>What to do</th></tr>
+    <tr><td><b>Error</b>, e.g. <code>peak_detection.method: The peak detection method 'nonexistent' does not exist in this version.</code></td><td>Nothing is imported.</td><td>Use the version of SignalViewer that wrote the file (its version is in the file under <code>environment</code>), or rebuild the configuration by hand from the values in the file.</td></tr>
+    <tr><td><b>Warning</b>, e.g. <code>processing.filters[0].order: 99 is above the maximum and was changed to 10.</code></td><td>You are asked whether to import the adjusted configuration.</td><td>Import it when the adjustment is acceptable. The imported configuration will not reproduce the original results exactly where a value was changed.</td></tr>
+    <tr><td><b>Note</b>: the file was written with other package versions</td><td>The import goes ahead without a question.</td><td>Nothing. Results can differ slightly between versions of the numerical libraries.</td></tr>
+</table>
+
+<p>All conditions are listed in the
+<a href="../reference/configuration_file.html#check">configuration file reference</a>.</p>
+
+<h2 id="limits"><a name="limits"></a>What a configuration does not cover</h2>
+
+<ul>
+    <li><b>Manual peak edits.</b> A configuration reproduces what Run produces. Peaks you add or remove afterwards
+        belong to the section, not to the configuration; SignalViewer says so the first time you edit a peak of a
+        processed section (<a href="peak_detection.html#edit">Edit peaks by hand</a>). To keep sections with their
+        edits, <a href="projects.html">save a project</a>.</li>
+    <li><b>The sampling rate.</b> Some parameters are given in samples: the window size of the FIR and
+        Savitzky-Golay filters and of the rolling standardization, the radius of the local maxima and minima
+        methods, radius and minimum distance of ECG_XQRS. A configuration with such parameters fits recordings of
+        one sampling rate. For another rate, duplicate it and scale these values.</li>
+</ul>
+
+<p class="nav">Next: <a href="preprocessing.html">Preprocessing the signal</a></p>
+
+</body>
+</html>
