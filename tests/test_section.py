@@ -5,7 +5,6 @@ These run without a Qt event loop.
 """
 
 import attrs
-
 import numpy as np
 import polars as pl
 import pytest
@@ -243,12 +242,15 @@ def test_a_failing_step_leaves_the_section_reset() -> None:
     # A 60 Hz notch is impossible at 100 Hz sampling (Nyquist 50 Hz), so the second step raises.
     config = attrs.evolve(
         TEMPLATE_ECG_NEUROKIT,
-        filters=(TEMPLATE_ECG_NEUROKIT.filters[0], {"method": FilterMethod.Butterworth, "lowcut": 60.0, "highcut": None, "order": 2}),
+        filters=(
+            TEMPLATE_ECG_NEUROKIT.filters[0],
+            {"method": FilterMethod.Butterworth, "lowcut": 60.0, "highcut": None, "order": 2},
+        ),
     )
     s = Section(make_df(), "sig", FS)
     s.set_peaks(sine_peaks(), update_rate=False)
 
-    with pytest.raises(Exception):  # noqa: B017, PT011 - whatever scipy raises for the cutoff
+    with pytest.raises(Exception):  # noqa: B017 - whatever scipy raises for the cutoff
         s.apply_config(config)
 
     assert s.applied_config is None
