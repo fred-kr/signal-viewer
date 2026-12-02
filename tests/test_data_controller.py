@@ -11,30 +11,29 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import attrs
 import numpy as np
 import polars as pl
 import pytest
+from loguru import logger
 from PySide6 import QtCore
 
 from signal_viewer.constants import COMBO_BOX_NO_SELECTION, INDEX_COL
 from signal_viewer.enum_defs import (
-    IncompleteWindowMethod,
+    FilterMethod,
     InputFileFormat,
     PeakDetectionAlgorithm,
-    PreprocessPipeline,
     RateComputationMethod,
     SectionChange,
 )
-from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_controller import DataController
-from signal_viewer.sv_data.section import DEFAULT_RATE_PARAMS, Section
+from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, ProcessingConfig
 from signal_viewer.sv_data.workers import SectionResultWorker
 from signal_viewer.type_defs import (
     PeakDetectionRequest,
     PeaksLocalMaxima,
     ProcessingRequest,
-    RollingRateKwargs,
-    RunRequest,
+    RateSettings,
 )
 
 FS = 100
@@ -166,25 +165,14 @@ def test_create_section_and_reload(csv_file: Path) -> None:
     assert dc.active_section is dc.get_base_section()
 
 
-def test_rate_params_reach_existing_and_new_sections(csv_file: Path) -> None:
+def test_new_sections_start_with_the_default_rate_settings(csv_file: Path) -> None:
     dc = DataController()
     dc.open_file(csv_file)
     dc.update_metadata(signal_col="Alpha Sig", info_col="Beta Temp")
     dc.load_data()
     dc.create_section(100, 299)
-    assert all(s.rate_params == DEFAULT_RATE_PARAMS for s in dc.sections.all_sections)
 
-    params: RollingRateKwargs = {
-        "sec_new_window_every": 5,
-        "sec_window_length": 30,
-        "incomplete_window_method": IncompleteWindowMethod.Approximate,
-    }
-    dc.set_rate_params(params)
-    assert dc.rate_params == params
-    assert all(s.rate_params == params for s in dc.sections.all_sections)
-
-    dc.create_section(300, 499)
-    assert dc.sections.editable_sections[-1].rate_params == params
+    assert all(s.rate == RateSettings() for s in dc.sections.all_sections)
 
 
 # --- Facade: every mutation goes through the controller and emits one `sig_section_changed` ---------------------------
@@ -228,22 +216,20 @@ def test_apply_processing_emits_signal_peaks_and_rate(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
 
-    dc.apply_processing(ProcessingRequest(pipeline=PreprocessPipeline.PPG_Elgendi))
+    dc.apply_processing(ProcessingRequest(filters=TEMPLATE_PPG_ELGENDI.filters))
     assert emitted == [(section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE)]
-    assert section.is_processed
+    assert section.is_filtered
 
     dc.reset_signal()
     assert emitted[-1] == (section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE)
-    assert not section.is_processed
+    assert not section.is_filtered
     assert section.processed_signal.equals(section.raw_signal)
 
 
 def test_peak_edits_emit_peaks_and_rate(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
-    request = PeakDetectionRequest(
-        PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40, min_distance=40)
-    )
+    request = PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
 
     dc.detect_peaks(request)
     assert section.peaks_local.to_list() == sine_peaks().tolist()
@@ -265,74 +251,83 @@ def test_peak_edits_emit_peaks_and_rate(csv_file: Path) -> None:
     assert len(emitted) == 4, "exactly one emission per mutation"
 
 
-def _run_request() -> RunRequest:
-    return RunRequest(
-        processing=ProcessingRequest(pipeline=PreprocessPipeline.PPG_Elgendi),
-        detection=PeakDetectionRequest(
-            PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40, min_distance=40)
-        ),
+SHORT_RATE = RateSettings(window_length=10, step=2)
+"""10 s windows every 2 s: in the 20 s fixture the starts 0, 2, ..., 10 are complete, each holding 10 peaks."""
+
+
+def _config() -> ProcessingConfig:
+    """The PPG band-pass with a detector whose result on the 1 Hz sine is known, and a rate that fits 20 s."""
+    return attrs.evolve(
+        TEMPLATE_PPG_ELGENDI.derive("Sine"),
+        detection=PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)),
+        rate=SHORT_RATE,
     )
 
 
-def test_process_and_detect_processes_then_detects(csv_file: Path) -> None:
+def test_run_config_processes_then_detects(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
     dc.update_peaks("add", np.array([3]))  # an earlier peak that the run has to replace
     emitted.clear()
+    config = _config()
 
-    dc.process_and_detect(_run_request())
+    dc.run_config(config)
 
-    assert section.is_processed
+    assert section.applied_config is config
+    assert section.peaks_detected
     assert not section.processed_signal.equals(section.raw_signal)
     peaks = section.peaks_local.to_list()
     assert 3 not in peaks
     assert len(peaks) == len(sine_peaks()), "one peak per second of the 1 Hz sine, found on the processed signal"
-    assert section.get_summary()["processing_parameters"]["peak_detection_method"] == PeakDetectionAlgorithm.LocalMaxima
+    assert section.manual_peak_edits.added == [], "a run discards manual edits"
+    assert section.rate == SHORT_RATE
+    assert section.rate_data.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 6)
+    summary = section.get_summary()["processing_parameters"]
+    assert summary["configuration"] == "Sine"
+    assert summary["peak_detection_method"] == PeakDetectionAlgorithm.LocalMaxima
     assert emitted == [
         (section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE),
         (section, SectionChange.PEAKS | SectionChange.RATE),
     ]
 
 
-def test_process_and_detect_without_detection_only_processes(csv_file: Path) -> None:
+def test_run_config_skips_detection_when_processing_fails(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
-
-    dc.process_and_detect(RunRequest(processing=ProcessingRequest(pipeline=PreprocessPipeline.PPG_Elgendi)))
-
-    assert section.is_processed
-    assert section.peaks_local.is_empty()
-    assert emitted == [(section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE)]
-
-
-def test_process_and_detect_skips_detection_when_processing_fails(
-    csv_file: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    dc, emitted = _loaded_with_section(csv_file)
     tasks: list[str] = []
     dc.sig_task_started.connect(tasks.append)
+    errors: list[str] = []
+    sink = logger.add(lambda message: errors.append(message.record["message"]), level="ERROR")
+    # A 60 Hz cutoff is above the Nyquist frequency of the 100 Hz fixture.
+    broken = attrs.evolve(
+        _config(),
+        name="Broken",
+        filters=({"method": FilterMethod.Butterworth, "lowcut": 60.0, "highcut": None, "order": 2},),
+    )
 
-    def fail(_section: Section, _request: ProcessingRequest) -> None:
-        raise ValueError("filter failed")
-
-    monkeypatch.setattr(Section, "apply_processing", fail)  # `Section` has slots, so the class is patched
-
-    with pytest.raises(ValueError, match="filter failed"):
-        dc.process_and_detect(_run_request())
+    try:
+        dc.run_config(broken)
+    finally:
+        logger.remove(sink)
 
     assert tasks == [], "no detection worker was started"
-    assert emitted == []
+    assert len(errors) == 1 and "'Broken' failed" in errors[0]
+    assert section.applied_config is None
+    assert section.processed_signal.equals(section.raw_signal)
+    assert emitted == [(section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE)], (
+        "the views are told that the section was reset"
+    )
 
 
-def test_process_and_detect_leaves_a_locked_section_alone(csv_file: Path) -> None:
+def test_run_config_leaves_a_locked_section_alone(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
     section.set_locked(True)
 
-    dc.process_and_detect(_run_request())
+    dc.run_config(_config())
 
     assert emitted == []
-    assert not section.is_processed
+    assert section.applied_config is None
     assert section.peaks_local.is_empty()
 
 
@@ -362,9 +357,7 @@ def test_lock_and_unlock(csv_file: Path) -> None:
 
     # A locked section is not touched by a late detection result or another lock.
     emitted.clear()
-    dc.detect_peaks(
-        PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40, min_distance=40))
-    )
+    dc.detect_peaks(PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
     dc.lock_active()
     assert emitted == []
 
@@ -373,29 +366,73 @@ def test_lock_and_unlock(csv_file: Path) -> None:
     assert emitted[-1] == (section, SectionChange.LOCK)
 
 
-def test_set_rate_params_recomputes_only_when_peaks_exist(csv_file: Path) -> None:
+def test_update_rate_keeps_signal_peaks_and_manual_edits(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
-    params: RollingRateKwargs = {
-        "sec_new_window_every": 2,
-        "sec_window_length": 10,
-        "incomplete_window_method": IncompleteWindowMethod.Drop,
-    }
+    dc.run_config(attrs.evolve(_config(), rate=RateSettings()))
+    last_peak = section.peaks_local.to_list()[-1]
+    dc.update_peaks("remove", np.array([last_peak]))
+    dc.update_peaks("add", np.array([3]))
+    processed = section.processed_signal
+    peaks = section.peaks_local.to_list()
+    assert section.rate_data.is_empty(), "60 s windows never complete in a 20 s section"
+    emitted.clear()
 
-    dc.set_rate_params(params)
-    assert emitted == [], "no peaks, so there is no rate to recompute"
+    dc.update_rate(SHORT_RATE)
+
+    assert emitted == [(section, SectionChange.RATE)]
+    assert section.rate == SHORT_RATE
+    assert section.applied_config is not None and section.applied_config.rate == SHORT_RATE
+    assert section.processed_signal.equals(processed)
+    assert section.peaks_local.to_list() == peaks
+    assert section.manual_peak_edits.added == [3]
+    assert section.manual_peak_edits.removed == [last_peak]
+    assert section.rate_data.height == 6
+
+    emitted.clear()
+    dc.update_rate(RateSettings(method=RateComputationMethod.Instantaneous))
+    assert section.rate_data.height == N, "the instantaneous rate has one value per sample"
+    assert emitted == [(section, SectionChange.RATE)]
+
+
+def test_update_rate_without_peaks_stores_the_settings(csv_file: Path) -> None:
+    dc, emitted = _loaded_with_section(csv_file)
+    section = dc.active_section
+
+    dc.update_rate(SHORT_RATE)
+
+    assert section.rate == SHORT_RATE
+    assert section.rate_data.is_empty()
+    assert emitted == [(section, SectionChange.RATE)]
 
     dc.update_peaks("add", sine_peaks())
-    emitted.clear()
-    dc.set_rate_params(DEFAULT_RATE_PARAMS)
-    assert emitted == [(section, SectionChange.RATE)]
-    assert section.rate_data.is_empty(), "60 s windows never complete in a 20 s section"
+    assert section.rate_data.height == 6, "the stored settings apply as soon as there are peaks"
 
+
+def test_update_rate_leaves_a_locked_section_alone(csv_file: Path) -> None:
+    dc, emitted = _loaded_with_section(csv_file)
+    section = dc.active_section
+    dc.run_config(_config())
+    dc.lock_active()
+    locked_rate = section.rate_data
     emitted.clear()
-    dc.set_rate_params(params)
-    assert emitted == [(section, SectionChange.RATE)]
-    # 10 s windows every 2 s in 20 s: starts 0, 2, ..., 10 are complete, each holding 10 peaks.
-    assert section.rate_data.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 6)
+
+    dc.update_rate(RateSettings(window_length=5, step=1))
+
+    assert emitted == []
+    assert section.rate == SHORT_RATE
+    assert section.rate_data is locked_rate
+
+
+def test_rate_settings_are_per_section(csv_file: Path) -> None:
+    dc, _ = _loaded_with_section(csv_file)
+    first = dc.active_section
+    dc.create_section(0, 999)
+
+    dc.update_rate(SHORT_RATE)
+
+    assert first.rate == SHORT_RATE
+    assert dc.sections.editable_sections[-1].rate == RateSettings()
 
 
 def test_workers_deliver_on_the_gui_thread(csv_file: Path, qapp: QtCore.QCoreApplication) -> None:
@@ -413,9 +450,7 @@ def test_workers_deliver_on_the_gui_thread(csv_file: Path, qapp: QtCore.QCoreApp
     finished: list[bool] = []
     dc.sig_task_finished.connect(lambda: finished.append(True))
 
-    dc.detect_peaks(
-        PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40, min_distance=40))
-    )
+    dc.detect_peaks(PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
     _wait_until(qapp, lambda: len(finished) == 1)
     assert section.peaks_local.to_list() == sine_peaks().tolist()
     assert seen == [(threading.get_ident(), SectionChange.PEAKS | SectionChange.RATE)]
@@ -433,34 +468,6 @@ def _wait_until(qapp: QtCore.QCoreApplication, condition: Callable[[], bool], ti
             raise TimeoutError("background task did not finish in time")
         qapp.processEvents()
         time.sleep(0.01)
-
-
-def test_recompute_rate_all_follows_the_configured_method(csv_file: Path) -> None:
-    dc, emitted = _loaded_with_section(csv_file)
-    section = dc.active_section
-    dc.update_peaks("add", sine_peaks())
-    assert section.rate_data.is_empty(), "rolling 60 s windows never complete in 20 s"
-
-    previous = Config.editing.rate_computation_method
-    try:
-        Config.editing.rate_computation_method = RateComputationMethod.Instantaneous
-        emitted.clear()
-        dc.recompute_rate_all()
-        assert section.rate_data.height == N, "instantaneous rate has one value per sample"
-        assert emitted == [(section, SectionChange.RATE)]
-    finally:
-        Config.editing.rate_computation_method = previous
-
-    emitted.clear()
-    dc.recompute_rate_all()
-    assert section.rate_data.is_empty()
-    assert emitted == [(section, SectionChange.RATE)]
-
-    # Locked sections are left alone.
-    dc.lock_active()
-    emitted.clear()
-    dc.recompute_rate_all()
-    assert emitted == []
 
 
 def test_refresh_table_models_keeps_frames(csv_file: Path) -> None:
@@ -565,23 +572,6 @@ def test_set_active_channel_ignores_unknown_and_current(csv_file: Path) -> None:
 
     assert emitted == []
     assert dc.active_channel == "Alpha Sig"
-
-
-def test_rate_params_reach_every_channel(csv_file: Path) -> None:
-    dc = _loaded(csv_file)
-    dc.create_section(0, 199)
-    dc.set_active_channel("Beta Temp")
-    dc.create_section(0, 199)
-    params: RollingRateKwargs = {
-        "sec_new_window_every": 5,
-        "sec_window_length": 30,
-        "incomplete_window_method": IncompleteWindowMethod.Approximate,
-    }
-
-    dc.set_rate_params(params)
-
-    assert len(dc._all_sections()) == 4
-    assert all(s.rate_params == params for s in dc._all_sections())
 
 
 def test_results_reach_sections_of_inactive_channels(csv_file: Path) -> None:

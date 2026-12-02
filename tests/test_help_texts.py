@@ -1,5 +1,5 @@
 """
-Tests for the help texts of the parameter dock, its parameters dialog and the documented enums: every input has a
+Tests for the help texts of the parameter dock, its configuration editor and the documented enums: every input has a
 tooltip and a What's This text, every `HELP_TEXTS` entry names a real widget and has a row on the reference page, the default/range
 trailer quotes the widget, and every `DocumentedStrEnum` member describes itself.
 """
@@ -78,9 +78,11 @@ def test_label_shares_the_tooltip(inputs: ParameterInputs) -> None:
     label = layout.labelForField(spin)
     assert label is not None
     assert label.toolTip() == spin.toolTip()
-    # Explicit label name in `HelpText`; the combo box itself appends the description of the selected member.
-    assert inputs.ui.pipeline.toolTip().startswith(inputs.ui.label_8.toolTip())
-    assert inputs.ui.pipeline.toolTip() != inputs.ui.label_8.toolTip()
+    # Explicit label name in `HelpText`; the dropdown itself appends the summary of the selected configuration.
+    assert inputs.ui.combo_configuration.toolTip().startswith(inputs.ui.label_configuration.toolTip())
+    assert inputs.ui.combo_configuration.toolTip() != inputs.ui.label_configuration.toolTip()
+    rate_method = inputs.dialog.ui.rate_method
+    assert rate_method.toolTip().startswith(inputs.dialog.ui.label_rate_method.toolTip())
 
 
 def test_method_labels_carry_their_own_tooltip(inputs: ParameterInputs) -> None:
@@ -142,5 +144,5 @@ def test_documented_enum_members_describe_themselves(enum_class: type[Documented
 
 def test_documented_enum_values_still_round_trip() -> None:
     assert enum_defs.FilterMethod("butterworth_zi") is enum_defs.FilterMethod.ButterworthZI
-    assert str(enum_defs.PreprocessPipeline.ECG_Emrich_2023) == "vg"
+    assert str(enum_defs.PeakDetectionAlgorithm.ECG_Emrich_2023) == "emrich2023"
     assert ".arrow" in enum_defs.InputFileFormat

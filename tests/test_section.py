@@ -1,8 +1,10 @@
 """
 Behavioral tests for `Section`: the data-frame layout it builds, peak bookkeeping, and rate computation.
 
-These run without a Qt event loop. They pin behavior that the data-flow refactor (Phases B to G) must preserve.
+These run without a Qt event loop.
 """
+
+import attrs
 
 import numpy as np
 import polars as pl
@@ -13,18 +15,17 @@ from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
-    PreprocessPipeline,
     RateComputationMethod,
     StandardizationMethod,
 )
+from signal_viewer.sv_data.processing_config import TEMPLATE_ECG_NEUROKIT, TEMPLATE_PPG_ELGENDI
 from signal_viewer.sv_data.section import (
-    DEFAULT_RATE_PARAMS,
     Section,
     compute_peak_data,
     compute_rate_data,
     compute_rate_instant,
 )
-from signal_viewer.type_defs import PeaksLocalMaxima, ProcessingRequest, RollingRateKwargs
+from signal_viewer.type_defs import PeaksLocalMaxima, ProcessingRequest, RateSettings
 
 FS = 100  # Hz
 SECONDS = 120
@@ -72,8 +73,7 @@ def test_section_without_info_column() -> None:
 
     assert s.info_name is None
 
-    s.set_peaks(sine_peaks(), update_rate=False)
-    s._calc_rate_rolling(sec_new_window_every=10, sec_window_length=60)
+    s.set_peaks(sine_peaks())
 
     # Without an info column there is nothing to group by: one placeholder row with no values.
     per_temp = s.get_mean_rate_per_temperature()
@@ -147,13 +147,13 @@ def test_rolling_rate_with_and_without_info() -> None:
     s.set_peaks(sine_peaks(), update_rate=False)
 
     # 120 s of data, 60 s windows every 10 s, incomplete windows dropped: 7 windows of exactly 60 peaks each.
-    s._calc_rate_rolling(sec_new_window_every=10, sec_window_length=60)
+    s.update_rate_data()
     rate = s.rate_data
     assert rate.columns == [SECTION_INDEX_COL, "rate_bpm"]
     assert rate.height == 7
     assert rate.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 7)
 
-    s._calc_rate_rolling(sec_new_window_every=10, sec_window_length=60, full_info=True)
+    s.update_rate_data(full_info=True, force=True)
     full = s.rate_data
     assert full.height == 7
     assert {"temp_mean", "temp_std", "temp_min", "temp_max"} <= set(full.columns)
@@ -167,27 +167,94 @@ def test_apply_processing_resets_then_applies_steps() -> None:
     s = Section(make_df(), "sig", FS, info_column="temp")
     s.set_peaks(sine_peaks(), update_rate=False)
 
-    s.apply_processing(ProcessingRequest(pipeline=PreprocessPipeline.PPG_Elgendi))
-    assert s.is_processed
-    assert not s.is_filtered
-    assert s.peaks_local.is_empty(), "processing starts from a clean signal, so peaks are dropped"
-
     s.apply_processing(
         ProcessingRequest(
-            filter={"lowcut": 0.5, "highcut": 8.0, "method": FilterMethod.Butterworth, "order": 3},
+            filters=({"lowcut": 0.5, "highcut": 8.0, "method": FilterMethod.Butterworth, "order": 3},),
             standardize={"method": StandardizationMethod.ZScore, "robust": False, "window_size": None},
         )
     )
     assert s.is_filtered
     assert s.is_standardized
-    assert not s.is_processed
+    assert s.n_filters == 1
+    assert s.peaks_local.is_empty(), "processing starts from a clean signal, so peaks are dropped"
     mean = s.processed_signal.mean()
     assert isinstance(mean, float)
     assert abs(mean) < 1e-6
 
     s.apply_processing(ProcessingRequest())
     assert not (s.is_filtered or s.is_standardized or s.is_processed)
+    assert s.n_filters == 0
     assert s.processed_signal.equals(s.raw_signal)
+
+
+def test_filter_steps_are_applied_in_order() -> None:
+    """Each step filters the outcome of the previous one, and every step is recorded in the summary."""
+    highpass = {"lowcut": 0.5, "highcut": None, "method": FilterMethod.Butterworth, "order": 5}
+    powerline = {"method": FilterMethod.Powerline, "powerline": 50}
+    both = Section(make_df(), "sig", FS)
+    both.apply_processing(ProcessingRequest(filters=(highpass, powerline)))
+
+    by_hand = Section(make_df(), "sig", FS)
+    by_hand.filter_signal(**highpass)
+    after_first = by_hand.processed_signal
+    by_hand.filter_signal(**powerline)
+
+    assert both.n_filters == 2
+    assert both.processed_signal.equals(by_hand.processed_signal)
+    assert not both.processed_signal.equals(after_first), "the second step changed the signal again"
+    recorded = both.get_summary()["processing_parameters"]["filter_parameters"]
+    assert [step["method"] for step in recorded] == [FilterMethod.Butterworth, FilterMethod.Powerline]
+
+
+def test_apply_config_records_the_configuration_and_takes_its_rate() -> None:
+    config = attrs.evolve(TEMPLATE_PPG_ELGENDI, rate=RateSettings(window_length=30, step=5))
+    s = Section(make_df(), "sig", FS, info_column="temp")
+    assert s.applied_config is None and not s.is_processed
+
+    s.apply_config(config)
+
+    assert s.applied_config is config
+    assert s.is_processed and s.is_filtered
+    assert s.rate == config.rate
+    assert not s.peaks_detected, "detection is a separate step"
+    summary = s.get_summary()["processing_parameters"]
+    assert summary["configuration"] == "PPG Elgendi"
+    assert summary["configuration_id"] == "template.ppg_elgendi"
+    assert summary["rate_parameters"] == {
+        "method": "rolling_window",
+        "window_length": 30,
+        "step": 5,
+        "incomplete_windows": "drop",
+    }
+
+    s.set_detected_peaks(sine_peaks(), config.detection.method, config.detection.params)
+    assert s.peaks_detected
+    s.reset_peaks()
+    assert not s.peaks_detected
+    assert s.applied_config is config, "clearing the peaks keeps the processed signal and its configuration"
+
+    s.reset_signal()
+    assert s.applied_config is None
+    assert s.rate == config.rate, "the rate settings are state of the section, not processing history"
+    assert s.get_summary()["processing_parameters"]["configuration"] is None
+
+
+def test_a_failing_step_leaves_the_section_reset() -> None:
+    # A 60 Hz notch is impossible at 100 Hz sampling (Nyquist 50 Hz), so the second step raises.
+    config = attrs.evolve(
+        TEMPLATE_ECG_NEUROKIT,
+        filters=(TEMPLATE_ECG_NEUROKIT.filters[0], {"method": FilterMethod.Butterworth, "lowcut": 60.0, "highcut": None, "order": 2}),
+    )
+    s = Section(make_df(), "sig", FS)
+    s.set_peaks(sine_peaks(), update_rate=False)
+
+    with pytest.raises(Exception):  # noqa: B017, PT011 - whatever scipy raises for the cutoff
+        s.apply_config(config)
+
+    assert s.applied_config is None
+    assert s.n_filters == 0 and not s.is_filtered
+    assert s.processed_signal.equals(s.raw_signal)
+    assert s.peaks_local.is_empty()
 
 
 def test_detect_peaks_in_range_adds_to_existing_peaks() -> None:
@@ -198,7 +265,7 @@ def test_detect_peaks_in_range_adds_to_existing_peaks() -> None:
         1000,
         2000,
         PeakDetectionAlgorithm.LocalMaxima,
-        PeaksLocalMaxima(search_radius=40, min_distance=40),
+        PeaksLocalMaxima(search_radius=40),
     )
 
     peaks = s.peaks_local.to_list()
@@ -208,26 +275,19 @@ def test_detect_peaks_in_range_adds_to_existing_peaks() -> None:
     assert s.manual_peak_edits.added == peaks[2:]
 
 
-def test_rate_params_live_on_the_section() -> None:
+def test_rate_settings_live_on_the_section() -> None:
     s = Section(make_df(), "sig", FS, info_column="temp")
-    assert s.rate_params == DEFAULT_RATE_PARAMS
-    s.set_peaks(sine_peaks(), update_rate=False)
-
-    s._calc_rate_rolling(**s.rate_params)
+    assert s.rate == RateSettings()
+    s.set_peaks(sine_peaks())
     assert s.rate_data.height == 7
 
-    s._rate_is_synced = True
-    new_params: RollingRateKwargs = {
-        "sec_new_window_every": 5,
-        "sec_window_length": 30,
-        "incomplete_window_method": IncompleteWindowMethod.Drop,
-    }
-    s.set_rate_params(new_params)
-    assert s.rate_params == new_params
-    assert s.rate_params is not new_params, "the section keeps its own copy"
-    assert not s._rate_is_synced, "changing parameters invalidates the computed rate"
+    new_rate = RateSettings(window_length=30, step=5, incomplete_windows=IncompleteWindowMethod.Drop)
+    s.set_rate_settings(new_rate)
+    assert s.rate == new_rate
+    assert not s._rate_is_synced, "changing the settings invalidates the computed rate"
+    assert s.peaks_local.to_list() == sine_peaks().tolist(), "the peaks are not touched"
 
-    s._calc_rate_rolling(**s.rate_params)
+    s.update_rate_data()
     # 30 s windows every 5 s over 120 s: starts 0, 5, ..., 90 are complete.
     assert s.rate_data.height == 19
     assert s.rate_data.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 19)
@@ -235,18 +295,47 @@ def test_rate_params_live_on_the_section() -> None:
     # Without the full-info rate there is no info mean to attach; with it there is.
     simple = s.get_simple_result()
     assert simple.columns == [INDEX_COL, "rate_bpm", "group_var"]
-    assert simple.get_column(INDEX_COL).to_list()[:3] == [0, 500, 1000], "step defaults to the section's params"
+    assert simple.get_column(INDEX_COL).to_list()[:3] == [0, 500, 1000], "step defaults to the section's settings"
 
-    s._calc_rate_rolling(full_info=True, **s.rate_params)
+    s.update_rate_data(full_info=True, force=True)
     simple = s.get_simple_result(group_var="A")
     assert simple.columns == [INDEX_COL, "temp_mean", "rate_bpm", "group_var"]
     assert simple.get_column("group_var").to_list() == ["A"] * 19
 
+    s.set_rate_settings(RateSettings(method=RateComputationMethod.Instantaneous))
+    s.update_rate_data()
+    assert s.rate_data.height == N, "the instantaneous rate has one value per sample"
+    assert s.get_metadata().to_dict()["rate_computation_method"] == "instantaneous"
+
+
+def test_rate_settings_follow_into_the_applied_configuration() -> None:
+    """A project file stores `applied_config`, so it must carry the settings the rate was computed with."""
+    s = Section(make_df(), "sig", FS)
+    s.apply_config(TEMPLATE_PPG_ELGENDI)
+    new_rate = RateSettings(window_length=30, step=5)
+
+    s.set_rate_settings(new_rate)
+
+    assert s.applied_config is not None
+    assert s.applied_config.rate == new_rate
+    assert s.applied_config.same_recipe(attrs.evolve(TEMPLATE_PPG_ELGENDI, rate=new_rate))
+    assert s.is_filtered, "the processed signal is untouched"
+
+
+def test_a_locked_section_keeps_its_rate_settings() -> None:
+    s = Section(make_df(), "sig", FS)
+    s.set_peaks(sine_peaks())
+    s.lock_result()
+
+    s.set_rate_settings(RateSettings(window_length=30, step=5))
+
+    assert s.rate == RateSettings()
+    assert s.rate_data.height == 7
+
 
 def test_locked_section_rejects_result_updates() -> None:
     s = Section(make_df(), "sig", FS, info_column="temp")
-    s.set_peaks(sine_peaks(), update_rate=False)
-    s._calc_rate_rolling(sec_new_window_every=10, sec_window_length=60)
+    s.set_peaks(sine_peaks())
     before = s.rate_data
 
     s.set_locked(True)
@@ -284,13 +373,11 @@ def test_compute_helpers_are_pure() -> None:
     assert peak_df.columns == [SECTION_INDEX_COL, "sig_processed", "global_index", "temp"]
     assert peak_df.height == len(sine_peaks())
 
-    rate_df = compute_rate_data(
-        snapshot, FS, "temp", s.rate_params, RateComputationMethod.RollingWindow, full_info=True
-    )
+    rate_df = compute_rate_data(snapshot, FS, "temp", s.rate, full_info=True)
     assert rate_df.height == 7
     assert "temp_mean" in rate_df.columns
 
-    inst = compute_rate_data(snapshot, FS, "temp", s.rate_params, RateComputationMethod.Instantaneous)
+    inst = compute_rate_data(snapshot, FS, "temp", RateSettings(method=RateComputationMethod.Instantaneous))
     assert inst.height == N
     assert compute_rate_instant(Section(make_df(), "sig", FS).data, FS).is_empty(), "no peaks, no rate"
 
