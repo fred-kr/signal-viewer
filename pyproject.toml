@@ -14,21 +14,21 @@ dependencies = [
     "mne>=1.13.2",
     "numexpr>=2.14.2",
     "numpy>=2.5.5",
-    "polars[excel]>=2.1.0",
+    "polars[excel]>=2.2.0",
     "pyarrow>=26.0.1",
     "pyopengl>=3.1.10",
     "pyopengl-accelerate>=3.1.10",
-    "pyside6>=6.12.0",
+    "pyside6>=6.12.1",
     "pywavelets>=1.10.0",
     "scipy>=1.18.1",
     "tables>=3.11.1",
-    "wfdb>=5.2.0",
+    "wfdb>=5.15.0",
     "scikit-learn>=1.9.1",
     "neurokit2>=0.3.0",
     "pyqtgraph",
     "pyside-widgets",
     "pyside-config",
-    "pyside6-essentials>=6.12.0",
+    "pyside6-essentials>=6.12.1",
     "ts2vg>=1.2.5",
 ]
 
@@ -37,12 +37,10 @@ dev = [
     "pillow>=13.0.0",
     "pyinstaller>=6.22.3",
     "pyinstaller-hooks-contrib>=2026.10",
-    "pyrefly>=1.5.0",
-    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "qtconsole>=5.7.2",  # Jupyter console in the View menu when DEV=1
     "scipy-stubs>=1.18.1.1",
-
+    "ty>=1.0.0",
 ]
 
 [project.scripts]
@@ -68,8 +66,5 @@ extend-exclude = [
     "generated"
 ]
 
-[tool.pyrefly]
-project-includes = [
-    "**/*.py*",
-    "**/*.ipynb",
-]
+[tool.ty.project-manager]
+project = "uv"

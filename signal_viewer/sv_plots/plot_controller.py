@@ -80,7 +80,6 @@ class PlotController(QtCore.QObject):
             plt_item.setClipToView(True)
             plt_item.addLegend(colCount=3)
             plt_item.addLegend().anchor(itemPos=(0, 1), parentPos=(0, 1), offset=(5, -5))
-            # pyrefly: ignore[missing-attribute]
             plt_item.setMouseEnabled(x=True, y=False)
 
         p_main.vb.enableAutoRange(EditingViewBox.YAxis, enable=True)
@@ -234,22 +233,20 @@ class PlotController(QtCore.QObject):
         if plt_data_item.xData is None or plt_data_item.xData.size == 0:
             return
         len_data = plt_data_item.xData.size
-        self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)  # pyrefly: ignore[missing-attribute]
-        self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)  # pyrefly: ignore[missing-attribute]
-        self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)  # pyrefly: ignore[missing-attribute]
-        self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)  # pyrefly: ignore[missing-attribute]
+        self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
+        self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
+        self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
+        self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
 
     def reset(self) -> None:
         """Resets all plot items, regions, and data items to initial state."""
         self.pw_main.clear()
-        # pyrefly: ignore[missing-attribute]
+
         if self.pw_main.plotItem.legend:
-            # pyrefly: ignore[missing-attribute]
             self.pw_main.plotItem.legend.clear()
         self.pw_rate.clear()
-        # pyrefly: ignore[missing-attribute]
+
         if self.pw_rate.plotItem.legend:
-            # pyrefly: ignore[missing-attribute]
             self.pw_rate.plotItem.legend.clear()
 
         self.unbind_section_model()
@@ -663,6 +660,6 @@ class PlotController(QtCore.QObject):
         """Rescales both axes of the main plot to the data ("Scale y-axis")."""
         # TODO: Update implementation so that scaling and panning are independent and correctly communicated to the user
         # enable = 0.99
-        # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)  # type: ignore
+        # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)
         self.pw_main.getPlotItem().getViewBox().autoRange()
         # self.pw_main.plotItem.vb.menu.autoRange()

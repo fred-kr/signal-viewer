@@ -19,6 +19,7 @@ from pyside_widgets import OverlayWidget, ResizableMessageBox, SearchableDataTre
 from signal_viewer.enum_defs import LogLevel
 from signal_viewer.generated.ui_main_window import Ui_MainWindow
 from signal_viewer.sv_config import Config
+from signal_viewer.sv_data.data_models import DataFrameModel
 from signal_viewer.sv_plots.result_plot import SPLINE_K_MAX, SPLINE_K_MIN, ResultFitModel, ResultPlotScope
 from signal_viewer.sv_widgets.dlg_metadata import MetadataDialog
 from signal_viewer.sv_widgets.dock_log_window import StatusMessageDock
@@ -363,9 +364,15 @@ class SVGUI(QtWidgets.QMainWindow):
         action_copy_table = QtGui.QAction(
             QtGui.QIcon.fromTheme("Copy"),
             "Copy to Clipboard",
-            triggered=lambda: table_view.model().df.write_clipboard(),
+            menu,
+            toolTip="Copy the whole table as tab-separated text",
         )
-        action_copy_table.setToolTip("Copy the whole table as tab-separated text")
+        model = table_view.model()
+        if isinstance(model, DataFrameModel):
+            action_copy_table.triggered.connect(lambda: model.df.write_clipboard())
+        else:
+            # No model while no file is open (`setModel(None)`).
+            action_copy_table.setEnabled(False)
         menu.addAction(action_copy_table)
         menu.addAction(self.action_export_to_csv)
         menu.addAction(self.action_export_to_xlsx)
