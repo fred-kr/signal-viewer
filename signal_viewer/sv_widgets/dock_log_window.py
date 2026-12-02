@@ -52,7 +52,7 @@ class LoggingWindow(QtWidgets.QTextEdit):
 
     def append_html(self, message: str) -> None:
         """loguru sink: converts the record's level to `LogLevel` and emits `sig_log_message`. Thread-safe (only emits)."""
-        record_dict: LogRecordDict = message.record  # type: ignore
+        record_dict: LogRecordDict = message.record
         level = LogLevel[record_dict["level"].name]
 
         self.sig_log_message.emit(message, level, record_dict)

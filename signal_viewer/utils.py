@@ -149,8 +149,8 @@ def get_app() -> SVApp:
     """
     Get a reference to the `SVApp` instance.
     """
-    if sv_apps := [w.sv_app for w in QtWidgets.QApplication.topLevelWidgets() if w.objectName() == "SVGUI"]:  # type: ignore
-        return sv_apps[0]  # type: ignore
+    if sv_apps := [w.sv_app for w in QtWidgets.QApplication.topLevelWidgets() if w.objectName() == "SVGUI"]:
+        return sv_apps[0]
     else:
         # Probably never happens
         raise RuntimeError("SVApp instance not found. Ensure the GUI is running and the SVGUI widget is present.")

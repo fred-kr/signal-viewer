@@ -435,7 +435,7 @@ class FileMetadata:
                 case_type="lower",
                 remove_special=True,
                 strip_accents=True,
-                truncate_limit=None,  # type: ignore
+                truncate_limit=None,
             )
             for c in self._columns
         }

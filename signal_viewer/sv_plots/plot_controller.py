@@ -503,7 +503,7 @@ class PlotController(QtCore.QObject):
 
     def remove_selection_rect(self) -> None:
         """Removes the Ctrl+drag selection rectangle and forgets its bounds."""
-        vb: EditingViewBox = self.pw_main.plotItem.vb  # type: ignore
+        vb: EditingViewBox = self.pw_main.plotItem.vb
         vb.selection_box = None
         vb.mapped_selection_rect = None
 
@@ -651,7 +651,7 @@ class PlotController(QtCore.QObject):
         QtCore.QRectF | None
             The selection rectangle, or `None` if no selection rectangle is currently active.
         """
-        return self.pw_main.plotItem.vb.mapped_selection_rect  # type: ignore
+        return self.pw_main.plotItem.vb.mapped_selection_rect
 
     @QtCore.Slot()
     def fit_y_axis(self) -> None:
