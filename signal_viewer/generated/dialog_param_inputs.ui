@@ -6,15 +6,57 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>556</width>
-    <height>340</height>
+    <width>760</width>
+    <height>430</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Processing Parameters</string>
+   <string>Processing Configuration</string>
   </property>
   <layout class="QGridLayout" name="gridLayout_3">
    <item row="0" column="0">
+    <layout class="QFormLayout" name="formLayout_config">
+     <item row="0" column="0">
+      <widget class="QLabel" name="label_config_name">
+       <property name="text">
+        <string>Name</string>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QLineEdit" name="config_name">
+       <property name="maxLength">
+        <number>80</number>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="label_config_description">
+       <property name="text">
+        <string>Description</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QLineEdit" name="config_description">
+       <property name="maxLength">
+        <number>300</number>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="1">
+      <widget class="QLabel" name="config_template_note">
+       <property name="text">
+        <string>Built-in template. A changed template is saved as a new configuration under a name you choose.</string>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item row="1" column="0">
     <widget class="QTabWidget" name="tab_widget_params">
      <property name="currentIndex">
       <number>0</number>
@@ -24,10 +66,96 @@
        <string>Preprocessing</string>
       </attribute>
       <layout class="QGridLayout" name="gridLayout">
-       <item row="0" column="0" colspan="2">
+       <item row="0" column="0">
+        <widget class="QGroupBox" name="sf_steps_groupBox">
+         <property name="title">
+          <string>Filter Steps</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignmentFlag::AlignCenter</set>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayout_steps">
+          <item>
+           <widget class="QListWidget" name="sf_steps">
+            <property name="minimumSize">
+             <size>
+              <width>230</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="alternatingRowColors">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <layout class="QHBoxLayout" name="horizontalLayout_steps">
+            <item>
+             <widget class="QToolButton" name="sf_add_step">
+              <property name="text">
+               <string>Add</string>
+              </property>
+              <property name="icon">
+               <iconset theme="Add" resource="../resources.qrc">
+                <normaloff>:/icons/Add.svg</normaloff>:/icons/Add.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="sf_remove_step">
+              <property name="text">
+               <string>Remove</string>
+              </property>
+              <property name="icon">
+               <iconset theme="Delete" resource="../resources.qrc">
+                <normaloff>:/icons/Delete.svg</normaloff>:/icons/Delete.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="sf_move_up">
+              <property name="text">
+               <string>Move Up</string>
+              </property>
+              <property name="icon">
+               <iconset theme="ChevronUp" resource="../resources.qrc">
+                <normaloff>:/icons/ChevronUp.svg</normaloff>:/icons/ChevronUp.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="sf_move_down">
+              <property name="text">
+               <string>Move Down</string>
+              </property>
+              <property name="icon">
+               <iconset theme="ChevronDown" resource="../resources.qrc">
+                <normaloff>:/icons/ChevronDown.svg</normaloff>:/icons/ChevronDown.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="horizontalSpacer_steps">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item row="0" column="1">
         <widget class="QGroupBox" name="sf_groupBox">
          <property name="title">
-          <string>Filter Parameters</string>
+          <string>Selected Step</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignmentFlag::AlignCenter</set>
@@ -545,16 +673,26 @@ li.checked::marker { content: &quot;\2612&quot;; }
       </attribute>
       <layout class="QGridLayout" name="gridLayout_4">
        <item row="0" column="0">
+        <widget class="QLabel" name="label_rate_method">
+         <property name="text">
+          <string>Rate method</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="1">
+        <widget class="EnumComboBox" name="rate_method"/>
+       </item>
+       <item row="1" column="0">
         <widget class="QLabel" name="label_35">
          <property name="text">
           <string>Incomplete window handling method</string>
          </property>
         </widget>
        </item>
-       <item row="0" column="1">
+       <item row="1" column="1">
         <widget class="EnumComboBox" name="rate_handle_incomplete"/>
        </item>
-       <item row="1" column="0" colspan="2">
+       <item row="2" column="0" colspan="2">
         <widget class="QGroupBox" name="groupBox">
          <property name="title">
           <string>Rolling window</string>
@@ -583,11 +721,24 @@ li.checked::marker { content: &quot;\2612&quot;; }
          </layout>
         </widget>
        </item>
+       <item row="3" column="0">
+        <spacer name="verticalSpacer_rate">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
       </layout>
      </widget>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="orientation">
       <enum>Qt::Orientation::Horizontal</enum>
@@ -611,7 +762,9 @@ li.checked::marker { content: &quot;\2612&quot;; }
    <header>pyside_widgets</header>
   </customwidget>
  </customwidgets>
- <resources/>
+ <resources>
+  <include location="../resources.qrc"/>
+ </resources>
  <connections>
   <connection>
    <sender>buttonBox</sender>

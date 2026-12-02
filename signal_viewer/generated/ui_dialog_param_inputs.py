@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'dialog_param_inputs.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.12.0
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -17,24 +17,136 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog,
     QDialogButtonBox, QFormLayout, QGridLayout, QGroupBox,
-    QLabel, QSizePolicy, QStackedWidget, QTabWidget,
-    QTextBrowser, QTextEdit, QVBoxLayout, QWidget)
+    QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QSizePolicy, QSpacerItem, QStackedWidget,
+    QTabWidget, QTextBrowser, QTextEdit, QToolButton,
+    QVBoxLayout, QWidget)
 
 from pyside_widgets import (DecimalSpinBox, EnumComboBox)
+from . import rc_resources
 
 class Ui_paramDialog(object):
     def setupUi(self, paramDialog):
         if not paramDialog.objectName():
             paramDialog.setObjectName(u"paramDialog")
-        paramDialog.resize(556, 340)
+        paramDialog.resize(760, 430)
         self.gridLayout_3 = QGridLayout(paramDialog)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
+        self.formLayout_config = QFormLayout()
+        self.formLayout_config.setObjectName(u"formLayout_config")
+        self.label_config_name = QLabel(paramDialog)
+        self.label_config_name.setObjectName(u"label_config_name")
+
+        self.formLayout_config.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_config_name)
+
+        self.config_name = QLineEdit(paramDialog)
+        self.config_name.setObjectName(u"config_name")
+        self.config_name.setMaxLength(80)
+
+        self.formLayout_config.setWidget(0, QFormLayout.ItemRole.FieldRole, self.config_name)
+
+        self.label_config_description = QLabel(paramDialog)
+        self.label_config_description.setObjectName(u"label_config_description")
+
+        self.formLayout_config.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_config_description)
+
+        self.config_description = QLineEdit(paramDialog)
+        self.config_description.setObjectName(u"config_description")
+        self.config_description.setMaxLength(300)
+
+        self.formLayout_config.setWidget(1, QFormLayout.ItemRole.FieldRole, self.config_description)
+
+        self.config_template_note = QLabel(paramDialog)
+        self.config_template_note.setObjectName(u"config_template_note")
+        self.config_template_note.setWordWrap(True)
+
+        self.formLayout_config.setWidget(2, QFormLayout.ItemRole.FieldRole, self.config_template_note)
+
+
+        self.gridLayout_3.addLayout(self.formLayout_config, 0, 0, 1, 1)
+
         self.tab_widget_params = QTabWidget(paramDialog)
         self.tab_widget_params.setObjectName(u"tab_widget_params")
         self.tab_processing = QWidget()
         self.tab_processing.setObjectName(u"tab_processing")
         self.gridLayout = QGridLayout(self.tab_processing)
         self.gridLayout.setObjectName(u"gridLayout")
+        self.sf_steps_groupBox = QGroupBox(self.tab_processing)
+        self.sf_steps_groupBox.setObjectName(u"sf_steps_groupBox")
+        self.sf_steps_groupBox.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.verticalLayout_steps = QVBoxLayout(self.sf_steps_groupBox)
+        self.verticalLayout_steps.setObjectName(u"verticalLayout_steps")
+        self.sf_steps = QListWidget(self.sf_steps_groupBox)
+        self.sf_steps.setObjectName(u"sf_steps")
+        self.sf_steps.setMinimumSize(QSize(230, 0))
+        self.sf_steps.setAlternatingRowColors(True)
+
+        self.verticalLayout_steps.addWidget(self.sf_steps)
+
+        self.horizontalLayout_steps = QHBoxLayout()
+        self.horizontalLayout_steps.setObjectName(u"horizontalLayout_steps")
+        self.sf_add_step = QToolButton(self.sf_steps_groupBox)
+        self.sf_add_step.setObjectName(u"sf_add_step")
+        icon = QIcon()
+        iconThemeName = u"Add"
+        if QIcon.hasThemeIcon(iconThemeName):
+            icon = QIcon.fromTheme(iconThemeName)
+        else:
+            icon.addFile(u":/icons/Add.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+
+        self.sf_add_step.setIcon(icon)
+
+        self.horizontalLayout_steps.addWidget(self.sf_add_step)
+
+        self.sf_remove_step = QToolButton(self.sf_steps_groupBox)
+        self.sf_remove_step.setObjectName(u"sf_remove_step")
+        icon1 = QIcon()
+        iconThemeName = u"Delete"
+        if QIcon.hasThemeIcon(iconThemeName):
+            icon1 = QIcon.fromTheme(iconThemeName)
+        else:
+            icon1.addFile(u":/icons/Delete.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+
+        self.sf_remove_step.setIcon(icon1)
+
+        self.horizontalLayout_steps.addWidget(self.sf_remove_step)
+
+        self.sf_move_up = QToolButton(self.sf_steps_groupBox)
+        self.sf_move_up.setObjectName(u"sf_move_up")
+        icon2 = QIcon()
+        iconThemeName = u"ChevronUp"
+        if QIcon.hasThemeIcon(iconThemeName):
+            icon2 = QIcon.fromTheme(iconThemeName)
+        else:
+            icon2.addFile(u":/icons/ChevronUp.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+
+        self.sf_move_up.setIcon(icon2)
+
+        self.horizontalLayout_steps.addWidget(self.sf_move_up)
+
+        self.sf_move_down = QToolButton(self.sf_steps_groupBox)
+        self.sf_move_down.setObjectName(u"sf_move_down")
+        icon3 = QIcon()
+        iconThemeName = u"ChevronDown"
+        if QIcon.hasThemeIcon(iconThemeName):
+            icon3 = QIcon.fromTheme(iconThemeName)
+        else:
+            icon3.addFile(u":/icons/ChevronDown.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+
+        self.sf_move_down.setIcon(icon3)
+
+        self.horizontalLayout_steps.addWidget(self.sf_move_down)
+
+        self.horizontalSpacer_steps = QSpacerItem(20, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_steps.addItem(self.horizontalSpacer_steps)
+
+
+        self.verticalLayout_steps.addLayout(self.horizontalLayout_steps)
+
+
+        self.gridLayout.addWidget(self.sf_steps_groupBox, 0, 0, 1, 1)
+
         self.sf_groupBox = QGroupBox(self.tab_processing)
         self.sf_groupBox.setObjectName(u"sf_groupBox")
         self.sf_groupBox.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -107,7 +219,7 @@ class Ui_paramDialog(object):
         self.formLayout_2.setWidget(5, QFormLayout.ItemRole.FieldRole, self.sf_powerline)
 
 
-        self.gridLayout.addWidget(self.sf_groupBox, 0, 0, 1, 2)
+        self.gridLayout.addWidget(self.sf_groupBox, 0, 1, 1, 1)
 
         self.std_groupBox = QGroupBox(self.tab_processing)
         self.std_groupBox.setObjectName(u"std_groupBox")
@@ -461,15 +573,25 @@ class Ui_paramDialog(object):
         self.tab_rate.setObjectName(u"tab_rate")
         self.gridLayout_4 = QGridLayout(self.tab_rate)
         self.gridLayout_4.setObjectName(u"gridLayout_4")
+        self.label_rate_method = QLabel(self.tab_rate)
+        self.label_rate_method.setObjectName(u"label_rate_method")
+
+        self.gridLayout_4.addWidget(self.label_rate_method, 0, 0, 1, 1)
+
+        self.rate_method = EnumComboBox(self.tab_rate)
+        self.rate_method.setObjectName(u"rate_method")
+
+        self.gridLayout_4.addWidget(self.rate_method, 0, 1, 1, 1)
+
         self.label_35 = QLabel(self.tab_rate)
         self.label_35.setObjectName(u"label_35")
 
-        self.gridLayout_4.addWidget(self.label_35, 0, 0, 1, 1)
+        self.gridLayout_4.addWidget(self.label_35, 1, 0, 1, 1)
 
         self.rate_handle_incomplete = EnumComboBox(self.tab_rate)
         self.rate_handle_incomplete.setObjectName(u"rate_handle_incomplete")
 
-        self.gridLayout_4.addWidget(self.rate_handle_incomplete, 0, 1, 1, 1)
+        self.gridLayout_4.addWidget(self.rate_handle_incomplete, 1, 1, 1, 1)
 
         self.groupBox = QGroupBox(self.tab_rate)
         self.groupBox.setObjectName(u"groupBox")
@@ -496,18 +618,22 @@ class Ui_paramDialog(object):
         self.formLayout_4.setWidget(1, QFormLayout.ItemRole.FieldRole, self.rate_period)
 
 
-        self.gridLayout_4.addWidget(self.groupBox, 1, 0, 1, 2)
+        self.gridLayout_4.addWidget(self.groupBox, 2, 0, 1, 2)
+
+        self.verticalSpacer_rate = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.gridLayout_4.addItem(self.verticalSpacer_rate, 3, 0, 1, 1)
 
         self.tab_widget_params.addTab(self.tab_rate, "")
 
-        self.gridLayout_3.addWidget(self.tab_widget_params, 0, 0, 1, 1)
+        self.gridLayout_3.addWidget(self.tab_widget_params, 1, 0, 1, 1)
 
         self.buttonBox = QDialogButtonBox(paramDialog)
         self.buttonBox.setObjectName(u"buttonBox")
         self.buttonBox.setOrientation(Qt.Orientation.Horizontal)
         self.buttonBox.setStandardButtons(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.RestoreDefaults)
 
-        self.gridLayout_3.addWidget(self.buttonBox, 1, 0, 1, 1)
+        self.gridLayout_3.addWidget(self.buttonBox, 2, 0, 1, 1)
 
 
         self.retranslateUi(paramDialog)
@@ -522,8 +648,16 @@ class Ui_paramDialog(object):
     # setupUi
 
     def retranslateUi(self, paramDialog):
-        paramDialog.setWindowTitle(QCoreApplication.translate("paramDialog", u"Processing Parameters", None))
-        self.sf_groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Filter Parameters", None))
+        paramDialog.setWindowTitle(QCoreApplication.translate("paramDialog", u"Processing Configuration", None))
+        self.label_config_name.setText(QCoreApplication.translate("paramDialog", u"Name", None))
+        self.label_config_description.setText(QCoreApplication.translate("paramDialog", u"Description", None))
+        self.config_template_note.setText(QCoreApplication.translate("paramDialog", u"Built-in template. A changed template is saved as a new configuration under a name you choose.", None))
+        self.sf_steps_groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Filter Steps", None))
+        self.sf_add_step.setText(QCoreApplication.translate("paramDialog", u"Add", None))
+        self.sf_remove_step.setText(QCoreApplication.translate("paramDialog", u"Remove", None))
+        self.sf_move_up.setText(QCoreApplication.translate("paramDialog", u"Move Up", None))
+        self.sf_move_down.setText(QCoreApplication.translate("paramDialog", u"Move Down", None))
+        self.sf_groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Selected Step", None))
         self.label.setText(QCoreApplication.translate("paramDialog", u"Method", None))
         self.label_3.setText(QCoreApplication.translate("paramDialog", u"Lower cutoff", None))
         self.label_4.setText(QCoreApplication.translate("paramDialog", u"Upper cutoff", None))
@@ -585,6 +719,7 @@ class Ui_paramDialog(object):
         self.label_29.setText(QCoreApplication.translate("paramDialog", u"Gaussian SD", None))
         self.label_32.setText(QCoreApplication.translate("paramDialog", u"Selected method doesn't have any adjustable parameters.", None))
         self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_peak), QCoreApplication.translate("paramDialog", u"Peak detection", None))
+        self.label_rate_method.setText(QCoreApplication.translate("paramDialog", u"Rate method", None))
         self.label_35.setText(QCoreApplication.translate("paramDialog", u"Incomplete window handling method", None))
         self.groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Rolling window", None))
         self.label_34.setText(QCoreApplication.translate("paramDialog", u"New window every", None))

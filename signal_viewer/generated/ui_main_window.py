@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'main_window.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.12.0
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -555,10 +555,10 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(whatsthis)
         self.action_close_file.setText(QCoreApplication.translate("MainWindow", u"Close File", None))
 #if QT_CONFIG(tooltip)
-        self.action_close_file.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Make sure to export any existing results first, as they will be lost on reset.</p></body></html>", None))
+        self.action_close_file.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Asks first when there is work that is not saved in a project.</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(whatsthis)
-        self.action_close_file.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Closes the open file and resets the application. Export your results first; sections and results of every channel are discarded.</p><p><a href=\"help:user_guide/getting_started.html\">Open the user guide</a></p>", None))
+        self.action_close_file.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Closes the open file or project and resets the application: sections and results of every channel are discarded. When there is work that is not saved in a project, you are asked first whether to save it, discard it or cancel.</p><p><a href=\"help:user_guide/projects.html\">Open the user guide</a></p>", None))
 #endif // QT_CONFIG(whatsthis)
         self.action_mark_section_done.setText(QCoreApplication.translate("MainWindow", u"Lock Section", None))
 #if QT_CONFIG(tooltip)
@@ -655,10 +655,10 @@ class Ui_MainWindow(object):
         self.action_unlock_section.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Removes the lock from the active section so that processing and peaks can be changed. The previous result stays until the next change; the Results page and the export only reflect locked sections.</p><p><a href=\"help:user_guide/sections.html#lock\">Open the user guide</a></p>", None))
 #endif // QT_CONFIG(whatsthis)
 #if QT_CONFIG(tooltip)
-        self.btn_close_file.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Make sure to export any existing results first, as they will be lost on reset.</p></body></html>", None))
+        self.btn_close_file.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Asks first when there is work that is not saved in a project.</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(whatsthis)
-        self.btn_close_file.setWhatsThis(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Make sure to export any existing results first, as they will be lost on reset.</p></body></html>", None))
+        self.btn_close_file.setWhatsThis(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>Close the current file and reset the app state.</p><p>Asks first when there is work that is not saved in a project.</p></body></html>", None))
 #endif // QT_CONFIG(whatsthis)
         self.btn_close_file.setText(QCoreApplication.translate("MainWindow", u"Close File", None))
 #if QT_CONFIG(shortcut)
