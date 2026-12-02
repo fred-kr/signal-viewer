@@ -1,8 +1,8 @@
 """
 Typed dictionaries and request objects passed between the GUI, `DataController` and the data layer.
 
-The `Peaks*` dictionaries are the keyword arguments of one peak detection method each; `ParameterDialog` builds
-them from its inputs and `peak_detection.find_peaks` unpacks them. Units are stated in each class docstring because a
+The `Peaks*` dictionaries are the keyword arguments of one peak detection method each; a processing configuration
+holds one of them (`sv_data.processing_config`) and `peak_detection.find_peaks` unpacks it. Units are stated in each class docstring because a
 `TypedDict` body may hold annotations only.
 """
 
@@ -18,7 +18,7 @@ from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
     PointSymbols,
-    PreprocessPipeline,
+    RateComputationMethod,
     StandardizationMethod,
     SVGColors,
     WFDBPeakDirection,
@@ -109,17 +109,15 @@ class PeaksPPGElgendi(TypedDict):
 
 
 class PeaksLocalMaxima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMaxima`: both in samples. The dock sets `min_distance = search_radius`."""
+    """`PeakDetectionAlgorithm.LocalMaxima`: radius in samples; maxima closer than the radius are merged."""
 
     search_radius: int
-    min_distance: int
 
 
 class PeaksLocalMinima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMinima`: both in samples. The dock sets `min_distance = search_radius`."""
+    """`PeakDetectionAlgorithm.LocalMinima`: radius in samples; minima closer than the radius are merged."""
 
     search_radius: int
-    min_distance: int
 
 
 class PeaksECGXQRS(TypedDict):
@@ -174,16 +172,27 @@ type PeakDetectionAlgorithmParameters = (
 """Parameters of whichever method a `PeakDetectionRequest` names; `None` for methods without parameters."""
 
 
+class RateParametersDict(TypedDict):
+    """`RateSettings` as a plain dictionary; durations in seconds."""
+
+    method: str
+    window_length: int
+    step: int
+    incomplete_windows: str
+
+
 class ProcessingParametersDict(TypedDict):
     """`ProcessingParameters.to_dict()`: everything that was done to the signal of a section, for the summary."""
 
     sampling_rate: int
-    processing_pipeline: str
+    configuration: str | None
+    configuration_id: str | None
     filter_parameters: list[SignalFilterKwargs]
     standardization_parameters: SignalStandardizeKwargs | None
     peak_detection_method: str | None
     peak_detection_method_parameters: PeakDetectionAlgorithmParameters | None
     rate_computation_method: str
+    rate_parameters: RateParametersDict
 
 
 class ManualPeakEditsDict(TypedDict):
@@ -251,47 +260,49 @@ class LogRecordDict(TypedDict):
     time: datetime.datetime
 
 
-class RollingRateKwargs(TypedDict, total=False):
+@attrs.frozen
+class RateSettings:
     """
-    The rate tab inputs, as keyword arguments of `section.compute_rate_rolling`. Both durations in seconds:
-    `sec_new_window_every` is the step between windows, `sec_window_length` the length of each window.
+    How the rate of a section is derived from its peaks. Part of a processing configuration and owned by each section.
+
+    `window_length` and `step` are in seconds and used by the rolling-window method only: a window of `window_length`
+    starts every `step` seconds. `incomplete_windows` says what happens to the shorter windows at the end.
     """
 
-    sec_new_window_every: int
-    sec_window_length: int
-    incomplete_window_method: IncompleteWindowMethod
+    method: RateComputationMethod = RateComputationMethod.RollingWindow
+    window_length: int = 60
+    step: int = 10
+    incomplete_windows: IncompleteWindowMethod = IncompleteWindowMethod.Drop
+
+    def to_dict(self) -> RateParametersDict:
+        """Plain-dictionary form; enums become their string values."""
+        return {
+            "method": self.method.value,
+            "window_length": self.window_length,
+            "step": self.step,
+            "incomplete_windows": self.incomplete_windows.value,
+        }
 
 
 @attrs.frozen
 class ProcessingRequest:
     """
-    The processing half of a `RunRequest`, as one object.
+    The processing part of a configuration: the filter steps in the order they are applied, then the standardization.
 
-    A `pipeline` takes precedence over `filter` and `standardize`, mirroring the parameter dock, which locks the
-    custom inputs while a pipeline is selected. All three `None` means "reset the signal".
+    Empty (no steps, no standardization) means "reset the signal to the raw one".
     """
 
-    pipeline: PreprocessPipeline | None = None
-    filter: SignalFilterKwargs | None = None
+    filters: tuple[SignalFilterKwargs, ...] = ()
     standardize: SignalStandardizeKwargs | None = None
 
 
 @attrs.frozen
 class PeakDetectionRequest:
-    """The detection half of a `RunRequest`; also what "Find Peaks in Selection" runs on a stretch of the signal."""
+    """
+    The detection part of a configuration; also what "Find Peaks in Selection" runs on a stretch of the signal.
+
+    `params` is `None` for a method without adjustable parameters.
+    """
 
     method: PeakDetectionAlgorithm
     params: PeakDetectionAlgorithmParameters | None = None
-
-
-@attrs.frozen
-class RunRequest:
-    """
-    What the "Run" button asks for: process the signal, then detect peaks on the result.
-
-    Both halves travel together so `DataController.process_and_detect` can skip the detection when the processing
-    fails. `detection` is `None` when no detection method is selected; the signal is then processed only.
-    """
-
-    processing: ProcessingRequest
-    detection: PeakDetectionRequest | None = None

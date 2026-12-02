@@ -19,10 +19,6 @@ from scipy import ndimage
 from signal_viewer.enum_defs import PeakDetectionAlgorithm, WFDBPeakDirection
 from signal_viewer.type_defs import (
     PeakDetectionAlgorithmParameters,
-    PeaksECGEmrich,
-    PeaksECGGamboa,
-    PeaksECGNeuroKit,
-    PeaksECGPromac,
     PeaksECGXQRS,
     PeaksLocalMaxima,
     PeaksLocalMinima,
@@ -224,29 +220,21 @@ def find_peaks(
     Runs the detection `method` with `method_parameters` on `sig` and returns the peak sample indices.
 
     The dispatcher behind every detection in the application. neurokit2 methods receive their parameters as keyword
-    arguments; methods without a parameter page run with the neurokit2 defaults.
+    arguments; `None` (a method without adjustable parameters) runs the method with the neurokit2 defaults.
 
     Raises
     ------
     KeyError
-        When `method_parameters` lacks a key the method needs (a `Peaks*` TypedDict was built incompletely).
+        When `method_parameters` lacks a key a local-extrema or XQRS detection needs.
+    TypeError
+        When `method_parameters` holds a key the neurokit2 method does not accept.
     """
     if method == PeakDetectionAlgorithm.LocalMaxima:
         method_parameters = cast(PeaksLocalMaxima, method_parameters)
-        return find_extrema(
-            sig,
-            search_radius=method_parameters["search_radius"],
-            direction="up",
-            min_peak_distance=method_parameters["min_distance"],
-        )
+        return find_extrema(sig, search_radius=method_parameters["search_radius"], direction="up")
     elif method == PeakDetectionAlgorithm.LocalMinima:
         method_parameters = cast(PeaksLocalMinima, method_parameters)
-        return find_extrema(
-            sig,
-            search_radius=method_parameters["search_radius"],
-            direction="down",
-            min_peak_distance=method_parameters["min_distance"],
-        )
+        return find_extrema(sig, search_radius=method_parameters["search_radius"], direction="down")
     elif method == PeakDetectionAlgorithm.PPG_Elgendi:
         method_parameters = cast(PeaksPPGElgendi, method_parameters)
         peak_dict = ppg_findpeaks(sig, sampling_rate=sampling_rate, method="elgendi", show=False, **method_parameters)
@@ -260,46 +248,11 @@ def find_peaks(
             min_peak_distance=method_parameters["min_peak_distance"],
             peak_dir=WFDBPeakDirection(method_parameters["peak_dir"]),
         )
-    elif method == PeakDetectionAlgorithm.ECG_NeuroKit:
-        method_parameters = cast(PeaksECGNeuroKit, method_parameters)
-        return ecg_findpeaks(
-            ecg_cleaned=sig,
-            sampling_rate=sampling_rate,
-            method=method,
-            show=False,
-            **method_parameters,
-        )["ECG_R_Peaks"]
-    elif method == PeakDetectionAlgorithm.ECG_Emrich_2023:
-        method_parameters = cast(PeaksECGEmrich, method_parameters)
-        return ecg_findpeaks(
-            ecg_cleaned=sig,
-            sampling_rate=sampling_rate,
-            method=method,
-            show=False,
-            **method_parameters,
-        )["ECG_R_Peaks"]
-    elif method == PeakDetectionAlgorithm.ECG_Gamboa_2008:
-        method_parameters = cast(PeaksECGGamboa, method_parameters)
-        return ecg_findpeaks(
-            ecg_cleaned=sig,
-            sampling_rate=sampling_rate,
-            method=method,
-            show=False,
-            **method_parameters,
-        )["ECG_R_Peaks"]
-    elif method == PeakDetectionAlgorithm.ECG_Promac:
-        method_parameters = cast(PeaksECGPromac, method_parameters)
-        return ecg_findpeaks(
-            ecg_cleaned=sig,
-            sampling_rate=sampling_rate,
-            method=method,
-            show=False,
-            **method_parameters,
-        )["ECG_R_Peaks"]
-    else:
-        return ecg_findpeaks(
-            ecg_cleaned=sig,
-            sampling_rate=sampling_rate,
-            method=method,
-            show=False,
-        )["ECG_R_Peaks"]
+    # Every remaining method is a neurokit2 ECG detector named by the enum value.
+    return ecg_findpeaks(
+        ecg_cleaned=sig,
+        sampling_rate=sampling_rate,
+        method=method,
+        show=False,
+        **(method_parameters or {}),
+    )["ECG_R_Peaks"]

@@ -201,7 +201,7 @@ def write_xlsx(
 
     Every sheet starts with a `channel` column (the key of `sections_by_channel`, i.e. the file's column name).
     The `section_id` column in the first three sheets is the 1-based position of the section within its channel.
-    The window step of `r_data` is each section's own `rate_params`. Sections without a result (not locked)
+    The window step of `r_data` is each section's own rate settings (`Section.rate`). Sections without a result (not locked)
     contribute no rows; their missing columns are filled with nulls so one unlocked section does not break the export.
 
     Raises

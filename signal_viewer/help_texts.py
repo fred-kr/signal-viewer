@@ -1,11 +1,12 @@
 """
-User-facing help texts of the parameter dock and its parameters dialog, and the code that puts them on the widgets.
+User-facing help texts of the parameter dock and its configuration editor, and the code that puts them on the widgets.
 
 Every input of `ParameterInputs` and of its `ParameterDialog` has one entry in `HELP_TEXTS`, keyed by the widget's
 object name in `generated/param_inputs_new.ui` or `generated/dialog_param_inputs.ui` (or the attribute name of a
 command-bar action or dialog button). `apply_help_texts` turns an entry into the widget's tooltip and What's This
 text, repeats both on the widget's label, appends the default value and range read from the spin box itself (so the
-numbers cannot drift from the code in `ParameterDialog._setup_widgets`), and shows the unit as the spin box suffix.
+numbers cannot drift from the parameter specs in `sv_data.processing_config`), and shows the unit as the spin box
+suffix.
 
 The reference page `doc/reference/dock_parameters.html` describes the same inputs in the same words. Its row
 anchors are the keys of `HELP_TEXTS` with `-` in place of `_`; the "Open the user guide" link that ends every What's
@@ -78,41 +79,77 @@ _RADIUS = (
 HELP_TEXTS: dict[str, HelpText] = {
     # --- Dock ----------------------------------------------------------------------------------------------------
     "action_run": HelpText(
-        "Process the raw signal of the active section with the selected pipeline (or the custom steps), then detect "
-        "peaks with the selected detection method. Earlier processing and all peaks, including manual edits, are "
-        "discarded first."
+        "Apply the selected configuration to the active section: reset to the raw signal, run the filter steps and "
+        "the standardization, detect peaks, compute the rate. Earlier processing and all peaks, including manual "
+        "edits, are discarded first."
     ),
-    "action_peak_settings": HelpText(
-        "Open the parameters dialog on the Peak detection tab to change the detection method or its parameters. "
-        "While a pipeline is selected the Preprocessing tab of the dialog is locked."
+    "action_update_rate": HelpText(
+        "Recompute the rate of the active section with the rate settings of the selected configuration. The "
+        "processed signal, the peaks and the manual edits stay as they are."
     ),
     "action_clear_peaks": HelpText("Remove every peak of the active section. The processed signal is kept."),
     "action_reset_data": HelpText(
         "Restore the raw signal of the active section. Every processing step and every peak is removed."
     ),
-    "pipeline": HelpText(
-        "Ready-made cleaning pipeline from neurokit2. The tooltip of each entry names the filters it applies. "
-        "Selecting a pipeline also selects the peak detection method made for it, so Run gives a result in one "
-        "step. 'Custom' uses the filter and standardization of the parameters dialog instead.",
-        label="label_8",
+    "combo_configuration": HelpText(
+        "The processing configuration that Run applies: filter steps, standardization, peak detection method and "
+        "rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
+        label="label_configuration",
     ),
-    "toolButton": HelpText(
-        "Open the parameters dialog to set up the custom filter and standardization. Enabled while 'Custom' is "
-        "selected as pipeline; use Peak Settings to change detection parameters for a pipeline."
+    "btn_edit_configuration": HelpText(
+        "Open the selected configuration in the editor. Changes to one of your configurations are saved under its "
+        "name. A changed template is saved as a new configuration; the template itself stays as it is."
     ),
-    # --- Parameters dialog: buttons --------------------------------------------------------------------------------
+    "btn_manage_configurations": HelpText(
+        "Duplicate, delete, import or export configurations. Your configurations are stored on this computer and "
+        "are available again the next time the application starts."
+    ),
+    "action_duplicate_configuration": HelpText(
+        "Store a copy of the selected configuration under a new name. The way to start your own configuration "
+        "from a template without changing anything yet."
+    ),
+    "action_delete_configuration": HelpText(
+        "Delete the selected configuration from this computer. Templates cannot be deleted. Sections already "
+        "processed with it are not affected."
+    ),
+    "action_import_configuration": HelpText(
+        "Add a configuration from a JSON file, or the configurations stored in a project file. The file is "
+        "checked against this version of the application first; anything that does not fit is listed before the "
+        "import."
+    ),
+    "action_export_configuration": HelpText(
+        "Write the selected configuration to a JSON file that can be imported on another computer."
+    ),
+    # --- Configuration editor: name and buttons --------------------------------------------------------------------
+    "config_name": HelpText(
+        "Name shown in the configuration dropdown. Must be unique. Read-only for a built-in template: a changed "
+        "template is saved under a new name that you are asked for."
+    ),
+    "config_description": HelpText(
+        "Free text shown in the tooltip of the configuration, e.g. the species, sensor or recording setup the "
+        "configuration was tuned for."
+    ),
     "btn_run": HelpText(
-        "Keep the edits and run processing and peak detection right away. The dialog stays open, so a parameter "
-        "can be adjusted and tried again. Pressing Enter in an input does the same."
+        "Save the edits and apply the configuration to the active section right away. The editor stays open, so a "
+        "parameter can be adjusted and tried again. Pressing Enter in an input does the same."
     ),
     "btn_restore_defaults": HelpText(
-        "Restore the default values of the inputs on the visible tab; on the Peak detection tab those of the shown "
-        "method. Does not touch the signal or the peaks."
+        "Restore the default values of the inputs on the visible tab: the selected filter step and the "
+        "standardization, the shown detection method, or the rate settings. Does not touch the signal or the "
+        "peaks, and nothing is saved until OK or Run."
     ),
-    # --- Parameters dialog: Preprocessing tab ----------------------------------------------------------------------
+    # --- Configuration editor: Preprocessing tab -------------------------------------------------------------------
+    "sf_steps": HelpText(
+        "The filter steps of the configuration. They are applied from top to bottom, each to the outcome of the one "
+        "before. Select a step to edit it on the right. An empty list means the signal is not filtered."
+    ),
+    "sf_add_step": HelpText("Add a Butterworth filter step below the selected one."),
+    "sf_remove_step": HelpText("Remove the selected filter step."),
+    "sf_move_up": HelpText("Move the selected filter step up, so it is applied earlier."),
+    "sf_move_down": HelpText("Move the selected filter step down, so it is applied later."),
     "sf_method": HelpText(
-        "Filter applied to the raw signal when 'Custom' is selected as pipeline. Each method uses a different "
-        "subset of the filter parameters; inputs the method does not use are disabled."
+        "Filter method of the selected step. Each method uses a different subset of the filter parameters; inputs "
+        "the method does not use are disabled."
     ),
     "sf_lower_cutoff": HelpText(
         "Lower cutoff frequency. Frequencies below it are removed (the high-pass part of a band-pass). 0 means no "
@@ -142,7 +179,7 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "std_method": HelpText(
         "Rescales the filtered signal to zero centre and unit spread, which makes the amplitude thresholds of the "
-        "peak detectors comparable between recordings. Applied after the filter."
+        "peak detectors comparable between recordings. Applied after the last filter step."
     ),
     "std_rolling_window": HelpText(
         "Compute the mean and standard deviation inside a moving window instead of over the whole section. Removes "
@@ -153,11 +190,11 @@ HELP_TEXTS: dict[str, HelpText] = {
         "samples is a good start.",
         unit="samples",
     ),
-    # --- Parameters dialog: Peak detection tab ---------------------------------------------------------------------
+    # --- Configuration editor: Peak detection tab ------------------------------------------------------------------
     "peak_method": HelpText(
         "Algorithm used to find peaks in the processed signal. The tooltip of each entry describes the method; the "
-        "inputs below change with the selection. Selecting a pipeline in the dock sets the method made for it; "
-        "another one can be chosen here afterwards. The same method is used by Find Peaks in Selection (Ctrl+F).",
+        "inputs below change with the selection. Find Peaks in Selection (Ctrl+F) uses the method of the "
+        "configuration selected in the dock.",
         label="detectionMethodLabel",
     ),
     "peak_ppg_elgendi_peakwindow": HelpText(
@@ -238,10 +275,16 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Wider Gaussians let detectors agree on peaks that lie a little apart.",
         unit="ms",
     ),
-    # --- Parameters dialog: Rate calculation tab -------------------------------------------------------------------
+    # --- Configuration editor: Rate calculation tab ----------------------------------------------------------------
+    "rate_method": HelpText(
+        "How the rate is derived from the peaks: one value per window of the rolling-window inputs below, or one "
+        "value per sample from the distance between neighbouring peaks.",
+        label="label_rate_method",
+    ),
     "rate_handle_incomplete": HelpText(
         "What to do with the windows at the end of a section that are shorter than the window length: drop them, "
-        "scale their peak count up to a full window, or repeat the rate of the last complete window.",
+        "scale their peak count up to a full window, or repeat the rate of the last complete window. Rolling-window "
+        "method only.",
         label="label_35",
     ),
     "rate_every": HelpText(
@@ -355,7 +398,7 @@ def _bind_enum_tooltip(combo: EnumComboBox, base_html: str) -> None:
 
 def apply_help_texts(inputs: ParameterInputs) -> None:
     """
-    Sets tooltip, What's This and unit suffix on every input of `inputs` and its dialog from `HELP_TEXTS`.
+    Sets tooltip, What's This and unit suffix on every input of `inputs` and its editor from `HELP_TEXTS`.
 
     Call after the spin box ranges and `defaultValue` properties are set, and again whenever a default changes
     (`ParameterInputs.set_default_search_radius` does, for the local-extrema radius). Idempotent.

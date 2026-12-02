@@ -30,7 +30,7 @@ class DocumentedStrEnum(enum.StrEnum):
 
 
 class RateComputationMethod(DocumentedStrEnum):
-    """How the rate is derived from the detected peaks. A setting (Settings > Processing), not a dock input."""
+    """How the rate is derived from the detected peaks. Part of a processing configuration (`RateSettings.method`)."""
 
     Instantaneous = (
         "instantaneous",
@@ -43,8 +43,8 @@ class RateComputationMethod(DocumentedStrEnum):
         "rolling_window",
         """
         Peaks are counted inside a window of fixed length that moves along the section, and the count is scaled to
-        beats per minute. Window length, step and the handling of the last, shorter windows are set on the
-        'Rate calculation' tab of the parameters dialog. Smoother than the instantaneous rate; the default.
+        beats per minute. Window length, step and the handling of the last, shorter windows are the inputs below.
+        Smoother than the instantaneous rate; the default.
         """,
     )
 
@@ -96,9 +96,9 @@ class InputFileFormat(DocumentedStrEnum):
 
 class FilterMethod(DocumentedStrEnum):
     """
-    Filters of `neurokit2.signal_filter`, selectable as a custom preprocessing step.
+    Filters of `neurokit2.signal_filter`, selectable as a filter step of a processing configuration.
 
-    Which inputs a method uses is decided in `ParameterDialog._on_filter_method_changed`; the descriptions below
+    Which inputs a method uses is stated in `sv_data.processing_config.FILTER_METHOD_USES`; the descriptions below
     name the same inputs so the dialog and the user guide agree.
     """
 
@@ -120,8 +120,8 @@ class FilterMethod(DocumentedStrEnum):
         "butterworth_zi",
         """
         Butterworth filter applied in one direction with matched initial conditions (`lfilter_zi`). Introduces a
-        phase delay but no edge artefacts; the ECG pipelines of Pan-Tompkins, Hamilton and Elgendi use it. Uses
-        lower cutoff, upper cutoff and order.
+        phase delay but no edge artefacts; the ECG cleaning steps of Pan-Tompkins, Hamilton and Elgendi use it.
+        Uses lower cutoff, upper cutoff and order.
         """,
     )
     SavGol = (
@@ -151,64 +151,6 @@ class FilterMethod(DocumentedStrEnum):
         """
         Removes mains interference by averaging over one period of the powerline frequency (50 Hz in Europe, 60 Hz in
         North America). Uses the powerline input only.
-        """,
-    )
-
-
-class PreprocessPipeline(DocumentedStrEnum):
-    """
-    Ready-made cleaning pipelines, implemented in `sv_data.signal_processing.apply_cleaning_pipeline`.
-
-    Selecting a pipeline in the dock also selects the peak detector it was made for (`PIPELINE_PEAK_METHODS`) and
-    locks the custom filter and standardization inputs. The descriptions state the filters a pipeline applies, so a
-    user can reproduce it with the custom inputs.
-    """
-
-    PPG_Elgendi = (
-        "ppg_elgendi",
-        """
-        PPG: Butterworth band-pass 0.5 to 8 Hz, order 3 (Elgendi et al. 2013). The default; selects the
-        'PPG_Elgendi' peak detector.
-        """,
-    )
-    ECG_Emrich_2023 = (
-        "vg",
-        """
-        ECG: Butterworth high-pass 4 Hz, order 2. The preprocessing of the visibility-graph R-peak detector
-        (Emrich et al. 2023); selects the 'ECG_Emrich_2023' detector.
-        """,
-    )
-    ECG_NeuroKit = (
-        "ecg_neurokit2",
-        """
-        ECG: Butterworth high-pass 0.5 Hz, order 5, followed by a 50 Hz powerline filter. neurokit2's default ECG
-        cleaning.
-        """,
-    )
-    ECG_BioSPPy = (
-        "biosppy",
-        """
-        ECG: FIR band-pass 0.67 to 45 Hz with 1.5 times the sampling rate as number of taps, then the mean is
-        removed (BioSPPy).
-        """,
-    )
-    ECG_PanTompkins_1985 = (
-        "pantompkins1985",
-        "ECG: Butterworth band-pass 5 to 15 Hz, order 1, one direction (Pan & Tompkins 1985).",
-    )
-    ECG_Hamilton_2002 = (
-        "hamilton2002",
-        "ECG: Butterworth band-pass 8 to 16 Hz, order 1, one direction (Hamilton 2002).",
-    )
-    ECG_Elgendi_2010 = (
-        "elgendi2010",
-        "ECG: Butterworth band-pass 8 to 20 Hz, order 2, one direction (Elgendi et al. 2010).",
-    )
-    ECG_EngzeeMod_2012 = (
-        "engzeemod2012",
-        """
-        ECG: Butterworth band-stop 48 to 52 Hz, order 4, one direction, i.e. only the 50 Hz mains band is removed
-        (Engelse & Zeelenberg 1979, modified by Lourenço et al. 2012).
         """,
     )
 
@@ -324,24 +266,6 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         Gutiérrez-Rivas et al. (2015). No parameters.
         """,
     )
-
-
-PIPELINE_PEAK_METHODS: dict[PreprocessPipeline, PeakDetectionAlgorithm] = {
-    PreprocessPipeline.PPG_Elgendi: PeakDetectionAlgorithm.PPG_Elgendi,
-    PreprocessPipeline.ECG_Emrich_2023: PeakDetectionAlgorithm.ECG_Emrich_2023,
-    PreprocessPipeline.ECG_NeuroKit: PeakDetectionAlgorithm.ECG_NeuroKit,
-    # BioSPPy has no detector of its own here; its ECG chain segments with Hamilton (2002).
-    PreprocessPipeline.ECG_BioSPPy: PeakDetectionAlgorithm.ECG_Hamilton_2002,
-    PreprocessPipeline.ECG_PanTompkins_1985: PeakDetectionAlgorithm.ECG_PanTompkins_1985,
-    PreprocessPipeline.ECG_Hamilton_2002: PeakDetectionAlgorithm.ECG_Hamilton_2002,
-    PreprocessPipeline.ECG_Elgendi_2010: PeakDetectionAlgorithm.ECG_Elgendi_2010,
-    PreprocessPipeline.ECG_EngzeeMod_2012: PeakDetectionAlgorithm.ECG_EngzeeMod_2012,
-}
-"""
-The peak detector each pipeline was published with. Selecting a pipeline in the dock selects this detector
-(`ParameterInputs._on_pipeline_changed`); the user may still pick another one in the parameters dialog.
-`tests/test_param_inputs.py` fails when a pipeline has no entry.
-"""
 
 
 class WFDBPeakDirection(DocumentedStrEnum):
@@ -591,7 +515,7 @@ class SectionChange(enum.Flag):
     what changed. `ALL` is what an activation sends: every view redraws from the newly active section.
     """
 
-    SIGNAL = enum.auto()  # processed signal column (filter, pipeline, standardization, reset)
+    SIGNAL = enum.auto()  # processed signal column (filter steps, standardization, reset)
     PEAKS = enum.auto()  # `is_peak` column
     RATE = enum.auto()  # `rate_data` frame
     LOCK = enum.auto()  # `is_locked`

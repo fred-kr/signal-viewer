@@ -21,7 +21,17 @@ from signal_viewer.enum_defs import InputFileFormat, SectionChange, TextFileSepa
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_models import DataFrameModel, FileMetadata, SectionListModel
 from signal_viewer.sv_data.file_io import detect_sampling_rate, read_edf
-from signal_viewer.sv_data.section import DEFAULT_RATE_PARAMS, Section
+from signal_viewer.sv_data.processing_config import ProcessingConfig
+from signal_viewer.sv_data.project_file import (
+    ChannelState,
+    ProjectContents,
+    SectionState,
+    SessionState,
+    SourceFile,
+    columns_from_schema,
+    schema_from_columns,
+)
+from signal_viewer.sv_data.section import Section
 from signal_viewer.sv_data.workers import (
     PeakDetectionResult,
     PeakDetectionWorker,
@@ -33,8 +43,7 @@ from signal_viewer.sv_data.workers import (
 from signal_viewer.type_defs import (
     PeakDetectionRequest,
     ProcessingRequest,
-    RollingRateKwargs,
-    RunRequest,
+    RateSettings,
     UpdatePeaksAction,
 )
 
@@ -96,6 +105,8 @@ class DataController(QtCore.QObject):
         self._running_workers: set[Worker] = set()
 
         self._metadata: FileMetadata | None = None
+        # The source file as the opened project recorded it; `None` when the data came from a file directly.
+        self._project_source: SourceFile | None = None
 
         self._channels: dict[str, Channel] = {}
         self._active_channel: Channel | None = None
@@ -105,9 +116,6 @@ class DataController(QtCore.QObject):
         self.active_section_model = DataFrameModel(self)
         self.result_model_peaks = DataFrameModel(self)
         self.result_model_rate = DataFrameModel(self)
-
-        # Rolling-rate parameters shared by every section. The GUI pushes changes here via `set_rate_params`.
-        self._rate_params: RollingRateKwargs = DEFAULT_RATE_PARAMS.copy()
 
         try:
             self._txt_separator = Config.data.text_file_separator
@@ -158,13 +166,25 @@ class DataController(QtCore.QObject):
         The channel is read from the file the first time it is activated. Sections of the previously active channel
         stay in memory. Emits `sig_channel_changed` and then `sig_active_section_changed` for the channel's active
         section; unknown names and the already active channel are ignored.
+
+        A channel that cannot be read (the source file of a project is gone, or no longer holds the column) is
+        logged as an error. The active channel stays, and `sig_channel_changed` is emitted for it again so a
+        channel selector falls back to it.
         """
         if not self.has_data or file_column not in self.channels:
             logger.warning(f"Cannot switch to channel '{file_column}': not a numeric column of the loaded file.")
             return
         if self._active_channel is not None and self._active_channel.file_column == file_column:
             return
-        self._activate(self._get_or_create_channel(file_column))
+        try:
+            channel = self._get_or_create_channel(file_column)
+        except Exception as e:
+            logger.opt(exception=e).error(f"Channel '{file_column}' could not be loaded.\n\n{e}")
+            if self._active_channel is not None:
+                self.sig_channel_changed.emit(self._active_channel)
+                self.sig_active_section_changed.emit(self._active_channel.active_section)
+            return
+        self._activate(channel)
 
     def _get_or_create_channel(self, file_column: str) -> Channel:
         channel = self._channels.get(file_column)
@@ -177,18 +197,18 @@ class DataController(QtCore.QObject):
             # A column cannot be signal and info at the same time; the channel simply has no info column.
             info_file_column = None
 
+        if not metadata.file_exists:
+            stored = " It is not stored in the project, which holds the channels that were loaded when it was saved."
+            raise FileNotFoundError(
+                f"The channel has to be read from '{metadata.file_name}', which was not found at "
+                f"{metadata.file_path}.{stored if self._project_source is not None else ''}"
+            )
         df = self._read_frame(file_column, info_file_column)
         name = metadata.name_map.get(file_column, file_column)
         info_name = None if info_file_column is None else metadata.name_map.get(info_file_column, info_file_column)
 
         # The base section owns the only copy of this channel's data; `base_df` and every other section are views.
-        base = Section(
-            df,
-            signal_name=name,
-            sampling_rate=metadata.sampling_rate,
-            info_column=info_name,
-            rate_params=self._rate_params,
-        )
+        base = Section(df, signal_name=name, sampling_rate=metadata.sampling_rate, info_column=info_name)
         base.set_locked(True)
         model = SectionListModel(parent=self)
         model.add_section(base)
@@ -209,7 +229,7 @@ class DataController(QtCore.QObject):
         self.sig_active_section_changed.emit(channel.active_section)
 
     def _reset_channels(self) -> None:
-        """Drops every channel, section and result so `load_data` can be called again on the same file."""
+        """Drops every channel, section and result so `load_data` or `load_project` can start from nothing."""
         for channel in self._channels.values():
             channel.sections.clear()
         self._channels.clear()
@@ -269,31 +289,6 @@ class DataController(QtCore.QObject):
         if self._metadata is None:
             raise ValueError("No data available.")
         return self._metadata
-
-    @property
-    def rate_params(self) -> RollingRateKwargs:
-        """The rolling-rate parameters every section is created with."""
-        return self._rate_params
-
-    @QtCore.Slot(dict)
-    def set_rate_params(self, params: RollingRateKwargs) -> None:
-        """
-        Applies new rolling-rate parameters to every existing section of every channel and to sections created later.
-
-        The active section's rate is recomputed right away when it has peaks and is not locked; other sections
-        recompute lazily on their next `update_rate_data` call.
-        """
-        self._rate_params = params.copy()
-        for section in self._all_sections():
-            section.set_rate_params(self._rate_params)
-
-        if not self.has_data:
-            return
-        section = self.active_section
-        if section.is_locked or section.peaks_local.is_empty():
-            return
-        section.update_rate_data()
-        self.sig_section_changed.emit(section, SectionChange.RATE)
 
     def get_base_section(self) -> Section:
         """The base section of the active channel (the whole file)."""
@@ -359,6 +354,7 @@ class DataController(QtCore.QObject):
 
         other_info: dict[str, Any] = {}
         schema: dict[str, pl.DataType]
+        self._project_source = None
 
         if path_suffix == ".edf":
             edf_info = mne.io.read_raw_edf(file_path, preload=False, verbose=False)
@@ -459,6 +455,154 @@ class DataController(QtCore.QObject):
         self.sig_new_data.emit()  # listeners fill the channel list here; the sections follow in `_activate`
         self._activate(channel)
 
+    # --- Project file ------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _section_state(section: Section) -> SectionState:
+        edits = section.manual_peak_edits
+        has_result = section.is_locked and not section.peak_data.is_empty() and not section.rate_data.is_empty()
+        return SectionState(
+            bounds=section.global_bounds,
+            rate=section.rate,
+            locked=has_result,
+            config=section.applied_config,
+            unreadable_config=section.unreadable_config,
+            peaks_detected=section.peaks_detected,
+            manual_added=list(edits.added),
+            manual_removed=list(edits.removed),
+            # An untouched section is its bounds; storing a copy of the raw signal as "processed" would only cost space.
+            frame=None if section.is_pristine else section.derived_frame(),
+            peak_data=section.peak_data if has_result else None,
+            rate_data=section.rate_data if has_result else None,
+        )
+
+    def snapshot_project(self, project_path: Path | str | None = None) -> ProjectContents:
+        """
+        Everything a project file stores, taken from the current state: the raw data of every loaded channel, their
+        sections with processed signal, peaks, manual edits, configuration and (when locked) results, and what is
+        active. `project_path` is where the project will be written; the source file is recorded relative to it.
+
+        The frames are shared with the sections, not copied (polars frames are immutable).
+
+        Raises
+        ------
+        ValueError
+            When no data is loaded.
+        """
+        active = self._require_channel()
+        metadata = self.metadata
+
+        if metadata.file_exists:
+            source = SourceFile.describe(metadata.file_path, project_path)
+        elif self._project_source is not None:
+            source = self._project_source  # still missing: keep what the opened project knew about it
+        else:
+            source = SourceFile(name=metadata.file_name, path=metadata.file_path)
+
+        channels: list[ChannelState] = []
+        for file_column in self.loaded_channels:
+            channel = self._channels[file_column]
+            base = channel.base_section
+            columns = [INDEX_COL, base.signal_name] + ([base.info_name] if base.info_name is not None else [])
+            channels.append(
+                ChannelState(
+                    column=file_column,
+                    signal_name=base.signal_name,
+                    info_name=base.info_name,
+                    data=base.data.select(columns),
+                    sections=[self._section_state(s) for s in channel.sections.editable_sections],
+                )
+            )
+
+        return ProjectContents(
+            source=source,
+            sampling_rate=metadata.sampling_rate,
+            info_column=metadata.info_column_or_none,
+            columns=columns_from_schema(metadata.schema),
+            session=SessionState(
+                channels=channels,
+                active_channel=active.file_column,
+                active_section=max(active.sections.index_of(active.active_section).row(), 0),
+            ),
+        )
+
+    def _channel_from_state(self, state: ChannelState, sampling_rate: int) -> Channel:
+        base = Section(state.data, state.signal_name, sampling_rate=sampling_rate, info_column=state.info_name)
+        base.set_locked(True)
+        model = SectionListModel(parent=self)
+        model.add_section(base)
+
+        columns = [INDEX_COL, state.signal_name] + ([state.info_name] if state.info_name is not None else [])
+        base_df = base.data.select(columns)
+        for stored in state.sections:
+            start, stop = stored.bounds
+            section = Section(
+                base_df.slice(start, stop - start + 1),
+                state.signal_name,
+                sampling_rate=sampling_rate,
+                info_column=state.info_name,
+                rate=stored.rate,
+            )
+            if stored.frame is not None:
+                section.restore_state(
+                    derived=stored.frame,
+                    applied_config=stored.config,
+                    unreadable_config=stored.unreadable_config,
+                    peaks_detected=stored.peaks_detected,
+                    manual_added=stored.manual_added,
+                    manual_removed=stored.manual_removed,
+                    peak_data=stored.peak_data if stored.locked else None,
+                    rate_data=stored.rate_data if stored.locked else None,
+                )
+            model.add_section(section)
+        return Channel(
+            file_column=state.column, name=state.signal_name, base_section=base, sections=model, active_section=base
+        )
+
+    def load_project(self, contents: ProjectContents) -> None:
+        """
+        Replaces whatever is loaded by the state stored in a project (see `project_file.read_project`).
+
+        Signals, peaks and results are taken as stored; no filter or detector runs. Emits what opening and loading a
+        file emit, in the same order: `sig_new_metadata`, `sig_new_data`, `sig_channel_changed`,
+        `sig_active_section_changed`.
+
+        Channels the project does not hold stay selectable. They are read from the source file on first use, when
+        `contents.source_path` says where it is.
+        """
+        session = contents.session
+        by_column = {state.column: state for state in session.channels}
+        active_state = by_column.get(session.active_channel or "", session.channels[0])
+
+        metadata = FileMetadata.from_stored(
+            contents.source_path or contents.source.path,
+            schema_from_columns(contents.columns),
+            contents.sampling_rate,
+            signal_column=active_state.column,
+            info_column=contents.info_column,
+        )
+        for state in session.channels:
+            # Stored frames carry the names they were saved with, whatever the name cleaning does today.
+            metadata.name_map[state.column] = state.signal_name
+
+        self._reset_channels()
+        self._metadata = metadata
+        self._project_source = contents.source
+        self.sig_new_metadata.emit(metadata)
+
+        for state in session.channels:
+            self._channels[state.column] = self._channel_from_state(state, contents.sampling_rate)
+
+        active = self._channels[active_state.column]
+        stored_sections = active.sections.all_sections
+        if 0 <= session.active_section < len(stored_sections):
+            active.active_section = stored_sections[session.active_section]
+
+        self.has_data = True
+        self.sig_new_data.emit()
+        self._activate(active)
+        logger.info(f"Loaded {len(session.channels)} channel(s) from the project")
+
     # --- Sections ----------------------------------------------------------------------------------------------------
 
     def create_section(self, start: int, stop: int) -> None:
@@ -468,13 +612,8 @@ class DataController(QtCore.QObject):
         base = self._active_channel.base_section
         # `index` is the row number, so the row offset equals the index value; a slice is a zero-copy view.
         data = self.base_df.slice(start, stop - start + 1)
-        section = Section(
-            data,
-            base.signal_name,
-            sampling_rate=base.sampling_rate,
-            info_column=base.info_name,
-            rate_params=self._rate_params,
-        )
+        # A new section starts with the default rate settings; Run and Update Rate replace them.
+        section = Section(data, base.signal_name, sampling_rate=base.sampling_rate, info_column=base.info_name)
         self._active_channel.sections.add_section(section)
 
     def delete_section(self, idx: QtCore.QModelIndex) -> None:
@@ -485,8 +624,8 @@ class DataController(QtCore.QObject):
     # --- Active-section mutations ------------------------------------------------------------------------------------
     # Each method below is the single entry point for one kind of change. It mutates the active section and emits
     # `sig_section_changed` once with the flags describing what changed. `detect_peaks` and `lock_active` compute on
-    # the thread pool and apply the result in `_on_peaks_detected` / `_on_section_result`. `process_and_detect` chains
-    # two of them (processing, then detection), so it leads to two emissions.
+    # the thread pool and apply the result in `_on_peaks_detected` / `_on_section_result`. `run_config` chains two of
+    # them (processing, then detection), so it leads to two emissions.
 
     @QtCore.Slot(object)
     def apply_processing(self, request: ProcessingRequest) -> None:
@@ -496,21 +635,50 @@ class DataController(QtCore.QObject):
         self.sig_section_changed.emit(section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE)
 
     @QtCore.Slot(object)
-    def process_and_detect(self, request: RunRequest) -> None:
+    def run_config(self, config: ProcessingConfig) -> None:
         """
-        Applies `request.processing` to the active section, then starts `request.detection` on the result.
+        Run: applies the processing of `config` to the active section, then starts its peak detection on the result.
 
-        The processing runs on the calling thread and emits `sig_section_changed` before the detection worker is
-        created, so the worker copies the freshly processed signal. An exception while processing propagates and no
-        detection starts. A locked section is left alone.
+        The section takes over the rate settings of `config` and records it as its `applied_config`. The processing
+        runs on the calling thread and emits `sig_section_changed` before the detection worker is created, so the
+        worker copies the freshly processed signal.
+
+        A processing step that fails (e.g. a cutoff above the Nyquist frequency) is logged as an error; the section
+        is back at the raw signal then and no detection starts. A locked section is left alone.
         """
         section = self.active_section
         if section.is_locked:
             logger.warning("The active section is locked. Unlock it before processing the signal or detecting peaks.")
             return
-        self.apply_processing(request.processing)
-        if request.detection is not None:
-            self.detect_peaks(request.detection)
+        changes = SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE
+        try:
+            section.apply_config(config)
+        except Exception as e:
+            logger.opt(exception=e).error(
+                f"Processing with the configuration '{config.name}' failed: {e}\n\n"
+                "The section was reset to the raw signal. Check the filter steps of the configuration and try again."
+            )
+            self.sig_section_changed.emit(section, changes)
+            return
+        self.sig_section_changed.emit(section, changes)
+        self.detect_peaks(config.detection)
+
+    @QtCore.Slot(object)
+    def update_rate(self, rate: RateSettings) -> None:
+        """
+        Update Rate: gives the active section new rate settings and recomputes its rate from the existing peaks.
+
+        Signal, peaks and manual edits are untouched. The settings are stored even while the section has no peaks,
+        so they apply as soon as it has. A locked section keeps the settings its result was computed with.
+        """
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("The active section is locked. Unlock it before changing its rate settings.")
+            return
+        section.set_rate_settings(rate)
+        if not section.peaks_local.is_empty():
+            section.update_rate_data()
+        self.sig_section_changed.emit(section, SectionChange.RATE)
 
     @QtCore.Slot()
     def reset_signal(self) -> None:
@@ -592,23 +760,6 @@ class DataController(QtCore.QObject):
             model.notify_section_changed(section)
 
     # --- Settings ----------------------------------------------------------------------------------------------------
-
-    def recompute_rate_all(self) -> None:
-        """
-        Recomputes the rate of every unlocked section (of every channel) that has peaks, after the rate computation
-        method changed.
-
-        Locked sections keep the result they were locked with; unlock and lock again to recompute those.
-        """
-        if not self.has_data:
-            return
-        for channel in self._channels.values():
-            for section in channel.sections.editable_sections:
-                if section.is_locked or section.peaks_local.is_empty():
-                    continue
-                section.update_rate_data(force=True)
-                if section is self.active_section:
-                    self.sig_section_changed.emit(section, SectionChange.RATE)
 
     def refresh_table_models(self) -> None:
         """Re-applies the display settings (float precision) by resetting each table model with its current frame."""

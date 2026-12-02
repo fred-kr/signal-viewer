@@ -18,16 +18,16 @@ from typing import NamedTuple
 import pyside_config as qconfig
 from PySide6 import QtCore, QtWidgets
 from pyside_config import config_field
-from pyside_widgets import AnimatedToggleSwitch, EnumComboBox
+from pyside_widgets import EnumComboBox
 
-from signal_viewer.enum_defs import RateComputationMethod, TextFileSeparator
+from signal_viewer.enum_defs import TextFileSeparator
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.utils import get_app_dir
 
 app_dir = get_app_dir()
 
 
-def _enum_combo_box[T: RateComputationMethod | TextFileSeparator](enum_class: type[T]) -> EnumComboBox[T]:
+def _enum_combo_box[T: TextFileSeparator](enum_class: type[T]) -> EnumComboBox[T]:
     """An `EnumComboBox` for a setting, with the member descriptions as item tooltips."""
     combo: EnumComboBox[T] = EnumComboBox()
     combo.set_enum_class(enum_class, doc_data=enum_doc)
@@ -56,27 +56,6 @@ class PlotConfig:
 
 
 plot = qconfig.get_config(PlotConfig)
-
-
-@qconfig.config(group="Processing")
-class EditingConfig:
-    """Settings that change how sections are processed."""
-
-    filter_stacking: bool = config_field(
-        default=False,
-        label="Filter stacking",
-        editor=AnimatedToggleSwitch,
-        description="Whether to allow applying multiple filters to the same data.",
-    )
-    rate_computation_method: RateComputationMethod = config_field(
-        default=RateComputationMethod.RollingWindow,
-        label="Rate computation method",
-        editor=functools.partial(_enum_combo_box, RateComputationMethod),
-        description="How to compute the signal rate from the detected peaks.",
-    )
-
-
-editing = qconfig.get_config(EditingConfig)
 
 
 @qconfig.config(group="Data")
@@ -121,15 +100,18 @@ class InternalConfig:
     help_window_geometry: QtCore.QByteArray = config_field(
         factory=QtCore.QByteArray, description="Geometry of the user guide window."
     )
+    last_configuration_id: str = config_field(
+        default="template.ppg_elgendi",
+        description="Id of the processing configuration that was selected in the Parameter Inputs dock.",
+    )
 
 
 internal = qconfig.get_config(InternalConfig)
 
 
 class Config(NamedTuple):
-    """Namespace giving access to every settings group: `Config.plot`, `Config.editing`, `Config.data`, `Config.internal`."""
+    """Namespace giving access to every settings group: `Config.plot`, `Config.data`, `Config.internal`."""
 
     plot = plot
-    editing = editing
     data = data
     internal = internal
