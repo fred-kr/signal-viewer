@@ -49,6 +49,43 @@ class RateComputationMethod(DocumentedStrEnum):
     )
 
 
+class TimeAxisMode(DocumentedStrEnum):
+    """What the time axes of the plots show. Switched in the plots' right-click menu or in Settings > Plot."""
+
+    Original = (
+        "original",
+        """
+        As in the unmodified program: the time elapsed since the start of the section, as days (d), HH:MM,
+        HH:MM:SS or seconds depending on the zoom.
+        """,
+    )
+    TimeOfDay = (
+        "time_of_day",
+        """
+        The clock time from the file's date-time column: HH:MM:SS.mmm close up, HH:MM, and only the full hour
+        (06, 18) when zoomed out; the axis label names the visible dates. Files without a date-time column show
+        the elapsed time instead. The default.
+        """,
+    )
+    Elapsed = (
+        "elapsed",
+        "Time since the start of the file: hours (30 h) when zoomed out, H:MM, and H:MM:SS.mmm close up.",
+    )
+
+
+class GraphLowerPanel(DocumentedStrEnum):
+    """What the lower plot on the Graph page shows. Switched in its right-click menu or in Settings > Plot."""
+
+    Rate = ("rate", "The heart rate in beats per minute. The default.")
+    PeakSpacing = (
+        "peak_spacing",
+        """
+        The seconds since the previous peak, one dot at the later peak of each pair. The axis ends above the usual
+        spacing, so that long pauses do not flatten the rest; the legend counts the dots above it.
+        """,
+    )
+
+
 class TextFileSeparator(DocumentedStrEnum):
     """Field separator used when reading `.txt` files (Settings > Data). `.csv` and `.tsv` ignore it."""
 
@@ -254,6 +291,24 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         counterpart of 'LocalMaxima' for signals whose peaks point down.
         """,
     )
+    SlopeGatedMaxima = (
+        "slope_gated_maxima",
+        """
+        Local maxima that the signal rose to steeply: a local maximum (within the radius) only counts when it lies
+        at least the minimum rise above the lowest point within the maximum rise time before it, and optionally
+        rises by at least the minimum slope. The trough has to lie after the previous peak, so noise, slow drifts
+        and the second hump of a double beat are no peaks; of two humps without a real trough between them the
+        higher one is kept. The optional pair rule (pair distance > 0) also keeps only the higher of two peaks
+        closer together than that distance, unless they are about equally high.
+        """,
+    )
+    SlopeGatedMinima = (
+        "slope_gated_minima",
+        """
+        The counterpart of 'SlopeGatedMaxima' for signals whose beats point down: a local minimum counts when the
+        signal fell into it from a high point shortly before, deeply (and steeply) enough.
+        """,
+    )
     PPG_Elgendi = (
         "ppg_elgendi",
         """
@@ -321,6 +376,92 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         """
         Low-complexity detector of Rodrigues et al. (2021), adapted from Sadhukhan & Mitra (2012) and
         Gutiérrez-Rivas et al. (2015). No parameters.
+        """,
+    )
+
+
+class PeakThresholdMethod(DocumentedStrEnum):
+    """
+    How the LocalMaxima / LocalMinima detection decides that a local extreme is too small to be a peak (noise, a
+    pause of the heartbeat). For LocalMinima everything is mirrored: a valley must be low enough.
+    """
+
+    Off = ("off", "No threshold: every local extreme within the radius is a peak. The default.")
+    FixedValue = (
+        "fixed",
+        """
+        The peak value must reach the given value, in the units of the processed signal (LocalMinima: must not
+        exceed it). Simple, but has to be set anew for every recording, since the signal level depends on the
+        sensor.
+        """,
+    )
+    PercentOfRange = (
+        "range_percent",
+        """
+        The peak value must lie in the top N % of the signal range, minimum to maximum (LocalMinima: the bottom N %).
+        Sensitive to single artefact spikes, which stretch the range; with a reference window the range is taken
+        locally, which follows a drifting baseline.
+        """,
+    )
+    PercentOfTypicalPeak = (
+        "typical_peak",
+        """
+        Recommended for a band-pass filtered signal, whose baseline is near 0. The peak value must reach N % of a
+        typical beat, taken as the 90th percentile of all candidate values: high enough to ignore the many small
+        noise candidates, low enough that a few artefact spikes do not raise it. Adapts to every sensor gain; 35 %
+        is a good start. With a reference window the percentile is taken from the candidates within that many
+        seconds, for a signal that weakens or strengthens over time.
+        """,
+    )
+    PercentOfMedianProminence = (
+        "median_prominence",
+        """
+        For an unfiltered or drifting signal. The prominence of a peak, its height above the lower of the two troughs around it, must reach
+        N % of the median prominence of all candidates. Adapts to every sensor gain and ignores the baseline level
+        and its drift. With a reference window the median is taken from the candidates within that many seconds,
+        which follows a signal that gets weaker or stronger over time; the window should be much longer than any
+        pause, or the noise of a long pause becomes its own reference.
+        """,
+    )
+    MedianPlusMAD = (
+        "mad",
+        """
+        The peak value must exceed the median of the signal by N robust standard deviations (1.4826 times the
+        median absolute deviation); LocalMinima: lie that far below it. A classic noise threshold; uses the whole
+        section, so it does not follow a drifting baseline.
+        """,
+    )
+
+
+class RiseThresholdMethod(DocumentedStrEnum):
+    """
+    How the SlopeGatedMaxima / SlopeGatedMinima detection decides that the rise from the trough before a local
+    maximum is too small to be a beat. The rise is the height gained within the maximum rise time; for minima it is
+    the depth of the fall into the valley.
+    """
+
+    Off = (
+        "off",
+        """
+        No minimum rise: every local extreme that the signal reached from a trough counts, unless the minimum slope
+        rejects it.
+        """,
+    )
+    FixedValue = (
+        "fixed",
+        """
+        The rise must reach the given value, in the units of the processed signal. Has to be set anew for every
+        recording, since the signal level depends on the sensor.
+        """,
+    )
+    PercentOfTypicalRise = (
+        "typical_rise",
+        """
+        Recommended. The rise must reach N % of a typical beat's rise, taken as the 90th percentile of the rises of
+        all candidates: high enough to ignore the many small noise candidates, low enough that a few artefacts do
+        not raise it. Measured from the trough, so it adapts to every sensor gain and ignores baseline and drift;
+        40 % is a good start. With a reference window the percentile is taken from the candidates within that many
+        seconds, for a signal that weakens or strengthens over time.
         """,
     )
 
@@ -577,4 +718,8 @@ class SectionChange(enum.Flag):
     RATE = enum.auto()  # `rate_data` frame
     LOCK = enum.auto()  # `is_locked`
     RESULT = enum.auto()  # `peak_data` / `rate_data` result frames (after locking)
-    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT
+    MARKERS = enum.auto()  # `is_marker` column
+    # The double beat check columns (`constants.DOUBLE_BEAT_COLS`). Replacing or resetting the peaks drops
+    # them without this flag: subscribers showing the marks look at `Section.has_double_beat_check` on PEAKS.
+    DOUBLE_BEATS = enum.auto()
+    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT | MARKERS | DOUBLE_BEATS

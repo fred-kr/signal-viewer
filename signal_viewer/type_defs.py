@@ -8,7 +8,7 @@ them from the dock and `peak_detection.find_peaks` unpacks them. Units are state
 
 import datetime
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 import attrs
 import numpy as np
@@ -109,17 +109,53 @@ class PeaksPPGElgendi(TypedDict):
 
 
 class PeaksLocalMaxima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMaxima`: both in samples. The dock sets `min_distance = search_radius`."""
+    """
+    `PeakDetectionAlgorithm.LocalMaxima`: radius and distance in samples. The dock sets `min_distance =
+    search_radius`.
+
+    The threshold keys are optional (detection without them is unchanged): `threshold_method` a
+    `PeakThresholdMethod`, `threshold_value` its value (signal units, percent or MAD factor), `threshold_window`
+    the reference window in seconds (0 = the whole signal), `threshold_fixed` a fixed minimum to pass as well, in
+    signal units (0 = off).
+    """
 
     search_radius: int
     min_distance: int
+    threshold_method: NotRequired[str]
+    threshold_value: NotRequired[float]
+    threshold_window: NotRequired[float]
+    threshold_fixed: NotRequired[float]
 
 
 class PeaksLocalMinima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMinima`: both in samples. The dock sets `min_distance = search_radius`."""
+    """`PeakDetectionAlgorithm.LocalMinima`: as `PeaksLocalMaxima`, for valleys."""
 
     search_radius: int
     min_distance: int
+    threshold_method: NotRequired[str]
+    threshold_value: NotRequired[float]
+    threshold_window: NotRequired[float]
+    threshold_fixed: NotRequired[float]
+
+
+class PeaksSlopeGated(TypedDict):
+    """
+    `PeakDetectionAlgorithm.SlopeGatedMaxima` / `SlopeGatedMinima`: `search_radius` in samples, `max_rise_time` and
+    `rise_window` (0 = the whole signal) in seconds, `rise_method` a `RiseThresholdMethod` with `rise_value` in
+    signal units or percent, `min_slope` in signal units per second (0 = off). The pair rule: `pair_distance` in
+    seconds (0 = off) and `pair_ratio` (0 to 1). `rise_fixed`: floor under the percentage of `PercentOfTypicalRise`,
+    in signal units (0 = off). All three are optional, older saved settings do not have them.
+    """
+
+    search_radius: int
+    max_rise_time: float
+    rise_method: str
+    rise_value: float
+    rise_window: float
+    min_slope: float
+    pair_distance: NotRequired[float]
+    pair_ratio: NotRequired[float]
+    rise_fixed: NotRequired[float]
 
 
 class PeaksECGXQRS(TypedDict):
@@ -169,6 +205,7 @@ type PeakDetectionAlgorithmParameters = (
     | PeaksECGEmrich
     | PeaksLocalMinima
     | PeaksLocalMaxima
+    | PeaksSlopeGated
     | PeaksECGXQRS
 )
 """Parameters of whichever method a `PeakDetectionRequest` names; `None` for methods without parameters."""
@@ -184,6 +221,7 @@ class ProcessingParametersDict(TypedDict):
     peak_detection_method: str | None
     peak_detection_method_parameters: PeakDetectionAlgorithmParameters | None
     rate_computation_method: str
+    double_beat_check: NotRequired["DoubleBeatParams"]
 
 
 class ManualPeakEditsDict(TypedDict):
@@ -260,6 +298,20 @@ class RollingRateKwargs(TypedDict, total=False):
     sec_new_window_every: int
     sec_window_length: int
     incomplete_window_method: IncompleteWindowMethod
+
+
+class DoubleBeatParams(TypedDict):
+    """
+    The Double Beats tab inputs, as keyword arguments of `double_beats.check_double_beats`. `window_length` and
+    `neighbourhood` in seconds; the three thresholds are fractions (0.1 = 10 %, 0 = that mark off).
+    """
+
+    window_length: float
+    height_difference: float
+    spacing_difference: float
+    irregularity: float
+    rate_factor: float
+    neighbourhood: float
 
 
 @attrs.frozen

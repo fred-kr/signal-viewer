@@ -1,9 +1,9 @@
 """
-The "Parameter Inputs" dock: preprocessing, peak detection and rate calculation settings.
+The "Parameter Inputs" dock: preprocessing, peak detection, double beat check and rate calculation settings.
 
 `ParameterInputs` owns the widgets compiled from `generated/param_inputs.ui`, sets their ranges and defaults, and
 translates button presses into one request object per action (`ProcessingRequest`, `PeakDetectionRequest`,
-`RollingRateKwargs`) that it emits for `SVApp` to forward to the `DataController`. It never touches data itself.
+`DoubleBeatParams`, `RollingRateKwargs`) that it emits for `SVApp` to forward to the `DataController`. It never touches data itself.
 
 Help texts of every input live in `signal_viewer.help_texts` and are applied at the end of `_setup_widgets`.
 """
@@ -11,19 +11,22 @@ Help texts of every input live in `signal_viewer.help_texts` and are applied at 
 import decimal
 
 from PySide6 import QtCore, QtGui, QtWidgets
-from pyside_widgets import AnimatedToggleSwitch, DecimalSpinBox, ToggleSwitch
+from pyside_widgets import AnimatedToggleSwitch, DecimalSpinBox, EnumComboBox, ToggleSwitch
 
 from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
+    PeakThresholdMethod,
     PreprocessPipeline,
+    RiseThresholdMethod,
     StandardizationMethod,
     WFDBPeakDirection,
 )
 from signal_viewer.generated.ui_param_inputs import Ui_containerParamInputs
 from signal_viewer.help_texts import apply_help_texts, enum_doc
 from signal_viewer.type_defs import (
+    DoubleBeatParams,
     PeakDetectionAlgorithmParameters,
     PeakDetectionRequest,
     PeaksECGEmrich,
@@ -34,6 +37,7 @@ from signal_viewer.type_defs import (
     PeaksLocalMaxima,
     PeaksLocalMinima,
     PeaksPPGElgendi,
+    PeaksSlopeGated,
     ProcessingRequest,
     RollingRateKwargs,
     SignalFilterKwargs,
@@ -42,6 +46,31 @@ from signal_viewer.type_defs import (
 
 D = decimal.Decimal
 type SupportsDecimal = int | float | D
+
+# Peak threshold of the local-extrema methods: which methods use the reference window, the unit shown after the
+# value, and the value put in when a method is chosen (FixedValue keeps the user's value: it depends on the sensor).
+_WINDOWED_THRESHOLDS = frozenset(
+    [
+        PeakThresholdMethod.PercentOfRange,
+        PeakThresholdMethod.PercentOfMedianProminence,
+        PeakThresholdMethod.PercentOfTypicalPeak,
+    ]
+)
+_THRESHOLD_SUFFIX = {
+    PeakThresholdMethod.PercentOfRange: " %",
+    PeakThresholdMethod.PercentOfMedianProminence: " %",
+    PeakThresholdMethod.PercentOfTypicalPeak: " %",
+    PeakThresholdMethod.MedianPlusMAD: " × MAD",
+}
+_THRESHOLD_START_VALUE = {
+    PeakThresholdMethod.PercentOfRange: 30,
+    PeakThresholdMethod.PercentOfMedianProminence: 30,
+    PeakThresholdMethod.PercentOfTypicalPeak: 35,
+    PeakThresholdMethod.MedianPlusMAD: 5,
+}
+_TYPICAL_RISE_START_VALUE = 40  # percent; put in when PercentOfTypicalRise is chosen, and the default
+_SLOPE_GATED_KINDS = ("slopemax", "slopemin")
+_PAIR_RATIO_DEFAULT = 0.8  # the pair rule's default; the rule itself is off until a pair distance is set
 
 
 def _restore_default(w: QtWidgets.QWidget | QtCore.QObject) -> None:
@@ -53,7 +82,8 @@ def _restore_default(w: QtWidgets.QWidget | QtCore.QObject) -> None:
             w.setCurrentIndex(0)
         return
 
-    if default_value := w.property("defaultValue"):
+    # `is not None`, not truthiness: a default of 0 or False is a real default (e.g. "0 = off").
+    if (default_value := w.property("defaultValue")) is not None:
         if isinstance(w, (DecimalSpinBox, QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
             w.setValue(default_value)
             return
@@ -87,9 +117,32 @@ def _setup_spinbox(
     _restore_default(dec_sb)
 
 
+def _digit_icon(text: str, palette: QtGui.QPalette) -> QtGui.QIcon:
+    """A tab icon showing `text` (one character) in the text colour of `palette`, also for the disabled state."""
+    icon = QtGui.QIcon()
+    for mode, group in (
+        (QtGui.QIcon.Mode.Normal, QtGui.QPalette.ColorGroup.Active),
+        (QtGui.QIcon.Mode.Disabled, QtGui.QPalette.ColorGroup.Disabled),
+    ):
+        pixmap = QtGui.QPixmap(64, 64)
+        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        font = painter.font()
+        font.setPixelSize(58)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(palette.color(group, QtGui.QPalette.ColorRole.WindowText))
+        painter.drawText(pixmap.rect(), QtCore.Qt.AlignmentFlag.AlignCenter, text)
+        painter.end()
+        icon.addPixmap(pixmap, mode)
+    return icon
+
+
 class ParameterInputs(QtWidgets.QWidget):
     """
-    The widget inside `InputsDock`: three tabs (Preprocessing, Peak Detection, Rate Calculation) and their inputs.
+    The widget inside `InputsDock`: four tabs (Preprocessing, Peak Detection, Double Beats, Rate Calculation) and
+    their inputs.
 
     Reading the inputs happens in the `get_*` methods; each returns the typed dictionary the data layer expects.
     The widget emits one signal per user action with everything the action needs, so `SVApp` never reads widgets.
@@ -101,6 +154,9 @@ class ParameterInputs(QtWidgets.QWidget):
 
     sig_run_peak_detection = QtCore.Signal(object)  # PeakDetectionRequest
     sig_clear_peaks = QtCore.Signal()
+
+    sig_check_double_beats = QtCore.Signal(object)  # DoubleBeatParams
+    sig_clear_double_beats = QtCore.Signal()
 
     sig_rate_params_changed = QtCore.Signal(dict)  # RollingRateKwargs, emitted whenever a rate input changes
 
@@ -148,6 +204,13 @@ class ParameterInputs(QtWidgets.QWidget):
         self.action_peak_reset_inputs.triggered.connect(self.reset_inputs)
         self.action_peak_reset_data = QtGui.QAction(QtGui.QIcon("://icons/Broom.svg"), "Reset Peaks", self)
         self.action_peak_reset_data.triggered.connect(self.clear_peaks)
+
+        self.action_db_run = QtGui.QAction(QtGui.QIcon("://icons/Play.svg"), "Check", self)
+        self.action_db_run.triggered.connect(self.run_double_beat_check)
+        self.action_db_reset_inputs = QtGui.QAction(QtGui.QIcon("://icons/ArrowReset.svg"), "Restore Defaults", self)
+        self.action_db_reset_inputs.triggered.connect(self.reset_inputs)
+        self.action_db_clear = QtGui.QAction(QtGui.QIcon("://icons/Broom.svg"), "Remove Marks", self)
+        self.action_db_clear.triggered.connect(self.sig_clear_double_beats)
 
     def _setup_widgets(self) -> None:
         # Signal Filter
@@ -204,6 +267,10 @@ class ParameterInputs(QtWidgets.QWidget):
         # The radius defaults are replaced with half the sampling rate once a file is loaded (`SVApp.read_data`).
         _setup_spinbox(self.ui.peak_localmax_radius, 1, 10_000, 10, 111, 0)
         _setup_spinbox(self.ui.peak_localmin_radius, 1, 10_000, 10, 111, 0)
+        self._add_threshold_inputs("localmax", self.ui.page_peak_localmax, self.ui.formLayout_5)
+        self._add_threshold_inputs("localmin", self.ui.page_peak_localmin, self.ui.formLayout_6)
+        for kind in _SLOPE_GATED_KINDS:
+            self._add_slope_gated_page(kind)
 
         _setup_spinbox(self.ui.peak_ecg_nk_smoothwindow, 0.01, 10.0, 0.01, 0.01, 2)
         _setup_spinbox(self.ui.peak_ecg_nk_avgwindow, 0.01, 10.0, 0.01, 0.75, 2)
@@ -237,6 +304,8 @@ class ParameterInputs(QtWidgets.QWidget):
         peak_tb_l.setSpacing(0)
         peak_tb_l.addWidget(peak_tb)
         self.ui.peak_command_bar.setLayout(peak_tb_l)
+
+        self._add_double_beat_tab()
 
         # Rate Calculation
         self.ui.rate_handle_incomplete.set_enum_class(IncompleteWindowMethod, doc_data=enum_doc)
@@ -281,9 +350,262 @@ class ParameterInputs(QtWidgets.QWidget):
             if current_page is not None:
                 for c in current_page.children():
                     _restore_default(c)
+        elif sender is self.action_db_reset_inputs:
+            for c in self.db_widgets:
+                _restore_default(c)
         elif sender is self.action_sf_reset_inputs:
             for c in self.sf_widgets + self.std_widgets + [self.ui.sf_pipeline, self.ui.sf_method, self.ui.std_method]:
                 _restore_default(c)
+
+    def _add_double_beat_tab(self) -> None:
+        """
+        Builds the Double Beats tab and inserts it after Peak Detection. Created in code like the threshold inputs;
+        the widgets are stored on `self.ui` as `db_*`, so `help_texts` and the tests find them.
+        """
+        tab = QtWidgets.QWidget()
+        tab.setObjectName("tab_double_beats")
+        layout = QtWidgets.QVBoxLayout(tab)
+
+        toolbar = QtWidgets.QToolBar("db_command_bar")
+        toolbar.setIconSize(QtCore.QSize(16, 16))
+        toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        toolbar.addActions([self.action_db_run, self.action_db_reset_inputs, self.action_db_clear])
+        layout.addWidget(toolbar)
+
+        form = QtWidgets.QFormLayout()
+        for label, name, spin_args in [
+            ("Window Length", "db_window_length", (5, 3600, 5, 60, 0)),
+            ("Height Difference", "db_height_difference", (0, 500, 1, 15, 1)),
+            ("Spacing Difference", "db_spacing_difference", (0, 500, 1, 10, 1)),
+            ("Irregularity", "db_irregularity", (0, 1000, 5, 20, 1)),
+            ("Rate Factor", "db_rate_factor", (0, 10, 0.05, 1.25, 2)),
+            ("Neighbourhood", "db_neighbourhood", (1, 1440, 5, 30, 0)),
+        ]:
+            spin = DecimalSpinBox(tab)
+            spin.setObjectName(name)
+            _setup_spinbox(spin, *spin_args)
+            setattr(self.ui, name, spin)
+            form.addRow(QtWidgets.QLabel(label, tab), spin)
+        layout.addLayout(form)
+
+        # Legend: which strip colour stands for which mark, in the order the strips are stacked in the plot.
+        from signal_viewer.sv_plots.plot_controller import DOUBLE_BEAT_STRIPS
+
+        legend = QtWidgets.QWidget(tab)
+        legend.setObjectName("db_legend")
+        legend_layout = QtWidgets.QGridLayout(legend)
+        legend_layout.setContentsMargins(0, 4, 0, 4)
+        legend_layout.setColumnStretch(1, 1)
+        legend_layout.addWidget(QtWidgets.QLabel("Strips in the plot, from the top:", legend), 0, 0, 1, 2)
+        for row, (color, label) in enumerate(reversed(DOUBLE_BEAT_STRIPS.values()), start=1):
+            swatch = QtWidgets.QFrame(legend)
+            swatch.setFixedSize(22, 10)
+            swatch.setStyleSheet(f"background-color: {color.qcolor().name()}; border: 1px solid #555;")
+            legend_layout.addWidget(swatch, row, 0)
+            legend_layout.addWidget(QtWidgets.QLabel(label.capitalize(), legend), row, 1)
+        setattr(self.ui, "db_legend", legend)
+        layout.addWidget(legend)
+
+        result = QtWidgets.QLabel(tab)
+        result.setObjectName("db_result")
+        result.setWordWrap(True)
+        result.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        setattr(self.ui, "db_result", result)
+        layout.addWidget(result)
+        layout.addStretch(1)
+        self.set_double_beat_result(None)
+
+        setattr(self.ui, "tab_double_beats", tab)
+        index = self.ui.tab_widget_params.indexOf(self.ui.tab_peak) + 1
+        self.ui.tab_widget_params.insertTab(index, tab, _digit_icon("2", self.palette()), "Double Beats")
+
+    @property
+    def db_widgets(self) -> list[QtWidgets.QWidget]:
+        """The double beat check inputs, in the order they appear."""
+        ui = self.ui
+        return [
+            getattr(ui, name)
+            for name in (
+                "db_window_length",
+                "db_height_difference",
+                "db_spacing_difference",
+                "db_irregularity",
+                "db_rate_factor",
+                "db_neighbourhood",
+            )
+        ]
+
+    def get_double_beat_params(self) -> DoubleBeatParams:
+        """The Double Beats tab inputs as keyword arguments for `double_beats.check_double_beats`."""
+        window, height, spacing, irregularity, factor, neighbourhood = self.db_widgets
+        return DoubleBeatParams(
+            window_length=window.floatValue(),
+            height_difference=height.floatValue() / 100,  # the three thresholds are shown in percent
+            spacing_difference=spacing.floatValue() / 100,
+            irregularity=irregularity.floatValue() / 100,
+            rate_factor=factor.floatValue(),
+            neighbourhood=neighbourhood.floatValue() * 60,  # shown in minutes
+        )
+
+    @QtCore.Slot()
+    def run_double_beat_check(self) -> None:
+        """Emits the inputs of the Double Beats tab ("Check")."""
+        self.sig_check_double_beats.emit(self.get_double_beat_params())
+
+    def set_double_beat_result(self, text: str | None) -> None:
+        """Shows the outcome of the last check below the inputs; `None` for "no check yet"."""
+        getattr(self.ui, "db_result").setText(
+            text
+            or "No check was run on these peaks yet. The check only marks stretches; it never changes a peak."
+        )
+
+    def _add_threshold_inputs(self, kind: str, page: QtWidgets.QWidget, form: QtWidgets.QFormLayout) -> None:
+        """
+        Adds the peak threshold inputs (method, value, reference window) below the radius of the local-extrema page
+        `kind` ("localmax" / "localmin"). They are created in code rather than in `param_inputs.ui`, and stored on
+        `self.ui` under `peak_<kind>_threshold_*` like the designer widgets, so `help_texts` and the tests find them.
+        """
+        combo: EnumComboBox[PeakThresholdMethod] = EnumComboBox(page)
+        combo.set_enum_class(PeakThresholdMethod, doc_data=enum_doc)
+        combo.set_current_enum(PeakThresholdMethod.Off)
+        value = DecimalSpinBox(page)
+        _setup_spinbox(value, -1_000_000, 1_000_000, 1, 0, 3)
+        fixed = DecimalSpinBox(page)
+        _setup_spinbox(fixed, -1_000_000, 1_000_000, 1, 0, 3)
+        window = DecimalSpinBox(page)
+        _setup_spinbox(window, 0, 86_400, 10, 0, 0)
+
+        for row, (label, widget, suffix) in enumerate(
+            [
+                ("Threshold", combo, "method"),
+                ("Threshold Value", value, "value"),
+                ("Fixed Minimum", fixed, "fixed"),
+                ("Reference Window", window, "window"),
+            ],
+            start=1,
+        ):
+            name = f"peak_{kind}_threshold_{suffix}"
+            widget.setObjectName(name)
+            setattr(self.ui, name, widget)
+            form.insertRow(row, QtWidgets.QLabel(label, page), widget)
+
+        combo.currentIndexChanged.connect(lambda _index: self._on_threshold_method_changed(kind))
+        self._on_threshold_method_changed(kind)
+
+    def _add_slope_gated_page(self, kind: str) -> None:
+        """
+        Builds the parameter page of a slope-gated method (`kind` "slopemax" / "slopemin") and adds it to the peak
+        method pages. Created in code like the threshold inputs; page and widgets are stored on `self.ui` as
+        `page_peak_<kind>` and `peak_<kind>_*`, so `help_texts` and the tests find them.
+        """
+        page = QtWidgets.QWidget()
+        page.setObjectName(f"page_peak_{kind}")
+        form = QtWidgets.QFormLayout(page)
+
+        radius = DecimalSpinBox(page)
+        # Replaced with half the sampling rate once a file is loaded, like the local-extrema radius.
+        _setup_spinbox(radius, 1, 10_000, 10, 111, 0)
+        rise_time = DecimalSpinBox(page)
+        _setup_spinbox(rise_time, 0.05, 600, 0.1, 2.0, 2)
+        combo: EnumComboBox[RiseThresholdMethod] = EnumComboBox(page)
+        combo.set_enum_class(RiseThresholdMethod, doc_data=enum_doc)
+        combo.set_current_enum(RiseThresholdMethod.PercentOfTypicalRise)
+        combo.setProperty("defaultValue", combo.currentIndex())
+        value = DecimalSpinBox(page)
+        _setup_spinbox(value, 0, 1_000_000, 1, _TYPICAL_RISE_START_VALUE, 3)
+        rise_fixed = DecimalSpinBox(page)
+        _setup_spinbox(rise_fixed, 0, 1_000_000, 1, 0, 3)
+        window = DecimalSpinBox(page)
+        _setup_spinbox(window, 0, 86_400, 10, 0, 0)
+        min_slope = DecimalSpinBox(page)
+        _setup_spinbox(min_slope, 0, 1_000_000_000, 1, 0, 3)
+        pair_distance = DecimalSpinBox(page)
+        _setup_spinbox(pair_distance, 0, 600, 0.1, 0, 2)
+        pair_ratio = DecimalSpinBox(page)
+        _setup_spinbox(pair_ratio, 0, 1, 0.05, _PAIR_RATIO_DEFAULT, 2)
+
+        for label, widget, suffix in [
+            ("Radius", radius, "radius"),
+            ("Max. Rise Time", rise_time, "rise_time"),
+            ("Minimum Rise", combo, "rise_method"),
+            ("Rise Value", value, "rise_value"),
+            ("Fixed Minimum", rise_fixed, "rise_fixed"),
+            ("Reference Window", window, "rise_window"),
+            ("Minimum Slope", min_slope, "min_slope"),
+            ("Pair Distance", pair_distance, "pair_distance"),
+            ("Pair Ratio", pair_ratio, "pair_ratio"),
+        ]:
+            name = f"peak_{kind}_{suffix}"
+            widget.setObjectName(name)
+            setattr(self.ui, name, widget)
+            form.addRow(QtWidgets.QLabel(label, page), widget)
+
+        setattr(self.ui, f"page_peak_{kind}", page)
+        self.ui.stacked_widget_peak.addWidget(page)
+        combo.currentIndexChanged.connect(lambda _index: self._on_rise_method_changed(kind))
+        self._on_rise_method_changed(kind)
+        pair_distance.valueChanged.connect(lambda _value: self._on_pair_distance_changed(kind))
+        self._on_pair_distance_changed(kind)
+
+    def _on_pair_distance_changed(self, kind: str) -> None:
+        """The pair ratio only matters while the pair rule is on (pair distance > 0)."""
+        on = getattr(self.ui, f"peak_{kind}_pair_distance").floatValue() > 0
+        getattr(self.ui, f"peak_{kind}_pair_ratio").setEnabled(on)
+
+    def _on_rise_method_changed(self, kind: str) -> None:
+        """Enables the inputs the chosen rise method uses and puts the starting percentage in for the typical rise."""
+        method = getattr(self.ui, f"peak_{kind}_rise_method").current_enum() or RiseThresholdMethod.Off
+        value: DecimalSpinBox = getattr(self.ui, f"peak_{kind}_rise_value")
+        typical = method == RiseThresholdMethod.PercentOfTypicalRise
+        value.setEnabled(method != RiseThresholdMethod.Off)
+        getattr(self.ui, f"peak_{kind}_rise_window").setEnabled(typical)
+        getattr(self.ui, f"peak_{kind}_rise_fixed").setEnabled(typical)
+        value.setSuffix(" %" if typical else "")
+        if typical:
+            value.setValue(_TYPICAL_RISE_START_VALUE)
+
+    def _slope_gated_params(self, kind: str) -> PeaksSlopeGated:
+        ui = self.ui
+        return PeaksSlopeGated(
+            search_radius=getattr(ui, f"peak_{kind}_radius").intValue(),
+            max_rise_time=getattr(ui, f"peak_{kind}_rise_time").floatValue(),
+            rise_method=getattr(ui, f"peak_{kind}_rise_method").current_enum() or RiseThresholdMethod.Off,
+            rise_value=getattr(ui, f"peak_{kind}_rise_value").floatValue(),
+            rise_window=getattr(ui, f"peak_{kind}_rise_window").floatValue(),
+            min_slope=getattr(ui, f"peak_{kind}_min_slope").floatValue(),
+            pair_distance=getattr(ui, f"peak_{kind}_pair_distance").floatValue(),
+            pair_ratio=getattr(ui, f"peak_{kind}_pair_ratio").floatValue(),
+            rise_fixed=getattr(ui, f"peak_{kind}_rise_fixed").floatValue(),
+        )
+
+    def _threshold_inputs(self, kind: str) -> tuple[EnumComboBox, DecimalSpinBox, DecimalSpinBox]:
+        return (
+            getattr(self.ui, f"peak_{kind}_threshold_method"),
+            getattr(self.ui, f"peak_{kind}_threshold_value"),
+            getattr(self.ui, f"peak_{kind}_threshold_window"),
+        )
+
+    def _on_threshold_method_changed(self, kind: str) -> None:
+        """Enables the inputs the chosen threshold method uses and puts a sensible starting value in."""
+        combo, value, window = self._threshold_inputs(kind)
+        method = combo.current_enum() or PeakThresholdMethod.Off
+        value.setEnabled(method != PeakThresholdMethod.Off)
+        getattr(self.ui, f"peak_{kind}_threshold_fixed").setEnabled(
+            method not in (PeakThresholdMethod.Off, PeakThresholdMethod.FixedValue)
+        )
+        window.setEnabled(method in _WINDOWED_THRESHOLDS)
+        value.setSuffix(_THRESHOLD_SUFFIX.get(method, ""))
+        if method in _THRESHOLD_START_VALUE:
+            value.setValue(_THRESHOLD_START_VALUE[method])
+
+    def _threshold_params(self, kind: str) -> dict[str, str | float]:
+        combo, value, window = self._threshold_inputs(kind)
+        return {
+            "threshold_method": combo.current_enum() or PeakThresholdMethod.Off,
+            "threshold_value": value.floatValue(),
+            "threshold_window": window.floatValue(),
+            "threshold_fixed": getattr(self.ui, f"peak_{kind}_threshold_fixed").floatValue(),
+        }
 
     @QtCore.Slot(bool)
     def _on_rolling_window_toggled(self, checked: bool) -> None:
@@ -431,6 +753,10 @@ class ParameterInputs(QtWidgets.QWidget):
             self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_localmax)
         elif peak_method == PeakDetectionAlgorithm.LocalMinima:
             self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_localmin)
+        elif peak_method == PeakDetectionAlgorithm.SlopeGatedMaxima:
+            self.ui.stacked_widget_peak.setCurrentWidget(getattr(self.ui, "page_peak_slopemax"))
+        elif peak_method == PeakDetectionAlgorithm.SlopeGatedMinima:
+            self.ui.stacked_widget_peak.setCurrentWidget(getattr(self.ui, "page_peak_slopemin"))
         elif peak_method == PeakDetectionAlgorithm.ECG_XQRS:
             self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_xqrs)
         else:
@@ -477,6 +803,7 @@ class ParameterInputs(QtWidgets.QWidget):
             peak_params = PeaksLocalMaxima(
                 search_radius=radius,
                 min_distance=min_distance,
+                **self._threshold_params("localmax"),  # pyright: ignore[reportArgumentType]
             )
 
         elif method == PeakDetectionAlgorithm.LocalMinima:
@@ -484,7 +811,13 @@ class ParameterInputs(QtWidgets.QWidget):
             peak_params = PeaksLocalMinima(
                 search_radius=radius,
                 min_distance=min_distance,
+                **self._threshold_params("localmin"),  # pyright: ignore[reportArgumentType]
             )
+
+        elif method == PeakDetectionAlgorithm.SlopeGatedMaxima:
+            peak_params = self._slope_gated_params("slopemax")
+        elif method == PeakDetectionAlgorithm.SlopeGatedMinima:
+            peak_params = self._slope_gated_params("slopemin")
 
         elif method == PeakDetectionAlgorithm.ECG_XQRS:
             peak_dir: WFDBPeakDirection | None = self.ui.peak_xqrs_direction.current_enum()

@@ -12,15 +12,17 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 import attrs
+import matplotlib.dates as mdates
 import numpy as np
 import numpy.typing as npt
 import polars as pl
 from loguru import logger
-from matplotlib.ticker import FuncFormatter
+from matplotlib import ticker
 from PySide6 import QtCore
 
-from signal_viewer.constants import SECTION_INDEX_COL
-from signal_viewer.enum_defs import SVGColors
+from signal_viewer.constants import SECTION_INDEX_COL, TIMESTAMP_COL
+from signal_viewer.enum_defs import SVGColors, TimeAxisMode
+from signal_viewer.sv_plots.graphic_items import TICK_SPACINGS, format_elapsed, format_time_of_day
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -30,7 +32,8 @@ if TYPE_CHECKING:
     from signal_viewer.sv_data.section import Section
 
 _COLOR_RATE = SVGColors.IndianRed
-_COLOR_INTERVALS = SVGColors.DodgerBlue
+_COLOR_AMPLITUDE = SVGColors.DodgerBlue
+_COLOR_MARKER = SVGColors.Crimson
 _COLOR_INFO = SVGColors.GoldenRod
 _COLOR_SCATTER = SVGColors.SlateGray
 _COLOR_FIT = SVGColors.DarkSlateGray
@@ -38,6 +41,13 @@ _COLOR_SECTION_BAND = "#000000"
 _GRID_KWARGS = {"color": "#d0d0d0", "linewidth": 0.5}
 _NO_RESULT_TEXT = "No results for the active section.\nMark a section as done to create its result."
 _NO_LOCKED_SECTIONS_TEXT = "No locked sections yet.\nMark at least one section as done to create a result."
+MARKER_GID = "marker"
+"""`gid` of the red bands drawn for marked ranges (Ctrl+M); lets tests find them among the other patches."""
+_SPACING_AXIS_QUANTILE = 0.99
+_SPACING_AXIS_MARGIN = 1.25
+"""The peak spacing axis ends at this margin above this quantile: a single pause between beats can be thousands of
+times longer than a beat and would flatten every other point. The points above stay in the figure and are counted
+in the panel title."""
 
 
 class ResultPlotScope(enum.StrEnum):
@@ -45,6 +55,15 @@ class ResultPlotScope(enum.StrEnum):
 
     ActiveSection = "active"
     AllLockedSections = "all"
+
+
+class ResultLowerPanel(enum.StrEnum):
+    """What the lowest time panel of the result figure shows."""
+
+    PeakAmplitude = "amplitude"
+    """Processed signal value at each peak."""
+    PeakSpacing = "spacing"
+    """Seconds since the previous peak, drawn at the later peak of each pair."""
 
 
 class ResultFitModel(enum.StrEnum):
@@ -252,7 +271,46 @@ def fit_rate_model(
     return fit_glm(x, y, model)
 
 
+_SECONDS_PER_DAY = 86400.0
+_MAX_TIME_TICKS = 8
+
+
+class _TimeLocator(ticker.Locator):
+    """
+    Ticks on whole multiples of the coarsest-but-dense-enough spacing of the Graph page axis (`TICK_SPACINGS`), so
+    both pages tick on the same full hours and minutes. `unit` is the length of one axis unit in seconds: one day
+    for matplotlib date numbers (time of day), one second for the elapsed time.
+    """
+
+    def __init__(self, unit: float) -> None:
+        self.unit = unit
+        self.spacing = TICK_SPACINGS[-1]
+
+    def __call__(self) -> list[float]:
+        vmin, vmax = sorted(self.axis.get_view_interval())
+        t_min, t_max = vmin * self.unit, vmax * self.unit
+        span = max(t_max - t_min, 1e-9)
+        self.spacing = next((s for s in TICK_SPACINGS if span / s <= _MAX_TIME_TICKS), TICK_SPACINGS[-1])
+        first = np.ceil(t_min / self.spacing - 1e-9) * self.spacing
+        return list(np.arange(first, t_max + self.spacing * 1e-9, self.spacing) / self.unit)
+
+
+class _TimeFormatter(ticker.Formatter):
+    """Labels in the Graph page style: `HH` / `HH:MM` / `HH:MM:SS.mmm`, or `30 h` / `30:15` / `30:15:02.250`."""
+
+    def __init__(self, locator: _TimeLocator, time_of_day: bool) -> None:
+        self.locator = locator
+        self.time_of_day = time_of_day
+
+    def __call__(self, x: float, pos: int | None = None) -> str:
+        seconds = x * self.locator.unit
+        if self.time_of_day:
+            return format_time_of_day(seconds, self.locator.spacing)
+        return format_elapsed(seconds, self.locator.spacing)
+
+
 def _format_hms(seconds: float, _pos: int | None = None) -> str:
+    """Tick label of the original program's result figure (`TimeAxisMode.Original`): `m:ss` or `h:mm:ss`."""
     total = round(seconds)
     hours, rem = divmod(total, 3600)
     minutes, secs = divmod(rem, 60)
@@ -261,25 +319,40 @@ def _format_hms(seconds: float, _pos: int | None = None) -> str:
     return f"{minutes}:{secs:02d}"
 
 
+def _date_range_label(t_min: float, t_max: float) -> str:
+    """`Time of day, 05.08.2026` or `Time of day, 05.08.2026 to 07.08.2026` for matplotlib date numbers."""
+    first, last = (mdates.num2date(t).replace(tzinfo=None) for t in (t_min, t_max))
+    dates = f"{first:%d.%m.%Y}" if first.date() == last.date() else f"{first:%d.%m.%Y} to {last:%d.%m.%Y}"
+    return f"Time of day, {dates}"
+
+
 @attrs.define
 class _Segment:
-    """The plottable part of one locked section, with time already converted to seconds on the figure's axis."""
+    """
+    The plottable part of one locked section, with time already converted to the figure's axis: matplotlib date
+    numbers for the time of day, seconds since the file start for the elapsed time.
+    """
 
     label: str
     rate_t: npt.NDArray[np.float64]
     rate: npt.NDArray[np.float64]
-    interval_t: npt.NDArray[np.float64]
-    intervals: npt.NDArray[np.float64]
+    peak_t: npt.NDArray[np.float64]
+    peak_amplitude: npt.NDArray[np.float64]
+    """Processed signal value at each peak: the height of the peak dots on the Graph page."""
+    peak_spacing: npt.NDArray[np.float64]
+    """Seconds between neighbouring peaks of this section, one value fewer than peaks; belongs to `peak_t[1:]`."""
     info_mean: npt.NDArray[np.float64] | None
+    markers: list[tuple[float, float]] = attrs.field(factory=list)
+    """Marked ranges as `(start, end)` in seconds on the figure's axis."""
 
     @property
     def t_start(self) -> float:
-        starts = [arr[0] for arr in (self.rate_t, self.interval_t) if arr.size]
+        starts = [arr[0] for arr in (self.rate_t, self.peak_t) if arr.size]
         return float(min(starts)) if starts else 0.0
 
     @property
     def t_end(self) -> float:
-        ends = [arr[-1] for arr in (self.rate_t, self.interval_t) if arr.size]
+        ends = [arr[-1] for arr in (self.rate_t, self.peak_t) if arr.size]
         return float(max(ends)) if ends else 0.0
 
 
@@ -287,14 +360,43 @@ def _has_result(section: Section) -> bool:
     return not section.peak_data.is_empty() and not section.rate_data.is_empty()
 
 
-def _make_segment(section: Section, time_offset_samples: int) -> _Segment:
+def _has_clock(section: Section) -> bool:
+    return TIMESTAMP_COL in section.data.columns and section.data.height > 0
+
+
+def _make_segment(section: Section, time_of_day: bool, from_section_start: bool = False) -> _Segment:
+    """
+    `time_of_day` places the section by the file's own timestamp of every sample (needs `_has_clock`); otherwise by
+    its seconds since the file start (`index / sampling rate`), or since its own start with `from_section_start`
+    (the original program's active-section view).
+    """
     fs = section.sampling_rate
     rate_df = section.rate_data
     peak_df = section.peak_data
     info_mean_col = f"{section.info_name}_mean" if section.info_name is not None else None
 
-    rate_idx = rate_df.get_column(SECTION_INDEX_COL).to_numpy().astype(np.float64)
-    peak_idx = peak_df.get_column(SECTION_INDEX_COL).to_numpy().astype(np.float64)
+    rate_idx = rate_df.get_column(SECTION_INDEX_COL).to_numpy().astype(np.int64)
+    peak_idx = peak_df.get_column(SECTION_INDEX_COL).to_numpy().astype(np.int64)
+
+    if time_of_day:
+        stamps = section.data.get_column(TIMESTAMP_COL)
+        last = stamps.len() - 1
+        step = (stamps[last] - stamps[0]).total_seconds() / max(last, 1) / _SECONDS_PER_DAY
+
+        def to_axis(idx: npt.NDArray[np.int64]) -> npt.NDArray[np.float64]:
+            return np.asarray(mdates.date2num(stamps.gather(np.clip(idx, 0, last)).to_numpy()), dtype=np.float64)
+
+        def marker_end(stop: int) -> float:
+            # One sample past the last marked one, so a single marked sample still gets a band.
+            return float(to_axis(np.array([stop + 1]))[0]) if stop < last else float(to_axis(np.array([stop]))[0]) + step
+    else:
+        start = 0 if from_section_start else section.global_bounds[0]
+
+        def to_axis(idx: npt.NDArray[np.int64]) -> npt.NDArray[np.float64]:
+            return (idx + start) / fs
+
+        def marker_end(stop: int) -> float:
+            return (stop + 1 + start) / fs
 
     info_mean = None
     if info_mean_col is not None and info_mean_col in rate_df.columns:
@@ -302,12 +404,34 @@ def _make_segment(section: Section, time_offset_samples: int) -> _Segment:
 
     return _Segment(
         label=str(section.section_id.as_num()),
-        rate_t=(rate_idx + time_offset_samples) / fs,
+        rate_t=to_axis(rate_idx),
         rate=rate_df.get_column("rate_bpm").to_numpy().astype(np.float64),
-        interval_t=(peak_idx[1:] + time_offset_samples) / fs,
-        intervals=np.diff(peak_idx) / fs,
+        peak_t=to_axis(peak_idx),
+        peak_amplitude=peak_df.get_column(section.processed_signal_name).to_numpy().astype(np.float64),
+        peak_spacing=np.diff(peak_idx) / fs,
         info_mean=info_mean,
+        markers=[
+            (float(to_axis(np.array([first]))[0]), marker_end(stop)) for first, stop in section.marker_ranges()
+        ],
     )
+
+
+def spacing_axis_top(spacing: npt.NDArray[np.float64]) -> tuple[float, int]:
+    """Where a peak spacing axis ends (see `_SPACING_AXIS_QUANTILE`) and how many of the non-empty `spacing` lie above."""
+    top = min(float(np.quantile(spacing, _SPACING_AXIS_QUANTILE)) * _SPACING_AXIS_MARGIN, float(spacing.max()) * 1.05)
+    return top, int(np.count_nonzero(spacing > top))
+
+
+def _label_spacing_panel(ax: Axes, spacing: npt.NDArray[np.float64]) -> None:
+    """Labels the peak spacing panel and ends its axis above the bulk of `spacing`."""
+    ax.set_ylabel("Peak spacing [s]")
+    title = f"Peak spacing (n = {spacing.size})"
+    if spacing.size:
+        top, n_above = spacing_axis_top(spacing)
+        ax.set_ylim(0.0, top)
+        if n_above:
+            title += f", {n_above} longer than {top:.3g} s not shown"
+    ax.set_title(title, fontsize=9, loc="left")
 
 
 def _mean_rate_per_info_step(segments: Sequence[_Segment]) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
@@ -327,8 +451,8 @@ def _mean_rate_per_info_step(segments: Sequence[_Segment]) -> tuple[npt.NDArray[
 
 class ResultPlotController(QtCore.QObject):
     """
-    Draws section results (rate over time, peak intervals, rate against the info column) into the Matplotlib
-    widget on the results page.
+    Draws section results (rate over time, peak amplitudes or peak spacing, rate against the info column) into the
+    Matplotlib widget on the results page.
 
     Two scopes exist: the active section on its own time axis, or every locked section placed on the file's
     time axis with the sections marked. Drawing is deferred until the widget is actually visible, so changes
@@ -348,6 +472,8 @@ class ResultPlotController(QtCore.QObject):
         self._scope = ResultPlotScope.ActiveSection
         self._fit_model = ResultFitModel.LogLinear
         self._spline_k: int | None = None
+        self._time_mode = TimeAxisMode.TimeOfDay
+        self._lower_panel = ResultLowerPanel.PeakAmplitude
         self._dirty = False
         self._draw_placeholder(_NO_RESULT_TEXT)
 
@@ -373,6 +499,20 @@ class ResultPlotController(QtCore.QObject):
         if scope == self._scope:
             return
         self._scope = scope
+        self.invalidate()
+
+    @property
+    def lower_panel(self) -> ResultLowerPanel:
+        """What the lowest time panel shows."""
+        return self._lower_panel
+
+    @QtCore.Slot(object)
+    def set_lower_panel(self, panel: ResultLowerPanel | str) -> None:
+        """Switches the lowest time panel between peak amplitude and peak spacing, and redraws if visible."""
+        panel = ResultLowerPanel(panel)
+        if panel == self._lower_panel:
+            return
+        self._lower_panel = panel
         self.invalidate()
 
     @property
@@ -403,6 +543,20 @@ class ResultPlotController(QtCore.QObject):
         self._spline_k = k
         if self._fit_model == ResultFitModel.Spline:
             self.invalidate()
+
+    @property
+    def time_mode(self) -> TimeAxisMode:
+        """What the time axis shows; follows the Graph page (`PlotController.sig_time_axis_mode_changed`)."""
+        return self._time_mode
+
+    @QtCore.Slot(object)
+    def set_time_mode(self, mode: TimeAxisMode | str) -> None:
+        """Switches between the time of day and the elapsed time since the file start, and redraws if visible."""
+        mode = TimeAxisMode(mode)
+        if mode == self._time_mode:
+            return
+        self._time_mode = mode
+        self.invalidate()
 
     def invalidate(self) -> None:
         """Mark the figure stale (e.g. after a section was locked, unlocked or deleted) and redraw if visible."""
@@ -435,12 +589,15 @@ class ResultPlotController(QtCore.QObject):
         if section is None or not _has_result(section):
             self._draw_placeholder(_NO_RESULT_TEXT)
             return
+        time_of_day = self._time_mode == TimeAxisMode.TimeOfDay and _has_clock(section)
+        original = self._time_mode == TimeAxisMode.Original
         self._draw(
-            segments=[_make_segment(section, time_offset_samples=0)],
+            segments=[_make_segment(section, time_of_day, from_section_start=original)],
             title=f"{section.section_id.pretty_name()}  |  {section.signal_name}",
             info_name=section.info_name,
-            time_label="Time since section start [h:mm:ss]",
+            time_of_day=time_of_day,
             mark_sections=False,
+            original_label="Time since section start [h:mm:ss]" if original else None,
         )
 
     def _draw_all_locked(self) -> None:
@@ -450,12 +607,14 @@ class ResultPlotController(QtCore.QObject):
             return
         sections.sort(key=lambda s: s.global_bounds[0])
         first = sections[0]
+        time_of_day = self._time_mode == TimeAxisMode.TimeOfDay and all(_has_clock(s) for s in sections)
         self._draw(
-            segments=[_make_segment(s, time_offset_samples=s.global_bounds[0]) for s in sections],
+            segments=[_make_segment(s, time_of_day) for s in sections],
             title=f"All locked sections (n = {len(sections)})  |  {first.signal_name}",
             info_name=first.info_name,
-            time_label="Time since start of file [h:mm:ss]",
+            time_of_day=time_of_day,
             mark_sections=True,
+            original_label="Time since start of file [h:mm:ss]" if self._time_mode == TimeAxisMode.Original else None,
         )
 
     def _draw_placeholder(self, text: str) -> None:
@@ -470,11 +629,14 @@ class ResultPlotController(QtCore.QObject):
         segments: Sequence[_Segment],
         title: str,
         info_name: str | None,
-        time_label: str,
+        time_of_day: bool,
         mark_sections: bool,
+        original_label: str | None = None,
     ) -> None:
+        """`original_label` draws the time axis as the original program did, with that label (`TimeAxisMode.Original`)."""
         has_info = info_name is not None and all(seg.info_mean is not None for seg in segments)
-        n_peaks = sum(seg.intervals.size + 1 for seg in segments)
+        n_peaks = sum(seg.peak_amplitude.size for seg in segments)
+        show_spacing = self._lower_panel == ResultLowerPanel.PeakSpacing
 
         fig = self.figure
         fig.clear()
@@ -485,16 +647,16 @@ class ResultPlotController(QtCore.QObject):
             grid = fig.add_gridspec(3, 2, width_ratios=[3, 2])
             ax_rate = fig.add_subplot(grid[0, 0])
             ax_info = fig.add_subplot(grid[1, 0], sharex=ax_rate)
-            ax_intervals = fig.add_subplot(grid[2, 0], sharex=ax_rate)
+            ax_peaks = fig.add_subplot(grid[2, 0], sharex=ax_rate)
             ax_scatter = fig.add_subplot(grid[:, 1])
         else:
             grid = fig.add_gridspec(2, 1)
             ax_rate = fig.add_subplot(grid[0, 0])
             ax_info = None
-            ax_intervals = fig.add_subplot(grid[1, 0], sharex=ax_rate)
+            ax_peaks = fig.add_subplot(grid[1, 0], sharex=ax_rate)
             ax_scatter = None
 
-        time_axes: list[Axes] = [ax_rate, ax_intervals]
+        time_axes: list[Axes] = [ax_rate, ax_peaks]
         if ax_info is not None:
             time_axes.insert(1, ax_info)
 
@@ -503,18 +665,33 @@ class ResultPlotController(QtCore.QObject):
             ax_rate.plot(seg.rate_t, seg.rate, color=_COLOR_RATE, linewidth=1.2)
             if ax_info is not None and seg.info_mean is not None:
                 ax_info.plot(seg.rate_t, seg.info_mean, color=_COLOR_INFO, linewidth=1.2)
-            ax_intervals.plot(
-                seg.interval_t, seg.intervals, color=_COLOR_INTERVALS, linestyle="none", marker=".", markersize=3
-            )
+            if show_spacing:
+                peak_x, peak_y = seg.peak_t[1:], seg.peak_spacing
+            else:
+                peak_x, peak_y = seg.peak_t, seg.peak_amplitude
+            ax_peaks.plot(peak_x, peak_y, color=_COLOR_AMPLITUDE, linestyle="none", marker=".", markersize=3)
+            for t0, t1 in seg.markers:
+                for ax in time_axes:
+                    ax.axvspan(t0, t1, color=_COLOR_MARKER, alpha=0.18, linewidth=0, gid=MARKER_GID)
 
         ax_rate.set_ylabel("Rate [bpm]")
         ax_rate.set_title("Rate over time", fontsize=9, loc="left")
         if ax_info is not None:
             ax_info.set_ylabel(f"{info_name} (window mean)")
             ax_info.set_title(f"{info_name} over time", fontsize=9, loc="left")
-        ax_intervals.set_ylabel("Peak interval [s]")
-        ax_intervals.set_title(f"Interval between consecutive peaks (n = {n_peaks})", fontsize=9, loc="left")
-        ax_intervals.set_xlabel(time_label)
+        if show_spacing:
+            _label_spacing_panel(ax_peaks, np.concatenate([seg.peak_spacing for seg in segments]))
+        else:
+            ax_peaks.set_ylabel("Amplitude (processed signal)")
+            ax_peaks.set_title(f"Peak amplitude (n = {n_peaks})", fontsize=9, loc="left")
+        t_min = min(seg.t_start for seg in segments)
+        t_max = max(seg.t_end for seg in segments)
+        if original_label is not None:
+            ax_peaks.set_xlabel(original_label)
+        elif time_of_day:
+            ax_peaks.set_xlabel(_date_range_label(t_min, t_max))
+        else:
+            ax_peaks.set_xlabel("Elapsed time since file start")
 
         if mark_sections:
             # Alternate a faint band behind every other section and label each one on the top panel.
@@ -534,14 +711,18 @@ class ResultPlotController(QtCore.QObject):
                     color="#505050",
                 )
 
+        unit = _SECONDS_PER_DAY if time_of_day else 1.0
         for ax in time_axes:
             ax.grid(True, **_GRID_KWARGS)
-            ax.xaxis.set_major_formatter(FuncFormatter(_format_hms))
+            if original_label is not None:
+                ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_hms))
+            else:
+                locator = _TimeLocator(unit)
+                ax.xaxis.set_major_locator(locator)
+                ax.xaxis.set_major_formatter(_TimeFormatter(locator, time_of_day))
             ax.spines[["top", "right"]].set_visible(False)
         for ax in time_axes[:-1]:
             ax.tick_params(labelbottom=False)
-        t_min = min(seg.t_start for seg in segments) if mark_sections else 0.0
-        t_max = max(seg.t_end for seg in segments)
         ax_rate.set_xlim(t_min, t_max)
 
         if ax_scatter is not None:

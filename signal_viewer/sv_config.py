@@ -20,14 +20,16 @@ from pyside_config import EditorWidgetInfo, config_field
 from pyside_config.helpers import make_spin_box_info
 from pyside_widgets import AnimatedToggleSwitch, EnumComboBox
 
-from signal_viewer.enum_defs import RateComputationMethod, TextFileSeparator
+from signal_viewer.enum_defs import GraphLowerPanel, RateComputationMethod, TextFileSeparator, TimeAxisMode
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.utils import get_app_dir
 
 app_dir = get_app_dir()
 
 
-def _enum_combo_box[T: RateComputationMethod | TextFileSeparator](enum_class: type[T]) -> EnumComboBox[T]:
+def _enum_combo_box[T: GraphLowerPanel | RateComputationMethod | TextFileSeparator | TimeAxisMode](
+    enum_class: type[T],
+) -> EnumComboBox[T]:
     """An `EnumComboBox` for a setting, with the member descriptions as item tooltips."""
     combo: EnumComboBox[T] = EnumComboBox()
     combo.set_enum_class(enum_class, doc_data=enum_doc)
@@ -53,6 +55,23 @@ class PlotConfig:
         description=(
             "The radius in pixels around a click that will be searched for an extreme point when\n"
             "manually adding peaks / valleys."
+        ),
+    )
+    time_axis_mode: TimeAxisMode = config_field(
+        default=TimeAxisMode.TimeOfDay,
+        editor=EditorWidgetInfo("Time axis", functools.partial(_enum_combo_box, TimeAxisMode)),
+        description=(
+            "What the time axes show: as in the original program (since the section start), the time\n"
+            "elapsed since the file start, or the time of day from the file's date-time column.\n"
+            "Also switchable in the plots' right-click menu."
+        ),
+    )
+    graph_lower_panel: GraphLowerPanel = config_field(
+        default=GraphLowerPanel.Rate,
+        editor=EditorWidgetInfo("Lower plot", functools.partial(_enum_combo_box, GraphLowerPanel)),
+        description=(
+            "What the lower plot on the Graph page shows: the rate in bpm or the spacing between peaks.\n"
+            "Also switchable in that plot's right-click menu."
         ),
     )
 

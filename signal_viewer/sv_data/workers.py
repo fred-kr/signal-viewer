@@ -18,7 +18,7 @@ from PySide6 import QtCore
 
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.peak_detection import find_peaks
-from signal_viewer.sv_data.section import compute_peak_data, compute_rate_data
+from signal_viewer.sv_data.section import compute_peak_data, compute_rate_data, rise_settings
 
 if TYPE_CHECKING:
     from signal_viewer.sv_data.section import Section
@@ -122,6 +122,7 @@ class SectionResultWorker(Worker):
         self._info_name = section.info_name
         self._rate_params = section.rate_params.copy()
         self._rate_method = Config.editing.rate_computation_method  # read on the GUI thread
+        self._rise_direction, self._max_rise_samples = rise_settings(section.processing_parameters)
 
     def compute(self) -> SectionResultData:
         """Computes the peak frame (with global index and info values) and the rate frame with full info statistics."""
@@ -132,6 +133,10 @@ class SectionResultWorker(Worker):
             self._info_name,
             include_global=True,
             include_info=True,
+            include_marker=True,
+            include_rise=True,
+            rise_direction=self._rise_direction,
+            max_rise_samples=self._max_rise_samples,
         )
         rate_df = compute_rate_data(
             self._data,

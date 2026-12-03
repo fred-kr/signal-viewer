@@ -176,6 +176,166 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "peak_localmax_radius": HelpText(_RADIUS.format(extreme="highest"), unit="samples"),
     "peak_localmin_radius": HelpText(_RADIUS.format(extreme="lowest"), unit="samples"),
+    **{
+        f"peak_{kind}_threshold_{part}": text
+        for kind, extreme in (("localmax", "maxima"), ("localmin", "minima"))
+        for part, text in (
+            (
+                "method",
+                HelpText(
+                    f"Drops local {extreme} too small to be a beat, e.g. noise while the heart pauses. "
+                    "PercentOfTypicalPeak (band-pass filtered signal) and PercentOfMedianProminence (unfiltered or "
+                    "drifting signal) adapt to every sensor position; Off keeps every candidate. The threshold "
+                    "used is written to the status log.",
+                    whats_this=(
+                        f"Drops local {extreme} too small to be a beat, e.g. noise while the heart pauses, before "
+                        "close candidates are merged. Off keeps every candidate. FixedValue: the peak value must "
+                        "reach the value. PercentOfRange: it must lie in the top N % of the signal range. "
+                        "PercentOfTypicalPeak: it must reach N % of a typical beat (the 90th percentile of all "
+                        "candidates); for a band-pass filtered signal, whose baseline is near 0. "
+                        "PercentOfMedianProminence: its height above the surrounding troughs must reach N % of the "
+                        "typical one, whatever the baseline. MedianPlusMAD: it must lie N robust standard "
+                        "deviations above the median. For minima everything is mirrored. After each detection the "
+                        "status log states the threshold in signal units, for comparison with a fixed value."
+                    ),
+                ),
+            ),
+            (
+                "value",
+                HelpText(
+                    "The threshold. Its unit follows the method: signal units (FixedValue), percent "
+                    "(PercentOfRange, PercentOfTypicalPeak, PercentOfMedianProminence) or robust standard "
+                    "deviations (MedianPlusMAD). Choosing a method puts in a starting value: 30 %, 35 % "
+                    "(PercentOfTypicalPeak) or 5 x MAD.",
+                ),
+            ),
+            (
+                "fixed",
+                HelpText(
+                    "A fixed minimum on top of the threshold above: a peak has to pass both, so the stricter of the "
+                    "two applies. In signal units like FixedValue (for minima a valley must not exceed it); with "
+                    "PercentOfMedianProminence it is a minimum prominence. Keeps a relative threshold from sinking "
+                    "into the noise. 0 switches it off. Not used by Off and FixedValue.",
+                ),
+            ),
+            (
+                "window",
+                HelpText(
+                    "Reference window of PercentOfRange, PercentOfTypicalPeak and PercentOfMedianProminence: the "
+                    "range or the typical peak height is taken from this many seconds around each candidate instead of the whole "
+                    "section. Use it when the signal drifts or weakens over a long recording; make it much longer "
+                    "than the longest pause.",
+                    unit="s",
+                    minimum_means="0 uses the whole section (or the selection, for Find Peaks in Selection).",
+                ),
+            ),
+        )
+    },
+    **{
+        f"peak_{kind}_{part}": text
+        for kind, extreme, trough, rise in (
+            ("slopemax", "maximum", "trough", "rise"),
+            ("slopemin", "minimum", "high point", "fall"),
+        )
+        for part, text in (
+            (
+                "radius",
+                HelpText(
+                    f"Half-width of the search window: a candidate is the {'highest' if kind == 'slopemax' else 'lowest'} "
+                    "value within this many samples on either side, as for the local-extrema methods. When a file "
+                    "is loaded the default is set to half the sampling rate.",
+                    unit="samples",
+                ),
+            ),
+            (
+                "rise_time",
+                HelpText(
+                    f"The {trough} has to lie within this time before the {extreme}: the beat must reach its "
+                    f"{extreme} this soon. Read the duration of one upstroke off the plot and allow a little more. "
+                    f"A slow {rise}, e.g. from movement or drift, then gains too little within the time and is no peak.",
+                    unit="s",
+                ),
+            ),
+            (
+                "rise_method",
+                HelpText(
+                    f"How large the {rise} from the {trough} to the {extreme} must be. PercentOfTypicalRise adapts to "
+                    "every sensor position; FixedValue is in signal units; Off leaves only the minimum slope. The "
+                    "minimum used is written to the status log.",
+                    whats_this=(
+                        f"How large the {rise} from the {trough} before a candidate (its lowest point within the "
+                        f"maximum rise time, after the previous peak) to the {extreme} must be. Off: any {rise}, "
+                        f"only the minimum slope applies. FixedValue: the {rise} must reach the value, in signal "
+                        f"units. PercentOfTypicalRise: it must reach N % of a typical beat's {rise}, the 90th "
+                        "percentile of all candidates; measured from the trough, so neither the baseline nor a "
+                        "drift matter. After each detection the status log states the minimum in signal units."
+                    ),
+                ),
+            ),
+            (
+                "rise_value",
+                HelpText(
+                    f"The minimum {rise}: percent of the typical {rise} (PercentOfTypicalRise; 40 % is put in when "
+                    "it is chosen) or signal units (FixedValue)."
+                ),
+            ),
+            (
+                "rise_fixed",
+                HelpText(
+                    f"PercentOfTypicalRise only: a fixed minimum {rise} in signal units on top of the percentage. A "
+                    "candidate has to pass both, so the larger of the two applies. Keeps a reference window from "
+                    "sinking to the noise of a pause, where the typical value is tiny.",
+                    minimum_means="0 switches it off.",
+                ),
+            ),
+            (
+                "rise_window",
+                HelpText(
+                    f"PercentOfTypicalRise only: the typical {rise} is taken from the candidates within this many "
+                    "seconds around each candidate instead of the whole section. Use it when the signal weakens or "
+                    "strengthens over a long recording; make it much longer than the longest pause.",
+                    unit="s",
+                    minimum_means="0 uses the whole section (or the selection, for Find Peaks in Selection).",
+                ),
+            ),
+            (
+                "min_slope",
+                HelpText(
+                    f"Minimum steepness of the {rise}, in signal units per second: 80 % of the {rise} divided by "
+                    f"its 10-90 % {rise} time, the steep middle part of the beat. Rejects slow {rise}s that are "
+                    "high enough. Usually not needed besides the minimum rise and the maximum rise time.",
+                    unit="/s",
+                    minimum_means="0 switches the slope check off.",
+                ),
+            ),
+            (
+                "pair_distance",
+                HelpText(
+                    f"Pair rule: of two {extreme}s closer together than this, only the higher one is a beat, unless "
+                    "they are about equally high (see Pair Ratio). For beats with two humps that both pass the "
+                    "minimum rise. Set it a little above the hump spacing and below the shortest real beat interval.",
+                    unit="s",
+                    whats_this=(
+                        f"A candidate closer than this to the last peak is the second hump of the same beat unless "
+                        f"the two are about as high. Both heights are measured from the lowest point of the beat "
+                        f"(the deepest sample from the last peak's {trough} to the candidate), so the baseline does "
+                        "not matter. The lower hump is dropped, a higher one replaces the last peak. Peaks of about "
+                        "the same height both stay, so a stretch of fast, even beats is not halved."
+                    ),
+                    minimum_means="0 switches the pair rule off.",
+                ),
+            ),
+            (
+                "pair_ratio",
+                HelpText(
+                    "Pair rule: how much lower the second of two close peaks may be and still count as its own beat. "
+                    "A candidate lower than this fraction of the last peak is dropped; higher than the last peak "
+                    "divided by it, it replaces the last peak; in between both stay. 0.8 keeps peaks within 20 % "
+                    "of each other.",
+                ),
+            ),
+        )
+    },
     "peak_xqrs_direction": HelpText(
         "Where each QRS location found by XQRS is moved within the search radius: to the highest sample, the lowest, "
         "the largest absolute value, or whichever of the first two fits the recording better."
@@ -238,6 +398,53 @@ HELP_TEXTS: dict[str, HelpText] = {
         "What to do with the windows at the end of a section that are shorter than the window length: drop them, "
         "scale their peak count up to a full window, or repeat the rate of the last complete window.",
         label="label_35",
+    ),
+    # --- Double Beats tab ---------------------------------------------------------------------------------------
+    "action_db_run": HelpText(
+        "Check the peaks of the active section, window by window, for height steps, spacing patterns, irregular "
+        "spacing and an elevated rate. Stretches are only marked, on the plots and in the export; no peak is "
+        "changed. Change a threshold and press Check again to see its effect.",
+        page="user_guide/peak_detection.html",
+    ),
+    "action_db_reset_inputs": HelpText("Restore the default values of the double beat check inputs."),
+    "action_db_clear": HelpText("Remove the marks of the double beat check from the active section."),
+    "db_window_length": HelpText(
+        "Length of the windows the check rates one by one. A window needs at least 6 peaks to be rated, so "
+        "shorter windows miss slow stretches; longer ones miss short episodes.",
+        unit="s",
+    ),
+    "db_height_difference": HelpText(
+        "Height steps (orange strip): a window is marked when its peaks typically differ from the peak before by "
+        "at least this much, as a percentage of the typical peak height in the window. Lower values mark more. "
+        "The result text below shows how large the measure is in this recording.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_spacing_difference": HelpText(
+        "Spacing pattern (green strip): a window is marked when the time between peaks is not uniform but repeats "
+        "in a pattern of two (short, long, short, long) or three, and one interval typically differs from the "
+        "next by at least this much, as a percentage of the typical interval. Lower values mark more.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_irregularity": HelpText(
+        "Irregular spacing (pink strip): a window is marked when its intervals jump around their local trend by at "
+        "least this much (the range from the 10th to the 90th percentile, as a percentage of the typical "
+        "interval) without following a pattern of two or three. A rate that rises or falls smoothly is not "
+        "irregular. Lower values mark more. Meant for finding messy stretches to set a marker on.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_rate_factor": HelpText(
+        "Elevated rate (grey strip): a window is marked when it holds more than this many times the median peak "
+        "count of the windows around it. Finds stretches where only some beats were counted twice, but marks a "
+        "real, short acceleration as well.",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_neighbourhood": HelpText(
+        "How far to either side the windows reach whose median peak count a window is compared with for the "
+        "elevated rate mark. Windows slower than 5 peaks per minute are left out of the median.",
+        unit="min",
     ),
     "rate_every": HelpText(
         "Time between the starts of consecutive rate windows. Sets how many rate values a section produces; the "

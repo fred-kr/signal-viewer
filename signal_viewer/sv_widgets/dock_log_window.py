@@ -30,7 +30,7 @@ class LoggingWindow(QtWidgets.QTextEdit):
         self.setReadOnly(True)
         self.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.NoWrap)
         self.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
-        logger.add(
+        self._sink_id: int | None = logger.add(
             self.append_html,
             format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {message}",
             # backtrace=True,
@@ -49,6 +49,15 @@ class LoggingWindow(QtWidgets.QTextEdit):
         menu = QtWidgets.QMenu(parent=self)
         menu.addAction(self.action_clear_log)
         menu.exec(self.mapToGlobal(pos))
+
+    def remove_sink(self) -> None:
+        """
+        Unregisters the loguru sink. Without this, records logged after the window is gone still reach
+        `sig_log_message` (and the error dialog connected to it). Idempotent.
+        """
+        if self._sink_id is not None:
+            logger.remove(self._sink_id)
+            self._sink_id = None
 
     def append_html(self, message: str) -> None:
         """loguru sink: converts the record's level to `LogLevel` and emits `sig_log_message`. Thread-safe (only emits)."""

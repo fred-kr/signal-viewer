@@ -16,10 +16,11 @@ import polars as pl
 from loguru import logger
 from PySide6 import QtCore
 
-from signal_viewer.constants import INDEX_COL
+from signal_viewer.constants import INDEX_COL, TIMESTAMP_COL
 from signal_viewer.enum_defs import InputFileFormat, SectionChange, TextFileSeparator
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_models import DataFrameModel, FileMetadata, SectionListModel
+from signal_viewer.sv_data.double_beats import DoubleBeatWindow
 from signal_viewer.sv_data.file_io import detect_sampling_rate, read_edf
 from signal_viewer.sv_data.section import DEFAULT_RATE_PARAMS, Section
 from signal_viewer.sv_data.workers import (
@@ -30,7 +31,13 @@ from signal_viewer.sv_data.workers import (
     Worker,
     WorkerRunner,
 )
-from signal_viewer.type_defs import PeakDetectionRequest, ProcessingRequest, RollingRateKwargs, UpdatePeaksAction
+from signal_viewer.type_defs import (
+    DoubleBeatParams,
+    PeakDetectionRequest,
+    ProcessingRequest,
+    RollingRateKwargs,
+    UpdatePeaksAction,
+)
 
 # Rows polars inspects to infer the dtype of each text-file column. The default (100) turns a numeric column into
 # `String` when one of the first rows holds a stray non-numeric value, which would hide it from the channel list.
@@ -53,6 +60,64 @@ class Channel:
     base_section: Section
     sections: SectionListModel
     active_section: Section
+
+
+def _detect_sampling_rate(lf: pl.LazyFrame, schema: dict[str, pl.DataType]) -> int:
+    """
+    The sampling rate from the file's time column, `0` when it cannot be told.
+
+    A date-time column is the time column outright; only without one does `detect_sampling_rate` guess among the
+    columns, where integer sensor columns would otherwise count as candidates and make the guess fail.
+    """
+    time_col = next((c for c, dtype in schema.items() if dtype.base_type() is pl.Datetime), None)
+    try:
+        if time_col is not None:
+            return detect_sampling_rate(lf.filter(pl.col(time_col).is_not_null()), time_column=time_col)
+        return detect_sampling_rate(lf)
+    except Exception:
+        return 0
+
+
+def _drop_empty_rows(df: pl.DataFrame, file_name: str) -> pl.DataFrame:
+    """
+    `df` without rows in which every column is empty.
+
+    Recordings appended from hourly logger files have an empty line between the hours and at the end; read as
+    rows, each would be a sample without time and signal. The row index is added after this, so it stays gapless.
+    """
+    empty = pl.all_horizontal(pl.all().is_null())
+    n_empty = df.select(empty.sum()).item()
+    if n_empty:
+        logger.info(f"Skipped {n_empty} empty lines in {file_name}.")
+        df = df.filter(~empty)
+    return df
+
+
+def _fill_missing_times(times: pl.Series, file_name: str) -> pl.Series:
+    """
+    The file's time column as naive microsecond date-times; rows without a time get one interpolated linearly from
+    their neighbours (or extended at the ends), so the clock never has holes.
+    """
+    times = times.dt.replace_time_zone(None).cast(pl.Datetime("us"))
+    n_missing = times.null_count()
+    if n_missing == 0 or n_missing == times.len():
+        return times
+    logger.info(f"{n_missing} rows of {file_name} have no time; it was interpolated from the rows around them.")
+    as_int = times.cast(pl.Int64).interpolate()
+    known = as_int.is_not_null()
+    if not known.all():
+        # Before the first or after the last known time: continue with the mean step between known times.
+        idx = pl.Series(range(as_int.len()))
+        first, last = idx.filter(known).first(), idx.filter(known).last()
+        step = (as_int[last] - as_int[first]) / max(last - first, 1)
+        as_int = pl.select(
+            pl.when(known)
+            .then(as_int)
+            .otherwise(pl.lit(as_int[first]) + (idx - first) * step)
+            .round()
+            .cast(pl.Int64)
+        ).to_series()
+    return as_int.cast(pl.Datetime("us")).alias(times.name)
 
 
 class DataController(QtCore.QObject):
@@ -108,14 +173,26 @@ class DataController(QtCore.QObject):
         except Exception:
             self._txt_separator = TextFileSeparator.Tab
         self._reader_funcs = {
+            # `try_parse_dates` turns a text column like `2026-08-05 17:00:00.275` into a date-time column: it
+            # becomes the clock time of the recording (`FileMetadata.time_column`) and lets the sampling rate be
+            # detected.
             ".csv": functools.partial(
-                pl.scan_csv, separator=TextFileSeparator.Comma, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=TextFileSeparator.Comma,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".txt": functools.partial(
-                pl.scan_csv, separator=self._txt_separator, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=self._txt_separator,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".tsv": functools.partial(
-                pl.scan_csv, separator=TextFileSeparator.Tab, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=TextFileSeparator.Tab,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".feather": pl.scan_ipc,
             ".arrow": pl.scan_ipc,
@@ -243,6 +320,8 @@ class DataController(QtCore.QObject):
         """
         base = self.get_base_section()
         columns = [INDEX_COL, base.signal_name] + ([base.info_name] if base.info_name is not None else [])
+        if TIMESTAMP_COL in base.data.columns:
+            columns.append(TIMESTAMP_COL)
         return base.data.select(columns)
 
     @property
@@ -364,18 +443,12 @@ class DataController(QtCore.QObject):
             lf = self._reader_funcs[path_suffix](file_path)
             schema = dict(lf.collect_schema())
             column_names = list(schema)
-            try:
-                sampling_rate = detect_sampling_rate(lf)
-            except Exception:
-                sampling_rate = 0
+            sampling_rate = _detect_sampling_rate(lf, schema)
         elif path_suffix in {".xls", ".xlsx"}:
             lf = pl.read_excel(file_path).lazy()
             schema = dict(lf.collect_schema())
             column_names = list(schema)
-            try:
-                sampling_rate = detect_sampling_rate(lf)
-            except Exception:
-                sampling_rate = 0
+            sampling_rate = _detect_sampling_rate(lf, schema)
         elif path_suffix == ".hdf5":
             raise NotImplementedError("Reading HDF5 files is not yet supported.")
         else:
@@ -395,7 +468,8 @@ class DataController(QtCore.QObject):
 
     def _read_frame(self, signal_col: str, info_col: str | None) -> pl.DataFrame:
         """
-        Reads `signal_col` (and `info_col`) from the file described by `metadata`, with a row index column.
+        Reads `signal_col` (and `info_col`) from the file described by `metadata`, with a row index column, and the
+        file's time column as `timestamp` when it has one (`FileMetadata.time_column`).
 
         Column names are the file's names on input and the cleaned names (`metadata.name_map`) on output.
         """
@@ -406,17 +480,21 @@ class DataController(QtCore.QObject):
         columns = [signal_col] + ([info_col] if info_col is not None else [])
         if INDEX_COL in columns:
             raise ValueError(f"Column name '{INDEX_COL}' is reserved for internal use and cannot be loaded.")
+        time_col = self.metadata.time_column if suffix != ".edf" else None
+        if time_col is not None:
+            columns.append(time_col)
 
+        csv_kwargs: dict[str, Any] = {"columns": columns, "try_parse_dates": True}
         if suffix == ".csv":
-            df = pl.read_csv(file_path, columns=columns, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, **csv_kwargs)
         elif suffix == ".txt":
-            df = pl.read_csv(file_path, columns=columns, separator=separator, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, separator=separator, **csv_kwargs)
         elif suffix == ".tsv":
-            df = pl.read_csv(file_path, columns=columns, separator=TextFileSeparator.Tab, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, separator=TextFileSeparator.Tab, **csv_kwargs)
         elif suffix in {".feather", ".arrow", ".ipc"}:
-            df = pl.read_ipc(file_path, columns=columns, row_index_name=INDEX_COL)
+            df = pl.read_ipc(file_path, columns=columns)
         elif suffix == ".edf":
-            df = read_edf(Path(file_path), signal_col, info_col)
+            df = read_edf(Path(file_path), signal_col, info_col)  # brings its own row index
         elif suffix == ".hdf5":
             raise NotImplementedError("Reading HDF5 files is not yet supported.")
         elif suffix in {".xls", ".xlsx"}:
@@ -424,7 +502,14 @@ class DataController(QtCore.QObject):
         else:
             raise NotImplementedError(f"Unsupported file format: {suffix}.")
 
-        return df.rename(self.metadata.name_map, strict=False)
+        if suffix != ".edf":
+            df = _drop_empty_rows(df, self.metadata.file_name).with_row_index(INDEX_COL)
+
+        names = dict(self.metadata.name_map)
+        if time_col is not None:
+            names[time_col] = TIMESTAMP_COL
+            df = df.with_columns(_fill_missing_times(df.get_column(time_col), self.metadata.file_name))
+        return df.rename(names, strict=False)
 
     def load_data(self) -> None:
         """
@@ -534,6 +619,44 @@ class DataController(QtCore.QObject):
         section = self.active_section
         section.update_peaks(action, indices)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
+
+    def check_double_beats(self, params: DoubleBeatParams) -> list[DoubleBeatWindow]:
+        """
+        Runs the double beat check on the active section and returns its windows (empty when the section is locked
+        or has no peaks). Only marks are written; see `Section.check_double_beats`.
+        """
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("The double beat check needs an unlocked section. Create or unlock a section first.")
+            return []
+        if section.peaks_local.is_empty():
+            logger.warning("There are no peaks to check. Run the peak detection first.")
+            return []
+        windows = section.check_double_beats(params)
+        self.sig_section_changed.emit(section, SectionChange.DOUBLE_BEATS | SectionChange.RATE)
+        return windows
+
+    def clear_double_beat_check(self) -> None:
+        """Removes the marks of the double beat check from the active section."""
+        section = self.active_section
+        if section.is_locked or not section.has_double_beat_check:
+            return
+        section.clear_double_beat_check()
+        self.sig_section_changed.emit(section, SectionChange.DOUBLE_BEATS | SectionChange.RATE)
+
+    def set_markers_in_range(self, start: int, stop: int, marked: bool) -> None:
+        """Marks (`marked=True`) or unmarks the section indices `[start, stop]` of the active section (Ctrl+M)."""
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("Markers can only be changed in an unlocked section. Create or unlock a section first.")
+            return
+        section.set_marker_range(start, stop, marked)
+        flags = SectionChange.MARKERS
+        if not section.peaks_local.is_empty():
+            # The rate carries `contains_marker` per window, so it is stale now.
+            section.update_rate_data(force=True)
+            flags |= SectionChange.RATE
+        self.sig_section_changed.emit(section, flags)
 
     def lock_active(self) -> None:
         """
