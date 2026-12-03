@@ -17,10 +17,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QDialog,
     QDialogButtonBox, QFormLayout, QGridLayout, QGroupBox,
-    QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QSizePolicy, QSpacerItem, QStackedWidget,
-    QTabWidget, QTextBrowser, QTextEdit, QToolButton,
-    QVBoxLayout, QWidget)
+    QHBoxLayout, QLabel, QLineEdit, QListView,
+    QListWidget, QListWidgetItem, QSizePolicy, QSpacerItem,
+    QStackedWidget, QTabWidget, QTextBrowser, QTextEdit,
+    QToolButton, QVBoxLayout, QWidget)
 
 from pyside_widgets import (DecimalSpinBox, EnumComboBox)
 from . import rc_resources
@@ -279,26 +279,87 @@ class Ui_paramDialog(object):
         self.tab_peak.setObjectName(u"tab_peak")
         self.gridLayout_2 = QGridLayout(self.tab_peak)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.detectionMethodLabel = QLabel(self.tab_peak)
-        self.detectionMethodLabel.setObjectName(u"detectionMethodLabel")
-        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        sizePolicy2.setHorizontalStretch(0)
-        sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.detectionMethodLabel.sizePolicy().hasHeightForWidth())
-        self.detectionMethodLabel.setSizePolicy(sizePolicy2)
+        self.peak_steps_groupBox = QGroupBox(self.tab_peak)
+        self.peak_steps_groupBox.setObjectName(u"peak_steps_groupBox")
+        self.peak_steps_groupBox.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.verticalLayout_peak_steps = QVBoxLayout(self.peak_steps_groupBox)
+        self.verticalLayout_peak_steps.setObjectName(u"verticalLayout_peak_steps")
+        self.peak_steps = QListWidget(self.peak_steps_groupBox)
+        self.peak_steps.setObjectName(u"peak_steps")
+        self.peak_steps.setMinimumSize(QSize(230, 0))
+        self.peak_steps.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.peak_steps.setAlternatingRowColors(True)
+        self.peak_steps.setResizeMode(QListView.ResizeMode.Adjust)
+        self.peak_steps.setWordWrap(True)
 
-        self.gridLayout_2.addWidget(self.detectionMethodLabel, 0, 0, 1, 1)
+        self.verticalLayout_peak_steps.addWidget(self.peak_steps)
 
-        self.peak_method = EnumComboBox(self.tab_peak)
-        self.peak_method.setObjectName(u"peak_method")
+        self.horizontalLayout_peak_steps = QHBoxLayout()
+        self.horizontalLayout_peak_steps.setObjectName(u"horizontalLayout_peak_steps")
+        self.peak_add_step = QToolButton(self.peak_steps_groupBox)
+        self.peak_add_step.setObjectName(u"peak_add_step")
+        self.peak_add_step.setIcon(icon)
 
-        self.gridLayout_2.addWidget(self.peak_method, 0, 1, 1, 1)
+        self.horizontalLayout_peak_steps.addWidget(self.peak_add_step)
+
+        self.peak_remove_step = QToolButton(self.peak_steps_groupBox)
+        self.peak_remove_step.setObjectName(u"peak_remove_step")
+        self.peak_remove_step.setIcon(icon1)
+
+        self.horizontalLayout_peak_steps.addWidget(self.peak_remove_step)
+
+        self.peak_move_up = QToolButton(self.peak_steps_groupBox)
+        self.peak_move_up.setObjectName(u"peak_move_up")
+        self.peak_move_up.setIcon(icon2)
+
+        self.horizontalLayout_peak_steps.addWidget(self.peak_move_up)
+
+        self.peak_move_down = QToolButton(self.peak_steps_groupBox)
+        self.peak_move_down.setObjectName(u"peak_move_down")
+        self.peak_move_down.setIcon(icon3)
+
+        self.horizontalLayout_peak_steps.addWidget(self.peak_move_down)
+
+        self.horizontalSpacer_peak_steps = QSpacerItem(20, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_peak_steps.addItem(self.horizontalSpacer_peak_steps)
+
+
+        self.verticalLayout_peak_steps.addLayout(self.horizontalLayout_peak_steps)
+
+
+        self.gridLayout_2.addWidget(self.peak_steps_groupBox, 0, 0, 1, 1)
 
         self.groupBox_2 = QGroupBox(self.tab_peak)
         self.groupBox_2.setObjectName(u"groupBox_2")
+        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        sizePolicy2.setHorizontalStretch(1)
+        sizePolicy2.setVerticalStretch(0)
+        sizePolicy2.setHeightForWidth(self.groupBox_2.sizePolicy().hasHeightForWidth())
+        self.groupBox_2.setSizePolicy(sizePolicy2)
         self.groupBox_2.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.verticalLayout_3 = QVBoxLayout(self.groupBox_2)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.horizontalLayout_peak_method = QHBoxLayout()
+        self.horizontalLayout_peak_method.setObjectName(u"horizontalLayout_peak_method")
+        self.detectionMethodLabel = QLabel(self.groupBox_2)
+        self.detectionMethodLabel.setObjectName(u"detectionMethodLabel")
+        sizePolicy3 = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        sizePolicy3.setHorizontalStretch(0)
+        sizePolicy3.setVerticalStretch(0)
+        sizePolicy3.setHeightForWidth(self.detectionMethodLabel.sizePolicy().hasHeightForWidth())
+        self.detectionMethodLabel.setSizePolicy(sizePolicy3)
+
+        self.horizontalLayout_peak_method.addWidget(self.detectionMethodLabel)
+
+        self.peak_method = EnumComboBox(self.groupBox_2)
+        self.peak_method.setObjectName(u"peak_method")
+
+        self.horizontalLayout_peak_method.addWidget(self.peak_method)
+
+
+        self.verticalLayout_3.addLayout(self.horizontalLayout_peak_method)
+
         self.stacked_widget_peak = QStackedWidget(self.groupBox_2)
         self.stacked_widget_peak.setObjectName(u"stacked_widget_peak")
         self.page_peak_ppg_elgendi = QWidget()
@@ -550,6 +611,181 @@ class Ui_paramDialog(object):
         self.formLayout_11.setWidget(1, QFormLayout.ItemRole.FieldRole, self.peak_ecg_promac_gaussian_sd)
 
         self.stacked_widget_peak.addWidget(self.page_peak_ecg_promac)
+        self.page_peak_threshold = QWidget()
+        self.page_peak_threshold.setObjectName(u"page_peak_threshold")
+        self.formLayout_peak_threshold = QFormLayout(self.page_peak_threshold)
+        self.formLayout_peak_threshold.setObjectName(u"formLayout_peak_threshold")
+        self.label_peak_threshold_direction = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_direction.setObjectName(u"label_peak_threshold_direction")
+
+        self.formLayout_peak_threshold.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_direction)
+
+        self.peak_threshold_direction = EnumComboBox(self.page_peak_threshold)
+        self.peak_threshold_direction.setObjectName(u"peak_threshold_direction")
+
+        self.formLayout_peak_threshold.setWidget(0, QFormLayout.ItemRole.FieldRole, self.peak_threshold_direction)
+
+        self.label_peak_threshold_method = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_method.setObjectName(u"label_peak_threshold_method")
+
+        self.formLayout_peak_threshold.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_method)
+
+        self.peak_threshold_method = EnumComboBox(self.page_peak_threshold)
+        self.peak_threshold_method.setObjectName(u"peak_threshold_method")
+
+        self.formLayout_peak_threshold.setWidget(1, QFormLayout.ItemRole.FieldRole, self.peak_threshold_method)
+
+        self.label_peak_threshold_value = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_value.setObjectName(u"label_peak_threshold_value")
+
+        self.formLayout_peak_threshold.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_value)
+
+        self.peak_threshold_value = DecimalSpinBox(self.page_peak_threshold)
+        self.peak_threshold_value.setObjectName(u"peak_threshold_value")
+
+        self.formLayout_peak_threshold.setWidget(2, QFormLayout.ItemRole.FieldRole, self.peak_threshold_value)
+
+        self.label_peak_threshold_fixed_minimum = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_fixed_minimum.setObjectName(u"label_peak_threshold_fixed_minimum")
+
+        self.formLayout_peak_threshold.setWidget(3, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_fixed_minimum)
+
+        self.peak_threshold_fixed_minimum = DecimalSpinBox(self.page_peak_threshold)
+        self.peak_threshold_fixed_minimum.setObjectName(u"peak_threshold_fixed_minimum")
+
+        self.formLayout_peak_threshold.setWidget(3, QFormLayout.ItemRole.FieldRole, self.peak_threshold_fixed_minimum)
+
+        self.label_peak_threshold_reference_window = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_reference_window.setObjectName(u"label_peak_threshold_reference_window")
+
+        self.formLayout_peak_threshold.setWidget(4, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_reference_window)
+
+        self.peak_threshold_reference_window = DecimalSpinBox(self.page_peak_threshold)
+        self.peak_threshold_reference_window.setObjectName(u"peak_threshold_reference_window")
+
+        self.formLayout_peak_threshold.setWidget(4, QFormLayout.ItemRole.FieldRole, self.peak_threshold_reference_window)
+
+        self.label_peak_threshold_prominence_window = QLabel(self.page_peak_threshold)
+        self.label_peak_threshold_prominence_window.setObjectName(u"label_peak_threshold_prominence_window")
+
+        self.formLayout_peak_threshold.setWidget(5, QFormLayout.ItemRole.LabelRole, self.label_peak_threshold_prominence_window)
+
+        self.peak_threshold_prominence_window = DecimalSpinBox(self.page_peak_threshold)
+        self.peak_threshold_prominence_window.setObjectName(u"peak_threshold_prominence_window")
+
+        self.formLayout_peak_threshold.setWidget(5, QFormLayout.ItemRole.FieldRole, self.peak_threshold_prominence_window)
+
+        self.stacked_widget_peak.addWidget(self.page_peak_threshold)
+        self.page_peak_slope = QWidget()
+        self.page_peak_slope.setObjectName(u"page_peak_slope")
+        self.formLayout_peak_slope = QFormLayout(self.page_peak_slope)
+        self.formLayout_peak_slope.setObjectName(u"formLayout_peak_slope")
+        self.label_peak_slope_direction = QLabel(self.page_peak_slope)
+        self.label_peak_slope_direction.setObjectName(u"label_peak_slope_direction")
+
+        self.formLayout_peak_slope.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_direction)
+
+        self.peak_slope_direction = EnumComboBox(self.page_peak_slope)
+        self.peak_slope_direction.setObjectName(u"peak_slope_direction")
+
+        self.formLayout_peak_slope.setWidget(0, QFormLayout.ItemRole.FieldRole, self.peak_slope_direction)
+
+        self.label_peak_slope_max_rise_time = QLabel(self.page_peak_slope)
+        self.label_peak_slope_max_rise_time.setObjectName(u"label_peak_slope_max_rise_time")
+
+        self.formLayout_peak_slope.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_max_rise_time)
+
+        self.peak_slope_max_rise_time = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_max_rise_time.setObjectName(u"peak_slope_max_rise_time")
+
+        self.formLayout_peak_slope.setWidget(1, QFormLayout.ItemRole.FieldRole, self.peak_slope_max_rise_time)
+
+        self.label_peak_slope_rise_method = QLabel(self.page_peak_slope)
+        self.label_peak_slope_rise_method.setObjectName(u"label_peak_slope_rise_method")
+
+        self.formLayout_peak_slope.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_rise_method)
+
+        self.peak_slope_rise_method = EnumComboBox(self.page_peak_slope)
+        self.peak_slope_rise_method.setObjectName(u"peak_slope_rise_method")
+
+        self.formLayout_peak_slope.setWidget(2, QFormLayout.ItemRole.FieldRole, self.peak_slope_rise_method)
+
+        self.label_peak_slope_rise_value = QLabel(self.page_peak_slope)
+        self.label_peak_slope_rise_value.setObjectName(u"label_peak_slope_rise_value")
+
+        self.formLayout_peak_slope.setWidget(3, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_rise_value)
+
+        self.peak_slope_rise_value = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_rise_value.setObjectName(u"peak_slope_rise_value")
+
+        self.formLayout_peak_slope.setWidget(3, QFormLayout.ItemRole.FieldRole, self.peak_slope_rise_value)
+
+        self.label_peak_slope_rise_fixed = QLabel(self.page_peak_slope)
+        self.label_peak_slope_rise_fixed.setObjectName(u"label_peak_slope_rise_fixed")
+
+        self.formLayout_peak_slope.setWidget(4, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_rise_fixed)
+
+        self.peak_slope_rise_fixed = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_rise_fixed.setObjectName(u"peak_slope_rise_fixed")
+
+        self.formLayout_peak_slope.setWidget(4, QFormLayout.ItemRole.FieldRole, self.peak_slope_rise_fixed)
+
+        self.label_peak_slope_rise_window = QLabel(self.page_peak_slope)
+        self.label_peak_slope_rise_window.setObjectName(u"label_peak_slope_rise_window")
+
+        self.formLayout_peak_slope.setWidget(5, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_rise_window)
+
+        self.peak_slope_rise_window = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_rise_window.setObjectName(u"peak_slope_rise_window")
+
+        self.formLayout_peak_slope.setWidget(5, QFormLayout.ItemRole.FieldRole, self.peak_slope_rise_window)
+
+        self.label_peak_slope_min_slope = QLabel(self.page_peak_slope)
+        self.label_peak_slope_min_slope.setObjectName(u"label_peak_slope_min_slope")
+
+        self.formLayout_peak_slope.setWidget(6, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_min_slope)
+
+        self.peak_slope_min_slope = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_min_slope.setObjectName(u"peak_slope_min_slope")
+
+        self.formLayout_peak_slope.setWidget(6, QFormLayout.ItemRole.FieldRole, self.peak_slope_min_slope)
+
+        self.label_peak_slope_pair_distance = QLabel(self.page_peak_slope)
+        self.label_peak_slope_pair_distance.setObjectName(u"label_peak_slope_pair_distance")
+
+        self.formLayout_peak_slope.setWidget(7, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_pair_distance)
+
+        self.peak_slope_pair_distance = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_pair_distance.setObjectName(u"peak_slope_pair_distance")
+
+        self.formLayout_peak_slope.setWidget(7, QFormLayout.ItemRole.FieldRole, self.peak_slope_pair_distance)
+
+        self.label_peak_slope_pair_ratio = QLabel(self.page_peak_slope)
+        self.label_peak_slope_pair_ratio.setObjectName(u"label_peak_slope_pair_ratio")
+
+        self.formLayout_peak_slope.setWidget(8, QFormLayout.ItemRole.LabelRole, self.label_peak_slope_pair_ratio)
+
+        self.peak_slope_pair_ratio = DecimalSpinBox(self.page_peak_slope)
+        self.peak_slope_pair_ratio.setObjectName(u"peak_slope_pair_ratio")
+
+        self.formLayout_peak_slope.setWidget(8, QFormLayout.ItemRole.FieldRole, self.peak_slope_pair_ratio)
+
+        self.stacked_widget_peak.addWidget(self.page_peak_slope)
+        self.page_peak_merge = QWidget()
+        self.page_peak_merge.setObjectName(u"page_peak_merge")
+        self.formLayout_peak_merge = QFormLayout(self.page_peak_merge)
+        self.formLayout_peak_merge.setObjectName(u"formLayout_peak_merge")
+        self.label_peak_merge_min_distance = QLabel(self.page_peak_merge)
+        self.label_peak_merge_min_distance.setObjectName(u"label_peak_merge_min_distance")
+
+        self.formLayout_peak_merge.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_peak_merge_min_distance)
+
+        self.peak_merge_min_distance = DecimalSpinBox(self.page_peak_merge)
+        self.peak_merge_min_distance.setObjectName(u"peak_merge_min_distance")
+
+        self.formLayout_peak_merge.setWidget(0, QFormLayout.ItemRole.FieldRole, self.peak_merge_min_distance)
+
+        self.stacked_widget_peak.addWidget(self.page_peak_merge)
         self.page_peak_no_params = QWidget()
         self.page_peak_no_params.setObjectName(u"page_peak_no_params")
         self.verticalLayout_2 = QVBoxLayout(self.page_peak_no_params)
@@ -566,7 +802,7 @@ class Ui_paramDialog(object):
         self.verticalLayout_3.addWidget(self.stacked_widget_peak)
 
 
-        self.gridLayout_2.addWidget(self.groupBox_2, 2, 0, 1, 2)
+        self.gridLayout_2.addWidget(self.groupBox_2, 0, 1, 1, 1)
 
         self.tab_widget_params.addTab(self.tab_peak, "")
         self.tab_rate = QWidget()
@@ -670,8 +906,13 @@ class Ui_paramDialog(object):
         self.label_9.setText(QCoreApplication.translate("paramDialog", u"Window Size", None))
         self.label_2.setText(QCoreApplication.translate("paramDialog", u"Method", None))
         self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_processing), QCoreApplication.translate("paramDialog", u"Preprocessing", None))
-        self.detectionMethodLabel.setText(QCoreApplication.translate("paramDialog", u"Detection Method", None))
-        self.groupBox_2.setTitle(QCoreApplication.translate("paramDialog", u"Method Parameters", None))
+        self.peak_steps_groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Detection Steps", None))
+        self.peak_add_step.setText(QCoreApplication.translate("paramDialog", u"Add", None))
+        self.peak_remove_step.setText(QCoreApplication.translate("paramDialog", u"Remove", None))
+        self.peak_move_up.setText(QCoreApplication.translate("paramDialog", u"Move Up", None))
+        self.peak_move_down.setText(QCoreApplication.translate("paramDialog", u"Move Down", None))
+        self.groupBox_2.setTitle(QCoreApplication.translate("paramDialog", u"Selected Step", None))
+        self.detectionMethodLabel.setText(QCoreApplication.translate("paramDialog", u"Method", None))
         self.label_11.setText(QCoreApplication.translate("paramDialog", u"Peak Window", None))
         self.label_12.setText(QCoreApplication.translate("paramDialog", u"Beat Window", None))
         self.label_13.setText(QCoreApplication.translate("paramDialog", u"Beat Offset", None))
@@ -717,6 +958,22 @@ class Ui_paramDialog(object):
         self.peak_ecg_emrich_accelerated.setText(QCoreApplication.translate("paramDialog", u"Accelerated", None))
         self.label_31.setText(QCoreApplication.translate("paramDialog", u"Threshold", None))
         self.label_29.setText(QCoreApplication.translate("paramDialog", u"Gaussian SD", None))
+        self.label_peak_threshold_direction.setText(QCoreApplication.translate("paramDialog", u"Direction", None))
+        self.label_peak_threshold_method.setText(QCoreApplication.translate("paramDialog", u"Threshold", None))
+        self.label_peak_threshold_value.setText(QCoreApplication.translate("paramDialog", u"Threshold Value", None))
+        self.label_peak_threshold_fixed_minimum.setText(QCoreApplication.translate("paramDialog", u"Fixed Minimum", None))
+        self.label_peak_threshold_reference_window.setText(QCoreApplication.translate("paramDialog", u"Reference Window", None))
+        self.label_peak_threshold_prominence_window.setText(QCoreApplication.translate("paramDialog", u"Prominence Window", None))
+        self.label_peak_slope_direction.setText(QCoreApplication.translate("paramDialog", u"Direction", None))
+        self.label_peak_slope_max_rise_time.setText(QCoreApplication.translate("paramDialog", u"Max. Rise Time", None))
+        self.label_peak_slope_rise_method.setText(QCoreApplication.translate("paramDialog", u"Minimum Rise", None))
+        self.label_peak_slope_rise_value.setText(QCoreApplication.translate("paramDialog", u"Rise Value", None))
+        self.label_peak_slope_rise_fixed.setText(QCoreApplication.translate("paramDialog", u"Fixed Minimum", None))
+        self.label_peak_slope_rise_window.setText(QCoreApplication.translate("paramDialog", u"Reference Window", None))
+        self.label_peak_slope_min_slope.setText(QCoreApplication.translate("paramDialog", u"Minimum Slope", None))
+        self.label_peak_slope_pair_distance.setText(QCoreApplication.translate("paramDialog", u"Pair Distance", None))
+        self.label_peak_slope_pair_ratio.setText(QCoreApplication.translate("paramDialog", u"Pair Ratio", None))
+        self.label_peak_merge_min_distance.setText(QCoreApplication.translate("paramDialog", u"Min. Distance", None))
         self.label_32.setText(QCoreApplication.translate("paramDialog", u"Selected method doesn't have any adjustable parameters.", None))
         self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_peak), QCoreApplication.translate("paramDialog", u"Peak detection", None))
         self.label_rate_method.setText(QCoreApplication.translate("paramDialog", u"Rate method", None))

@@ -27,16 +27,15 @@ from neurokit2.signal import signal_rate
 from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, SECTION_INDEX_COL
 from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
-    PeakDetectionAlgorithm,
     RateComputationMethod,
 )
-from signal_viewer.sv_data.peak_detection import find_peaks
+from signal_viewer.sv_data.peak_detection import run_peak_steps
 from signal_viewer.sv_data.processing_config import ProcessingConfig
 from signal_viewer.sv_data.signal_processing import filter_signal, standardize_signal
 from signal_viewer.type_defs import (
     DetailedSectionResultDict,
     ManualPeakEditsDict,
-    PeakDetectionAlgorithmParameters,
+    PeakStep,
     ProcessingParametersDict,
     ProcessingRequest,
     RateSettings,
@@ -225,7 +224,8 @@ class ProcessingParameters:
     Everything that was done to a section's signal and peaks, kept for the section summary and the export metadata.
 
     `configuration` names the processing configuration of the last Run. `filter_parameters` holds one entry per
-    filter step, with the parameters as they were passed to the filter. `rate` are the section's rate settings.
+    filter step, with the parameters as they were passed to the filter. `peak_steps` are the detection steps of the
+    last detection, empty while the peaks come from manual edits only. `rate` are the section's rate settings.
     """
 
     sampling_rate: int = attrs.field()
@@ -233,8 +233,7 @@ class ProcessingParameters:
     configuration_id: str | None = attrs.field(default=None)
     filter_parameters: list[SignalFilterKwargs] = attrs.field(factory=list)
     standardization_parameters: SignalStandardizeKwargs | None = attrs.field(default=None)
-    peak_detection_method: PeakDetectionAlgorithm | None = attrs.field(default=None)
-    peak_detection_method_parameters: PeakDetectionAlgorithmParameters | None = attrs.field(default=None)
+    peak_steps: tuple[PeakStep, ...] = attrs.field(default=())
     rate: RateSettings = attrs.field(factory=RateSettings)
 
     def to_dict(self) -> ProcessingParametersDict:
@@ -245,8 +244,7 @@ class ProcessingParameters:
             "configuration_id": self.configuration_id,
             "filter_parameters": self.filter_parameters,
             "standardization_parameters": self.standardization_parameters,
-            "peak_detection_method": str(self.peak_detection_method),
-            "peak_detection_method_parameters": self.peak_detection_method_parameters,
+            "peak_detection_steps": [step.to_dict() for step in self.peak_steps],
             "rate_computation_method": str(self.rate.method),
             "rate_parameters": self.rate.to_dict(),
         }
@@ -258,15 +256,13 @@ class ProcessingParameters:
         The rate settings are not history but state of the section, so they stay.
         """
         if peaks_only:
-            self.peak_detection_method = None
-            self.peak_detection_method_parameters = None
+            self.peak_steps = ()
             return
         self.configuration = None
         self.configuration_id = None
         self.filter_parameters = []
         self.standardization_parameters = None
-        self.peak_detection_method = None
-        self.peak_detection_method_parameters = None
+        self.peak_steps = ()
 
     def __repr__(self) -> str:
         return pprint.pformat(self.to_dict(), indent=2, width=120, underscore_numbers=True)
@@ -795,38 +791,17 @@ class Section:
         self._applied_config = config
 
     @logger.catch(message="Peak detection failed. Please check the parameters and try again.")
-    def detect_peaks(
-        self,
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
-    ) -> None:
+    def detect_peaks(self, steps: Sequence[PeakStep]) -> None:
         """
-        Find peaks in the processed signal using the specified method and parameters.
-
-        Parameters
-        ----------
-        method : PeakDetectionMethod
-            The method to use for peak detection
-        method_parameters : PeakDetectionAlgorithmParameters
-            The parameters to use for the peak detection method
+        Finds peaks in the processed signal by running the detection `steps` in order (`run_peak_steps`) and
+        replaces the existing peaks with the result.
         """
-        peaks = find_peaks(
-            self.processed_signal.to_numpy(allow_copy=True),
-            self.sampling_rate,
-            method,
-            method_parameters,
-        )
-        self.set_detected_peaks(peaks, method, method_parameters)
+        peaks = run_peak_steps(self.processed_signal.to_numpy(allow_copy=True), self.sampling_rate, steps)
+        self.set_detected_peaks(peaks, steps)
 
-    def set_detected_peaks(
-        self,
-        peaks: npt.NDArray[np.intp],
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
-    ) -> None:
-        """Replaces the peaks with the result of a detection run and records which method produced them."""
-        self._processing_parameters.peak_detection_method = method
-        self._processing_parameters.peak_detection_method_parameters = method_parameters
+    def set_detected_peaks(self, peaks: npt.NDArray[np.intp], steps: Sequence[PeakStep]) -> None:
+        """Replaces the peaks with the result of a detection run and records which steps produced them."""
+        self._processing_parameters.peak_steps = tuple(steps)
         self.set_peaks(peaks)
         self.peaks_detected = True
 
@@ -835,16 +810,17 @@ class Section:
         self,
         start: int,
         stop: int,
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
+        steps: Sequence[PeakStep],
         *,
         edge_buffer: int = 10,
     ) -> None:
         """
-        Runs peak detection on the section indices `[start, stop]` only and adds the result to the existing peaks.
+        Runs the detection `steps` on the section indices `[start, stop]` only and adds the result to the existing
+        peaks.
 
-        `edge_buffer` samples are trimmed from both ends of the selection so that boundary effects do not produce
-        spurious peaks at the selection borders.
+        Every step sees the selected samples only, so a threshold derived from the signal (a percentile, a range) is
+        the one of the selection. `edge_buffer` samples are trimmed from both ends of the selection so that boundary
+        effects do not produce spurious peaks at the selection borders.
         """
         b_left = max(start + edge_buffer, 0)
         b_right = min(stop - edge_buffer, self.processed_signal.len())
@@ -853,10 +829,9 @@ class Section:
             return
 
         data = self.processed_signal.slice(b_left, b_right - b_left).to_numpy(allow_copy=True)
-        peaks = find_peaks(data, self.sampling_rate, method, method_parameters) + b_left
+        peaks = run_peak_steps(data, self.sampling_rate, steps) + b_left
 
-        self._processing_parameters.peak_detection_method = method
-        self._processing_parameters.peak_detection_method_parameters = method_parameters
+        self._processing_parameters.peak_steps = tuple(steps)
 
         self.update_peaks("add", peaks)
 
@@ -1095,8 +1070,7 @@ class Section:
             history.filter_parameters = list(applied_config.filters)
             history.standardization_parameters = applied_config.standardization
             if peaks_detected:
-                history.peak_detection_method = applied_config.detection.method
-                history.peak_detection_method_parameters = applied_config.detection.params
+                history.peak_steps = applied_config.detection.steps
             self._is_filtered = bool(applied_config.filters)
             self._is_standardized = applied_config.standardization is not None
         else:

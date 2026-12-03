@@ -16,7 +16,7 @@ import numpy.typing as npt
 import polars as pl
 from PySide6 import QtCore
 
-from signal_viewer.sv_data.peak_detection import find_peaks
+from signal_viewer.sv_data.peak_detection import run_peak_steps
 from signal_viewer.sv_data.section import compute_peak_data, compute_rate_data
 
 if TYPE_CHECKING:
@@ -79,7 +79,7 @@ class PeakDetectionResult:
 
 
 class PeakDetectionWorker(Worker):
-    """Runs `find_peaks` on a copy of the section's processed signal."""
+    """Runs the detection steps of `request` on a copy of the section's processed signal."""
 
     def __init__(self, section: Section, request: PeakDetectionRequest) -> None:
         super().__init__()
@@ -90,8 +90,8 @@ class PeakDetectionWorker(Worker):
         self._sampling_rate = section.sampling_rate
 
     def compute(self) -> PeakDetectionResult:
-        """Runs `find_peaks` on the copied signal."""
-        peaks = find_peaks(self._signal, self._sampling_rate, self.request.method, self.request.params)
+        """Runs `run_peak_steps` on the copied signal."""
+        peaks = run_peak_steps(self._signal, self._sampling_rate, self.request.steps)
         return PeakDetectionResult(self.section, self.request, peaks)
 
 

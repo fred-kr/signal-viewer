@@ -12,9 +12,9 @@
 <h1>Configuration file</h1>
 
 <p>A configuration file is a JSON file that holds one processing configuration: the filter steps, the
-standardization, the peak detection method with its parameters, and the rate settings. This page describes format
-version 1 (current as of December 2026) for readers who write, edit or check such a file by hand or with a
-script. To create, export and import configurations in the application, see
+standardization, the detection steps with their parameters, and the rate settings. This page describes format
+version 2 (current as of December 2026) for readers who write, edit or check such a file by hand or with a
+script. Files of <a href="#versions">version 1</a> are still read. To create, export and import configurations in the application, see
 <a href="../user_guide/configurations.html">Configurations</a>.</p>
 
 <p>The same format is used in three places: the files written by <b>Export</b>, the files of your own
@@ -28,7 +28,7 @@ file and it imports without findings.</p>
 
 <pre id="example-configuration">{
   "format": "signal-viewer/processing-configuration",
-  "format_version": 1,
+  "format_version": 2,
   "id": "0f3c9a5e7b1d4c2e9a6f8d2b4e7c1a35",
   "name": "ECG NeuroKit, 60 Hz mains",
   "description": "Zebrafish ECG recorded in the US lab",
@@ -52,14 +52,18 @@ file and it imports without findings.</p>
     "standardization": null
   },
   "peak_detection": {
-    "method": "neurokit",
-    "parameters": {
-      "smoothwindow": 0.01,
-      "avgwindow": 0.75,
-      "gradthreshweight": 1.5,
-      "minlenweight": 0.3,
-      "mindelay": 0.3
-    }
+    "steps": [
+      {
+        "method": "neurokit",
+        "parameters": {
+          "smoothwindow": 0.01,
+          "avgwindow": 0.75,
+          "gradthreshweight": 1.5,
+          "minlenweight": 0.3,
+          "mindelay": 0.3
+        }
+      }
+    ]
   },
   "rate": {
     "method": "rolling_window",
@@ -74,7 +78,7 @@ file and it imports without findings.</p>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Field</th><th>Type</th><th>Required</th><th>Meaning</th></tr>
     <tr><td><code>format</code></td><td>string</td><td>yes</td><td>Always <code>"signal-viewer/processing-configuration"</code>. Any other value is an error.</td></tr>
-    <tr><td><code>format_version</code></td><td>integer</td><td>yes</td><td><code>1</code>. A higher number than the application knows is an error.</td></tr>
+    <tr><td><code>format_version</code></td><td>integer</td><td>yes</td><td><code>2</code>. A higher number than the application knows is an error. <code>1</code> is read and converted, see <a href="#versions">Format versions</a>.</td></tr>
     <tr><td><code>id</code></td><td>string</td><td>no</td><td>Identifies the configuration in the library. Missing: a new id is assigned (warning). An id that exists in the library is replaced by a new one on import, so an import never overwrites. Ids starting with <code>template.</code> are the built-in templates.</td></tr>
     <tr><td><code>name</code></td><td>string</td><td>no, default <code>"Unnamed configuration"</code></td><td>Name shown in the dropdown. A name that is taken gets a counter on import: <code>ECG NeuroKit, 60 Hz mains (2)</code>.</td></tr>
     <tr><td><code>description</code></td><td>string</td><td>no, default <code>""</code></td><td>Free text shown in the tooltip.</td></tr>
@@ -82,7 +86,7 @@ file and it imports without findings.</p>
     <tr><td><code>created</code>, <code>modified</code></td><td>string</td><td>no</td><td>ISO 8601 time in UTC. <code>modified</code> is set on every save in the application.</td></tr>
     <tr><td><code>environment</code></td><td>object</td><td>no</td><td>Versions of Python and of the packages that compute results, at the last save. Versions that differ from the running ones are reported as a note; nothing is changed.</td></tr>
     <tr><td><code>processing</code></td><td>object</td><td>no</td><td><code>filters</code> and <code>standardization</code>, see below. Missing: no filtering, no standardization.</td></tr>
-    <tr><td><code>peak_detection</code></td><td>object</td><td>yes</td><td><code>method</code> and <code>parameters</code>, see below.</td></tr>
+    <tr><td><code>peak_detection</code></td><td>object</td><td>yes</td><td><code>steps</code>, see below.</td></tr>
     <tr><td><code>rate</code></td><td>object</td><td>no</td><td>See below. Missing: the defaults are used (warning).</td></tr>
 </table>
 
@@ -121,11 +125,41 @@ filtered. Every step has a <code>method</code> and only the parameters that meth
     <tr><td><code>window_size</code></td><td>integer or null</td><td>Length of the rolling window in samples, 5 to 999999. <code>null</code>: over the whole section. Ignored for <code>"mad"</code>.</td></tr>
 </table>
 
-<h2 id="detection"><a name="detection"></a><code>peak_detection</code></h2>
+<h2 id="detection"><a name="detection"></a><code>peak_detection.steps</code>: the detection steps</h2>
 
-<p><code>method</code> is one of the values below. <code>parameters</code> holds the parameters of that method;
-methods without parameters take an empty object or none. Meaning, unit and effect of each parameter are in the
-<a href="dock_parameters.html#peak-detection">Parameter Inputs reference</a>.</p>
+<p>A list of steps, run in order. The first step is the detector, which finds the peaks in the processed signal.
+Every further step is a refinement, which receives the peaks of the step before it and returns the peaks that
+remain. Each step is an object with a <code>method</code> and its <code>parameters</code>:</p>
+
+<pre>"peak_detection": {
+  "steps": [
+    {"method": "local_minima", "parameters": {"search_radius": 60}},
+    {
+      "method": "slope_gate",
+      "parameters": {
+        "direction": "down",
+        "max_rise_time": 1.5,
+        "rise_method": "typical_rise",
+        "rise_value": 40.0,
+        "rise_fixed": 0.0,
+        "rise_window": 0.0,
+        "min_slope": 0.0,
+        "pair_distance": 0.4,
+        "pair_ratio": 0.8
+      }
+    },
+    {"method": "merge_close_peaks", "parameters": {"min_distance": 60}}
+  ]
+}</pre>
+
+<p>Rules, each an error when broken: the list has at least one step; the first step is a detector; every other step
+is a refinement. A refinement may appear more than once. Meaning, unit and effect of each parameter are in the
+<a href="dock_parameters.html#peak-detection">Parameter Inputs reference</a>; how the steps work together is in
+<a href="../user_guide/peak_detection.html#steps">Detection steps</a>.</p>
+
+<h3 id="detectors"><a name="detectors"></a>Detectors (first step)</h3>
+
+<p>Detectors without parameters take an empty <code>parameters</code> object or none.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th><code>method</code></th><th>Shown as</th><th>Parameters: default (range)</th></tr>
@@ -138,6 +172,42 @@ methods without parameters take an empty object or none. Meaning, unit and effec
     <tr><td><code>wfdb_xqrs</code></td><td>ECG_XQRS</td><td><code>search_radius</code>: 90 (5 to 99999), <code>peak_dir</code>: <code>"up"</code> (<code>"up"</code>, <code>"down"</code>, <code>"both"</code>, <code>"compare"</code>), <code>min_peak_distance</code>: 10 (0 to 100000)</td></tr>
     <tr><td><code>pantompkins</code>, <code>hamilton2002</code>, <code>martinez2004</code>, <code>christov2004</code>, <code>nabian2018</code>, <code>engzee2012</code>, <code>manikandan2012</code>, <code>elgendi2010</code>, <code>kalidas2017</code>, <code>rodrigues2021</code></td><td>ECG_PanTompkins_1985, ECG_Hamilton_2002, ECG_Martinez_2004, ECG_Christov_2004, ECG_Nabian_2018, ECG_EngzeeMod_2012, ECG_Manikandan_2012, ECG_Elgendi_2010, ECG_Kalidas_2017, ECG_Rodrigues_2021</td><td>none</td></tr>
 </table>
+
+<h3 id="refinements"><a name="refinements"></a>Refinements (every further step)</h3>
+
+<p>A refinement step always holds all parameters of its method, also those its sub-method
+(<code>method</code> of the threshold, <code>rise_method</code> of the slope gate) does not read. Durations are in
+seconds, distances of the merge step in samples.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th><code>method</code></th><th>Shown as</th><th>Parameters: default (range)</th></tr>
+    <tr><td><code>amplitude_threshold</code></td><td>AmplitudeThreshold</td><td><code>direction</code>: <code>"up"</code> (<code>"up"</code>, <code>"down"</code>), <code>method</code>: <code>"typical_peak"</code> (<code>"fixed"</code>, <code>"range_percent"</code>, <code>"typical_peak"</code>, <code>"median_prominence"</code>, <code>"mad"</code>), <code>value</code>: 35.0 (-1000000 to 1000000), <code>fixed_minimum</code>: 0.0 (-1000000 to 1000000), <code>reference_window</code>: 0.0 (0 to 86400), s, <code>prominence_window</code>: 2.0 (0.05 to 600), s</td></tr>
+    <tr><td><code>slope_gate</code></td><td>SlopeGate</td><td><code>direction</code>: <code>"up"</code> (<code>"up"</code>, <code>"down"</code>), <code>max_rise_time</code>: 2.0 (0.05 to 600), s, <code>rise_method</code>: <code>"typical_rise"</code> (<code>"off"</code>, <code>"fixed"</code>, <code>"typical_rise"</code>), <code>rise_value</code>: 40.0 (0 to 1000000), <code>rise_fixed</code>: 0.0 (0 to 1000000), <code>rise_window</code>: 0.0 (0 to 86400), s, <code>min_slope</code>: 0.0 (0 to 1000000000), per s, <code>pair_distance</code>: 0.0 (0 to 600), s, <code>pair_ratio</code>: 0.8 (0 to 1)</td></tr>
+    <tr><td><code>merge_close_peaks</code></td><td>MergeClosePeaks</td><td><code>min_distance</code>: 111 (1 to 10000), samples</td></tr>
+</table>
+
+<p><code>value</code> is a signal value for <code>"fixed"</code>, a percentage for <code>"range_percent"</code>,
+<code>"typical_peak"</code> and <code>"median_prominence"</code>, and a number of robust standard deviations for
+<code>"mad"</code>. <code>rise_value</code> is a rise in signal units for <code>"fixed"</code> and a percentage for
+<code>"typical_rise"</code>.</p>
+
+<h2 id="versions"><a name="versions"></a>Format versions</h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th><code>format_version</code></th><th><code>peak_detection</code></th><th>Read by this version</th></tr>
+    <tr><td><code>2</code></td><td><code>steps</code>: a detector and any number of refinements</td><td>Yes. The version every save writes.</td></tr>
+    <tr><td><code>1</code></td><td><code>method</code> and <code>parameters</code>: one detector</td><td>Yes, converted to steps: the detector becomes the first and only step.</td></tr>
+</table>
+
+<p>In version 1, <code>local_maxima</code> and <code>local_minima</code> merged peaks closer together than their
+<code>search_radius</code> as part of the detector. That merging is now the refinement
+<code>merge_close_peaks</code>. When a version 1 file with one of these two detectors is read, a
+<code>merge_close_peaks</code> step with <code>min_distance</code> equal to the <code>search_radius</code> is added
+after the detector, so the configuration finds the same peaks as before. The conversion is a note: it does not
+interrupt an import and is listed only when the import has other findings to show. The file itself is not changed;
+the configuration is written as version 2 the next time it is saved or exported.</p>
+
+<pre>Info: peak_detection: Version 1 configuration: the merging of close peaks that was part of LocalMaxima is now the separate step MergeClosePeaks, which was added. The peaks found are the same.</pre>
 
 <h2 id="rate"><a name="rate"></a><code>rate</code></h2>
 
@@ -158,17 +228,18 @@ wrote it: methods and parameters may have been renamed, removed or given other l
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Severity</th><th>Condition</th><th>Effect</th></tr>
     <tr><td>Error</td><td>Not a JSON object, wrong <code>format</code>, <code>format_version</code> newer than the application</td><td rowspan="3">The configuration is not usable. Import is refused. A library file is skipped and left on disk. In a project, the section is opened without its configuration (see <a href="project_file.html#findings">Project file</a>).</td></tr>
-    <tr><td>Error</td><td>A filter, standardization, detection or rate method, or another listed value, that does not exist in this version</td></tr>
-    <tr><td>Error</td><td>A value of the wrong type; <code>peak_detection.method</code> missing</td></tr>
+    <tr><td>Error</td><td>A filter, standardization, detection step or rate method, or another listed value, that does not exist in this version</td></tr>
+    <tr><td>Error</td><td>A value of the wrong type; <code>peak_detection</code> missing or without steps; a refinement as the first step; a detector after the first step</td></tr>
     <tr><td>Warning</td><td>A field that does not exist in this version</td><td>The field is ignored.</td></tr>
     <tr><td>Warning</td><td>A parameter of the method is missing</td><td>The default of this version is used.</td></tr>
     <tr><td>Warning</td><td>A value outside the range of this version</td><td>The value is moved to the nearest limit.</td></tr>
     <tr><td>Note</td><td><code>environment</code> names other package versions than the running ones</td><td>None. Results can differ slightly between versions of the numerical libraries.</td></tr>
+    <tr><td>Note</td><td>A version 1 file with <code>local_maxima</code> or <code>local_minima</code></td><td>A <code>merge_close_peaks</code> step is added, see <a href="#versions">Format versions</a>. The peaks found are the same.</td></tr>
 </table>
 
 <p>Each finding names the field and says what was done. Three examples as they appear in the report:</p>
 
-<pre>Error: peak_detection.method: The peak detection method 'nonexistent' does not exist in this version.
+<pre>Error: peak_detection.steps[0].method: The detection step method 'nonexistent' does not exist in this version.
 Warning: processing.filters[0].order: 99 is above the maximum and was changed to 10.
 Warning: processing.filters[0].zzz: This field does not exist in this version and is ignored.</pre>
 
@@ -195,7 +266,7 @@ the application and have no file. <code>--reset-settings</code> does not delete 
 
 <ul>
     <li>The sampling rate. Parameters given in samples (<code>window_size</code>, <code>search_radius</code>,
-        <code>min_peak_distance</code>) fit one sampling rate only; adjust them for recordings with another.</li>
+        <code>min_peak_distance</code>, <code>min_distance</code>) fit one sampling rate only; adjust them for recordings with another.</li>
     <li>Manual peak edits, section bounds and results. These belong to one recording and are stored in a
         <a href="project_file.html">project file</a>, next to the configuration of each section.</li>
 </ul>

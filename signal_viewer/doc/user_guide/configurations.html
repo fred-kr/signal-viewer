@@ -12,7 +12,7 @@
 <h1>Configurations</h1>
 
 <p>A <b>configuration</b> is everything between the raw signal of a section and its result, under one name: the
-filter steps, the standardization, the peak detection method with its parameters, and the rate settings.
+filter steps, the standardization, the detection steps with their parameters, and the rate settings.
 <b>Run</b> applies the configuration selected in the Parameter Inputs dock as a whole. This page shows how to make
 your own configuration from a template, keep it, and pass it on. It assumes you have loaded a recording and created
 a section (<a href="getting_started.html">Getting started</a>, <a href="sections.html">Working with sections</a>).</p>
@@ -81,8 +81,8 @@ application starts. The folder is named in the
 <ul>
     <li><b>Preprocessing:</b> the filter steps in the order they are applied, and the standardization. See
         <a href="preprocessing.html">Preprocessing the signal</a>.</li>
-    <li><b>Peak detection:</b> the detection method and its parameters. See
-        <a href="peak_detection.html#methods">Detection methods</a>.</li>
+    <li><b>Peak detection:</b> the detection steps: a detector and any number of refinements, with their parameters. See
+        <a href="peak_detection.html#steps">Detection steps</a>.</li>
     <li><b>Rate calculation:</b> the rate computation method and the rolling window. See
         <a href="results.html#rate">Rate calculation</a>. To change only these on a section whose peaks you have
         already corrected, press <b>Update Rate</b> in the dock instead of Run: Run discards manual peak edits.</li>
@@ -127,7 +127,7 @@ not fit, a report lists each finding with the field it concerns:</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>The report says</th><th>What happens</th><th>What to do</th></tr>
-    <tr><td><b>Error</b>, e.g. <code>peak_detection.method: The peak detection method 'nonexistent' does not exist in this version.</code></td><td>Nothing is imported.</td><td>Use the version of SignalViewer that wrote the file (its version is in the file under <code>environment</code>), or rebuild the configuration by hand from the values in the file.</td></tr>
+    <tr><td><b>Error</b>, e.g. <code>peak_detection.steps[0].method: The detection step method 'nonexistent' does not exist in this version.</code></td><td>Nothing is imported.</td><td>Use the version of SignalViewer that wrote the file (its version is in the file under <code>environment</code>), or rebuild the configuration by hand from the values in the file.</td></tr>
     <tr><td><b>Warning</b>, e.g. <code>processing.filters[0].order: 99 is above the maximum and was changed to 10.</code></td><td>You are asked whether to import the adjusted configuration.</td><td>Import it when the adjustment is acceptable. The imported configuration will not reproduce the original results exactly where a value was changed.</td></tr>
     <tr><td><b>Note</b>: the file was written with other package versions</td><td>The import goes ahead without a question.</td><td>Nothing. Results can differ slightly between versions of the numerical libraries.</td></tr>
 </table>

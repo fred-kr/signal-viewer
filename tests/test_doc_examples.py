@@ -25,12 +25,12 @@ import polars as pl
 import pytest
 from PySide6 import QtCore
 
-from signal_viewer.enum_defs import PeakDetectionAlgorithm
+from signal_viewer.enum_defs import PeakDetectionAlgorithm, PeakRefinementMethod
 from signal_viewer.sv_data.data_controller import DataController
 from signal_viewer.sv_data.processing_config import TEMPLATE_ECG_NEUROKIT, config_from_dict
 from signal_viewer.sv_data.project_file import read_project, write_project
 from signal_viewer.sv_site import DOCDIR
-from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, RateSettings
+from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, PeakStep, RateSettings
 
 CONFIGURATION_PAGE = DOCDIR / "reference" / "configuration_file.html"
 PROJECT_PAGE = DOCDIR / "reference" / "project_file.html"
@@ -75,7 +75,10 @@ def build_example_project(directory: Path) -> Path:
         based_on=TEMPLATE_ECG_NEUROKIT.id,
         created="2026-12-02T18:20:11+00:00",
         modified="2026-12-02T18:42:03+00:00",
-        detection=PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=30)),
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=30)),
+            PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 30}),
+        ),
         rate=RateSettings(window_length=10, step=5),
     )
 

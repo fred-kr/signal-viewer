@@ -1,13 +1,15 @@
 """
 Typed dictionaries and request objects passed between the GUI, `DataController` and the data layer.
 
-The `Peaks*` dictionaries are the keyword arguments of one peak detection method each; a processing configuration
-holds one of them (`sv_data.processing_config`) and `peak_detection.find_peaks` unpacks it. Units are stated in each class docstring because a
-`TypedDict` body may hold annotations only.
+The `Peaks*` dictionaries are the parameters of one detection step each: a detector (`PeakDetectionAlgorithm`) or a
+refinement (`PeakRefinementMethod`). A processing configuration holds them in its `PeakStep`s
+(`sv_data.processing_config`), and `peak_detection.find_peaks` / `refine_peaks` read them. Units are stated in each
+class docstring because a `TypedDict` body may hold annotations only.
 """
 
 import datetime
-from collections.abc import Sequence
+import enum
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import attrs
@@ -17,8 +19,12 @@ import numpy.typing as npt
 from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
+    PeakDirection,
+    PeakRefinementMethod,
+    PeakThresholdMethod,
     PointSymbols,
     RateComputationMethod,
+    RiseThresholdMethod,
     StandardizationMethod,
     SVGColors,
     WFDBPeakDirection,
@@ -109,13 +115,13 @@ class PeaksPPGElgendi(TypedDict):
 
 
 class PeaksLocalMaxima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMaxima`: radius in samples; maxima closer than the radius are merged."""
+    """`PeakDetectionAlgorithm.LocalMaxima`: radius in samples. Every sample of a flat top is a peak."""
 
     search_radius: int
 
 
 class PeaksLocalMinima(TypedDict):
-    """`PeakDetectionAlgorithm.LocalMinima`: radius in samples; minima closer than the radius are merged."""
+    """`PeakDetectionAlgorithm.LocalMinima`: radius in samples. Every sample of a flat bottom is a peak."""
 
     search_radius: int
 
@@ -169,7 +175,63 @@ type PeakDetectionAlgorithmParameters = (
     | PeaksLocalMaxima
     | PeaksECGXQRS
 )
-"""Parameters of whichever method a `PeakDetectionRequest` names; `None` for methods without parameters."""
+"""Parameters of whichever detector a `PeakStep` names; `None` for methods without parameters."""
+
+
+class PeaksAmplitudeThreshold(TypedDict):
+    """
+    `PeakRefinementMethod.AmplitudeThreshold`. `value` is in signal units, percent or a MAD factor, depending on
+    `method`; `reference_window` in seconds (0 = the whole signal) makes the relative methods local;
+    `fixed_minimum` (0 = off) is a second threshold in signal units (a prominence for `PercentOfMedianProminence`)
+    that a peak has to pass as well; `prominence_window` in seconds is how far on either side of a peak its
+    prominence is measured.
+    """
+
+    direction: PeakDirection
+    method: PeakThresholdMethod
+    value: float
+    reference_window: float
+    fixed_minimum: float
+    prominence_window: float
+
+
+class PeaksSlopeGate(TypedDict):
+    """
+    `PeakRefinementMethod.SlopeGate`. `max_rise_time` and `rise_window` (0 = the whole signal) in seconds;
+    `rise_value` in signal units or percent, depending on `rise_method`; `rise_fixed` (0 = off) a floor in signal
+    units under the percentage of `PercentOfTypicalRise`; `min_slope` in signal units per second (0 = off). The
+    pair rule: `pair_distance` in seconds (0 = off) and `pair_ratio` (0 to 1).
+    """
+
+    direction: PeakDirection
+    max_rise_time: float
+    rise_method: RiseThresholdMethod
+    rise_value: float
+    rise_window: float
+    rise_fixed: float
+    min_slope: float
+    pair_distance: float
+    pair_ratio: float
+
+
+class PeaksMergeClosePeaks(TypedDict):
+    """`PeakRefinementMethod.MergeClosePeaks`: `min_distance` in samples."""
+
+    min_distance: int
+
+
+type PeakRefinementParameters = PeaksAmplitudeThreshold | PeaksSlopeGate | PeaksMergeClosePeaks
+"""Parameters of whichever refinement a `PeakStep` names."""
+
+type PeakStepMethod = PeakDetectionAlgorithm | PeakRefinementMethod
+"""The method of a detection step: a detector for the first step, a refinement for every later one."""
+
+
+class PeakStepDict(TypedDict):
+    """`PeakStep.to_dict()`: the method value and its parameters with enum members as their values."""
+
+    method: str
+    parameters: dict[str, Any]
 
 
 class RateParametersDict(TypedDict):
@@ -189,8 +251,7 @@ class ProcessingParametersDict(TypedDict):
     configuration_id: str | None
     filter_parameters: list[SignalFilterKwargs]
     standardization_parameters: SignalStandardizeKwargs | None
-    peak_detection_method: str | None
-    peak_detection_method_parameters: PeakDetectionAlgorithmParameters | None
+    peak_detection_steps: list[PeakStepDict]
     rate_computation_method: str
     rate_parameters: RateParametersDict
 
@@ -297,12 +358,50 @@ class ProcessingRequest:
 
 
 @attrs.frozen
+class PeakStep:
+    """
+    One detection step: a detector (`PeakDetectionAlgorithm`) or a refinement (`PeakRefinementMethod`) with its
+    parameters, one of the `Peaks*` dictionaries. `params` is `None` for a detector without adjustable parameters.
+    """
+
+    method: PeakStepMethod
+    params: Mapping[str, Any] | None = None
+
+    @property
+    def is_detector(self) -> bool:
+        """Whether the step finds peaks in the signal (as opposed to reducing the peaks of the step before)."""
+        return isinstance(self.method, PeakDetectionAlgorithm)
+
+    def to_dict(self) -> PeakStepDict:
+        """Plain-dictionary form; enum members become their string values."""
+        parameters = {
+            key: value.value if isinstance(value, enum.Enum) else value for key, value in (self.params or {}).items()
+        }
+        return {"method": self.method.value, "parameters": parameters}
+
+
+@attrs.frozen
 class PeakDetectionRequest:
     """
     The detection part of a configuration; also what "Find Peaks in Selection" runs on a stretch of the signal.
 
-    `params` is `None` for a method without adjustable parameters.
+    `steps` run in order: the first is a detector, every later one a refinement of the peaks found so far
+    (`peak_detection.run_peak_steps` checks that).
     """
 
-    method: PeakDetectionAlgorithm
-    params: PeakDetectionAlgorithmParameters | None = None
+    steps: tuple[PeakStep, ...]
+
+    @classmethod
+    def of(cls, *steps: PeakStep) -> PeakDetectionRequest:
+        """The request running `steps` in the given order."""
+        return cls(steps=tuple(steps))
+
+    @property
+    def detector(self) -> PeakStep:
+        """The first step, which finds the candidate peaks."""
+        return self.steps[0]
+
+    @property
+    def refinements(self) -> tuple[PeakStep, ...]:
+        """The steps after the detector."""
+        return self.steps[1:]

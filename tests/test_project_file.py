@@ -24,7 +24,12 @@ from loguru import logger
 from PySide6 import QtCore
 
 from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL
-from signal_viewer.enum_defs import PeakDetectionAlgorithm, RateComputationMethod, SectionChange
+from signal_viewer.enum_defs import (
+    PeakDetectionAlgorithm,
+    PeakRefinementMethod,
+    RateComputationMethod,
+    SectionChange,
+)
 from signal_viewer.sv_data.data_controller import DataController
 from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, Issue, ProcessingConfig
 from signal_viewer.sv_data.project_file import (
@@ -38,7 +43,7 @@ from signal_viewer.sv_data.project_file import (
     write_project,
 )
 from signal_viewer.sv_data.section import Section
-from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, RateSettings
+from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, PeakStep, RateSettings
 
 FS = 100
 N = FS * 40
@@ -56,7 +61,9 @@ def sine_config(name: str = "Sine", **changes: Any) -> ProcessingConfig:
     changes.setdefault("rate", RateSettings(window_length=10, step=2))
     return attrs.evolve(
         TEMPLATE_PPG_ELGENDI.derive(name),
-        detection=PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)),
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
+        ),
         **changes,
     )
 
@@ -355,7 +362,7 @@ def test_opening_computes_nothing_but_the_rate_preview(project: Path, monkeypatc
         raise AssertionError("opening a project must not process or detect")
 
     monkeypatch.setattr("signal_viewer.sv_data.section.filter_signal", fail)
-    monkeypatch.setattr("signal_viewer.sv_data.section.find_peaks", fail)
+    monkeypatch.setattr("signal_viewer.sv_data.section.run_peak_steps", fail)
     monkeypatch.setattr("signal_viewer.sv_data.section.compute_peak_data", fail)
 
     dc = opened(project)
@@ -559,7 +566,7 @@ def test_a_section_with_unusable_bounds_is_skipped(project: Path) -> None:
 
 def test_an_unusable_configuration_keeps_signal_peaks_and_results(project: Path, tmp_path: Path) -> None:
     def change(data: dict[str, Any]) -> None:
-        data["peak_detection"]["method"] = "a_method_of_the_future"
+        data["peak_detection"]["steps"][0]["method"] = "a_method_of_the_future"
         data["future_field"] = {"kept": True}
 
     rewrite(project, edit_json("configurations/ch00_s001.json", change))
@@ -590,6 +597,28 @@ def test_an_unusable_configuration_keeps_signal_peaks_and_results(project: Path,
     assert dc.active_section.unreadable_config is None
     with zipfile.ZipFile(save(dc, again)) as archive:
         assert json.loads(archive.read("configurations/ch00_s001.json"))["name"] == "Replacement"
+
+
+def test_a_version_1_configuration_in_a_project_opens_with_its_steps(project: Path) -> None:
+    """A project saved before detection steps existed: one detector per configuration, no `steps`."""
+
+    def change(data: dict[str, Any]) -> None:
+        data["format_version"] = 1
+        data["peak_detection"] = data["peak_detection"]["steps"][0]
+
+    rewrite(project, edit_json("configurations/ch00_s001.json", change))
+
+    result = read_project(project)
+
+    assert result.issues == (), "the conversion changes no result, so it is not reported on opening"
+    first = opened(project)._channels["PPG A"].sections.editable_sections[0]
+    assert first.applied_config is not None
+    assert [step.method for step in first.applied_config.detection.steps] == [
+        PeakDetectionAlgorithm.LocalMaxima,
+        PeakRefinementMethod.MergeClosePeaks,
+    ]
+    assert first.applied_config.detection.steps[1].params == {"min_distance": 40}
+    assert first.is_locked and len(first.peaks_local) == 20, "the stored peaks are kept as they are"
 
 
 def test_configuration_warnings_are_reported_with_their_member(project: Path) -> None:

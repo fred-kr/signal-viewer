@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import attrs
 import pytest
@@ -20,7 +21,11 @@ from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
+    PeakDirection,
+    PeakRefinementMethod,
+    PeakThresholdMethod,
     RateComputationMethod,
+    RiseThresholdMethod,
     StandardizationMethod,
     WFDBPeakDirection,
 )
@@ -29,6 +34,7 @@ from signal_viewer.sv_data.config_store import ConfigStore
 from signal_viewer.sv_data.processing_config import (
     DEFAULT_CONFIG_ID,
     PEAK_PARAMS,
+    REFINEMENT_PARAMS,
     TEMPLATE_ECG_EMRICH,
     TEMPLATE_ECG_NEUROKIT,
     TEMPLATE_PPG_ELGENDI,
@@ -36,10 +42,11 @@ from signal_viewer.sv_data.processing_config import (
     Issue,
     ProcessingConfig,
     config_to_dict,
-    default_peak_params,
+    default_peak_step,
 )
+from signal_viewer.sv_widgets.dlg_param_inputs import ParameterDialog
 from signal_viewer.sv_widgets.dock_param_inputs import ParameterInputs
-from signal_viewer.type_defs import PeakDetectionRequest, RateSettings
+from signal_viewer.type_defs import PeakDetectionRequest, PeakStep, RateSettings
 
 
 @pytest.fixture
@@ -94,6 +101,31 @@ def prompts(inputs: ParameterInputs, monkeypatch: pytest.MonkeyPatch) -> Prompts
     monkeypatch.setattr(inputs, "_show_message", show_message)
     monkeypatch.setattr(inputs, "_show_report", show_report)
     return answers
+
+
+def valleys_config() -> ProcessingConfig:
+    """A user configuration whose detection has a detector and one refinement of every kind."""
+    gate = default_peak_step(PeakRefinementMethod.SlopeGate, PeakDirection.Down)
+    threshold = default_peak_step(PeakRefinementMethod.AmplitudeThreshold, PeakDirection.Down)
+    return attrs.evolve(
+        TEMPLATE_PPG_ELGENDI.derive("Valleys"),
+        id="5c1d0f6b8a3e4f7c9b2a1d0e6f8c3b47",
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMinima, {"search_radius": 60}),
+            PeakStep(gate.method, {**(gate.params or {}), "max_rise_time": 1.5, "pair_distance": 0.4}),
+            threshold,
+            PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 60}),
+        ),
+    )
+
+
+def step_lines(dialog: ParameterDialog) -> list[str]:
+    return [dialog.ui.peak_steps.item(row).text() for row in range(dialog.ui.peak_steps.count())]
+
+
+def method_choices(dialog: ParameterDialog) -> list[str]:
+    combo = dialog.ui.peak_method
+    return [combo.itemText(index) for index in range(combo.count())]
 
 
 def runs(inputs: ParameterInputs) -> list[ProcessingConfig]:
@@ -193,7 +225,9 @@ def test_the_editor_returns_a_template_unchanged(inputs: ParameterInputs, templa
 
 
 def test_every_parameter_has_an_input(inputs: ParameterInputs) -> None:
-    expected = {(method, spec.name) for method, specs in PEAK_PARAMS.items() for spec in specs}
+    expected: set[tuple[object, str]] = set()
+    for method, specs in (*PEAK_PARAMS.items(), *REFINEMENT_PARAMS.items()):
+        expected |= {(method, spec.name) for spec in specs}
     assert set(inputs.dialog._peak_inputs) == expected
 
 
@@ -203,7 +237,7 @@ def test_every_detection_method_round_trips_through_the_editor(
 ) -> None:
     config = attrs.evolve(
         TEMPLATE_PPG_ELGENDI.derive("Any"),
-        detection=PeakDetectionRequest(method, default_peak_params(method)),
+        detection=PeakDetectionRequest.of(default_peak_step(method)),
         rate=RateSettings(method=RateComputationMethod.Instantaneous),
     )
 
@@ -224,9 +258,11 @@ def test_the_editor_shows_non_default_values(inputs: ParameterInputs) -> None:
             {"method": FilterMethod.SavGol, "order": 2, "window_size": 31},
         ),
         standardization={"method": StandardizationMethod.ZScore, "robust": False, "window_size": 500},
-        detection=PeakDetectionRequest(
-            PeakDetectionAlgorithm.ECG_XQRS,
-            {"search_radius": 45, "peak_dir": WFDBPeakDirection.Down, "min_peak_distance": 20},
+        detection=PeakDetectionRequest.of(
+            PeakStep(
+                PeakDetectionAlgorithm.ECG_XQRS,
+                {"search_radius": 45, "peak_dir": WFDBPeakDirection.Down, "min_peak_distance": 20},
+            )
         ),
         rate=RateSettings(window_length=30, step=5, incomplete_windows=IncompleteWindowMethod.RepeatLast),
     )
@@ -241,20 +277,28 @@ def test_the_editor_shows_non_default_values(inputs: ParameterInputs) -> None:
     assert ui.sf_steps.item(0).text() == "1. FIR band-pass 1 to 40 Hz, default window"
     assert ui.sf_steps.item(1).text() == "2. SavGol, order 2, window 31 samples"
     assert ui.std_rolling_window.isChecked() and ui.std_window_size.intValue() == 500
+    assert ui.peak_steps.count() == 1 and ui.peak_steps.item(0).text() == "1. ECG_XQRS"
     assert ui.peak_xqrs_direction.get_current_enum() is WFDBPeakDirection.Down
     assert ui.rate_period.intValue() == 30 and ui.rate_every.intValue() == 5
 
 
-def test_inputs_of_other_methods_go_back_to_their_defaults(inputs: ParameterInputs) -> None:
+def test_a_method_chosen_for_a_step_starts_with_its_defaults(inputs: ParameterInputs) -> None:
+    """Values typed for one method, or left over from another configuration, do not come back with the method."""
     dialog = inputs.dialog
+    ui = dialog.ui
     dialog.set_config(TEMPLATE_PPG_ELGENDI)
-    dialog.ui.peak_ppg_elgendi_mindelay.setValue(0.9)
-    dialog.ui.peak_ecg_nk_mindelay.setValue(0.9)
+    ui.peak_ppg_elgendi_mindelay.setValue(0.9)
+    assert dict(dialog.get_peak_steps()[0].params or {})["mindelay"] == 0.9
 
     dialog.set_config(TEMPLATE_ECG_EMRICH)
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.PPG_Elgendi)
 
-    assert dialog.ui.peak_ppg_elgendi_mindelay.floatValue() == 0.3
-    assert dialog.ui.peak_ecg_nk_mindelay.floatValue() == 0.3
+    assert ui.peak_ppg_elgendi_mindelay.floatValue() == 0.3
+    assert dialog.get_peak_detection_request() == TEMPLATE_PPG_ELGENDI.detection
+
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.ECG_Hamilton_2002)
+    assert dialog.get_peak_steps() == (PeakStep(PeakDetectionAlgorithm.ECG_Hamilton_2002, None),)
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_no_params
 
 
 def test_a_template_is_shown_with_a_read_only_name(inputs: ParameterInputs, store: ConfigStore) -> None:
@@ -368,7 +412,8 @@ def test_a_user_configuration_is_saved_in_place(inputs: ParameterInputs, store: 
     saved = inputs.current_config()
     assert saved.id == original.id
     assert (saved.name, saved.description) == ("Mine, slower", "Resting fish")
-    assert saved.detection.params is not None and dict(saved.detection.params)["mindelay"] == 0.5
+    params = saved.detection.detector.params
+    assert params is not None and params["mindelay"] == 0.5
     assert saved.rate.window_length == 30
     assert ConfigStore(store.directory).user_configs == [saved]
     assert dropdown_names(inputs)[-1] == "Mine, slower"
@@ -444,6 +489,387 @@ def test_filter_steps_can_be_added_moved_and_removed(inputs: ParameterInputs) ->
     assert not ui.sf_groupBox.isEnabled(), "nothing to edit without a step"
     assert not ui.sf_remove_step.isEnabled()
     assert dialog.get_config().filters == ()
+
+
+# --- Detection steps -------------------------------------------------------------------------------------------------
+
+
+def test_detection_steps_are_listed_and_returned_unchanged(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    config = valleys_config()
+
+    dialog.set_config(config)
+
+    assert dialog.get_config() == config
+    assert not dialog.is_modified()
+    assert step_lines(dialog) == [
+        "1. LocalMinima, radius 60 samples",
+        "2. Slope gate: rise of 40 % of typical within 1.5 s, pairs within 0.4 s, valleys",
+        "3. Amplitude threshold: 35 % of typical peak, valleys",
+        "4. Merge peaks closer than 60 samples",
+    ]
+    assert ui.peak_steps.currentRow() == 0
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_localmin
+
+
+def test_selecting_a_step_shows_its_method_and_parameters(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+
+    assert ui.peak_method.get_current_enum() == PeakDetectionAlgorithm.LocalMinima
+    assert method_choices(dialog) == [method.name for method in PeakDetectionAlgorithm]
+    assert ui.peak_localmin_radius.intValue() == 60
+
+    ui.peak_steps.setCurrentRow(1)
+    assert ui.peak_method.get_current_enum() == PeakRefinementMethod.SlopeGate
+    assert method_choices(dialog) == [method.name for method in PeakRefinementMethod], "refinements only"
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_slope
+    assert ui.peak_slope_direction.get_current_enum() == PeakDirection.Down
+    assert ui.peak_slope_max_rise_time.floatValue() == 1.5
+    assert ui.peak_slope_pair_distance.floatValue() == 0.4
+
+    ui.peak_steps.setCurrentRow(2)
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_threshold
+    assert ui.peak_threshold_method.get_current_enum() == PeakThresholdMethod.PercentOfTypicalPeak
+    assert ui.peak_threshold_value.floatValue() == 35.0
+
+    ui.peak_steps.setCurrentRow(3)
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_merge
+    assert ui.peak_merge_min_distance.intValue() == 60
+
+    assert not dialog.is_modified(), "looking at the steps changes nothing"
+
+
+def test_the_detector_stays_first(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+
+    def enabled() -> tuple[bool, bool, bool]:
+        return ui.peak_remove_step.isEnabled(), ui.peak_move_up.isEnabled(), ui.peak_move_down.isEnabled()
+
+    assert enabled() == (False, False, False), "the detector cannot be removed or moved"
+    dialog.remove_peak_step()
+    dialog.move_peak_step(1)
+    assert dialog.get_peak_steps() == valleys_config().detection.steps
+
+    ui.peak_steps.setCurrentRow(1)
+    assert enabled() == (True, False, True), "nothing moves above the detector"
+    dialog.move_peak_step(-1)
+    assert dialog.get_peak_steps() == valleys_config().detection.steps
+
+    ui.peak_steps.setCurrentRow(2)
+    assert enabled() == (True, True, True)
+    ui.peak_steps.setCurrentRow(3)
+    assert enabled() == (True, True, False)
+
+
+def test_detection_steps_can_be_added_moved_and_removed(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+    detector, gate, threshold, merge = valleys_config().detection.steps
+
+    ui.peak_steps.setCurrentRow(3)
+    ui.peak_move_up.click()
+    assert dialog.get_peak_steps() == (detector, gate, merge, threshold)
+    assert ui.peak_steps.currentRow() == 2, "the selection follows the moved step"
+    assert ui.peak_merge_min_distance.intValue() == 60
+
+    ui.peak_move_down.click()
+    assert dialog.get_peak_steps() == (detector, gate, threshold, merge)
+
+    ui.peak_steps.setCurrentRow(1)
+    ui.peak_remove_step.click()
+    assert dialog.get_peak_steps() == (detector, threshold, merge)
+    assert ui.peak_steps.currentRow() == 1 and ui.stacked_widget_peak.currentWidget() is ui.page_peak_threshold
+
+    ui.peak_steps.setCurrentRow(0)
+    ui.peak_add_step.click()
+    added = default_peak_step(PeakRefinementMethod.AmplitudeThreshold, PeakDirection.Down)
+    assert dialog.get_peak_steps() == (detector, added, threshold, merge), "added below the selected step"
+    assert ui.peak_steps.currentRow() == 1, "the new step is selected"
+    assert step_lines(dialog)[1] == "2. Amplitude threshold: 35 % of typical peak, valleys"
+
+    ui.peak_remove_step.click()
+    ui.peak_remove_step.click()
+    ui.peak_remove_step.click()
+    assert dialog.get_peak_steps() == (detector,)
+    assert not ui.peak_remove_step.isEnabled()
+    assert dialog.is_modified()
+
+
+def test_a_new_step_takes_the_direction_of_the_detector(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+
+    dialog.set_config(TEMPLATE_PPG_ELGENDI)
+    ui.peak_add_step.click()
+    assert ui.peak_threshold_direction.get_current_enum() == PeakDirection.Up
+    ui.peak_method.set_current_enum(PeakRefinementMethod.SlopeGate)
+    assert ui.peak_slope_direction.get_current_enum() == PeakDirection.Up
+
+    dialog.set_config(valleys_config())
+    ui.peak_steps.setCurrentRow(3)
+    ui.peak_add_step.click()
+    ui.peak_method.set_current_enum(PeakRefinementMethod.SlopeGate)
+    step = dialog.get_peak_steps()[4]
+    assert step == default_peak_step(PeakRefinementMethod.SlopeGate, PeakDirection.Down)
+
+    # The steps already in the list keep their direction when the detector changes.
+    ui.peak_steps.setCurrentRow(0)
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
+    assert [s.params["direction"] for s in dialog.get_peak_steps() if s.params and "direction" in s.params] == [
+        PeakDirection.Down
+    ] * 3
+
+
+def test_editing_a_step_updates_its_line_and_the_configuration(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+
+    ui.peak_localmin_radius.setValue(45)
+    assert step_lines(dialog)[0] == "1. LocalMinima, radius 45 samples"
+
+    ui.peak_steps.setCurrentRow(3)
+    ui.peak_merge_min_distance.setValue(45)
+    assert step_lines(dialog)[3] == "4. Merge peaks closer than 45 samples"
+
+    ui.peak_steps.setCurrentRow(1)
+    ui.peak_slope_direction.set_current_enum(PeakDirection.Up)
+    ui.peak_slope_min_slope.setValue(2.5)
+    assert step_lines(dialog)[1] == (
+        "2. Slope gate: rise of 40 % of typical within 1.5 s, slope 2.5/s, pairs within 0.4 s"
+    )
+
+    steps = dialog.get_config().detection.steps
+    assert steps[0].params == {"search_radius": 45}
+    assert steps[1].params is not None
+    assert (steps[1].params["direction"], steps[1].params["min_slope"]) == (PeakDirection.Up, 2.5)
+    assert steps[2] == valleys_config().detection.steps[2], "the step that was not edited is as it was"
+    assert steps[3].params == {"min_distance": 45}
+    assert dialog.is_modified()
+
+
+def test_changing_the_method_of_a_refinement_starts_it_over(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+    ui.peak_steps.setCurrentRow(1)
+
+    ui.peak_method.set_current_enum(PeakRefinementMethod.MergeClosePeaks)
+
+    assert dialog.get_peak_steps()[1] == PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 111})
+    assert ui.stacked_widget_peak.currentWidget() is ui.page_peak_merge
+    assert len(dialog.get_peak_steps()) == 4, "only the selected step changes"
+
+    ui.peak_method.set_current_enum(PeakRefinementMethod.SlopeGate)
+    assert dialog.get_peak_steps()[1] == default_peak_step(PeakRefinementMethod.SlopeGate, PeakDirection.Down)
+    assert ui.peak_slope_max_rise_time.floatValue() == 2.0, "the earlier 1.5 s is not brought back"
+
+
+def test_a_local_extrema_detector_brings_its_merge_step(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(TEMPLATE_ECG_NEUROKIT)
+
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
+
+    assert dialog.get_peak_steps() == (
+        PeakStep(PeakDetectionAlgorithm.LocalMaxima, {"search_radius": 111}),
+        PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 111}),
+    )
+    assert ui.peak_steps.currentRow() == 0, "the detector stays selected"
+
+    # Not a second time: the list has a refinement now, and the user may have removed the merge step on purpose.
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.LocalMinima)
+    assert [step.method for step in dialog.get_peak_steps()] == [
+        PeakDetectionAlgorithm.LocalMinima,
+        PeakRefinementMethod.MergeClosePeaks,
+    ]
+    ui.peak_steps.setCurrentRow(1)
+    ui.peak_remove_step.click()
+    ui.peak_steps.setCurrentRow(0)
+    ui.peak_add_step.click()
+    ui.peak_steps.setCurrentRow(0)
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
+    assert [step.method for step in dialog.get_peak_steps()] == [
+        PeakDetectionAlgorithm.LocalMaxima,
+        PeakRefinementMethod.AmplitudeThreshold,
+    ]
+
+    # Another detector leaves the refinements alone.
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.PPG_Elgendi)
+    assert [step.method for step in dialog.get_peak_steps()] == [
+        PeakDetectionAlgorithm.PPG_Elgendi,
+        PeakRefinementMethod.AmplitudeThreshold,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("method", "enabled", "suffix", "value"),
+    [
+        (PeakThresholdMethod.FixedValue, set(), "", 35.0),
+        (PeakThresholdMethod.PercentOfRange, {"fixed_minimum", "reference_window"}, " %", 30.0),
+        (
+            PeakThresholdMethod.PercentOfMedianProminence,
+            {"fixed_minimum", "reference_window", "prominence_window"},
+            " %",
+            30.0,
+        ),
+        (PeakThresholdMethod.MedianPlusMAD, {"fixed_minimum"}, " × MAD", 5.0),
+    ],
+    ids=lambda value: value.name if isinstance(value, PeakThresholdMethod) else "",
+)
+def test_the_threshold_method_sets_inputs_unit_and_starting_value(
+    inputs: ParameterInputs, method: PeakThresholdMethod, enabled: set[str], suffix: str, value: float
+) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(TEMPLATE_PPG_ELGENDI)
+    ui.peak_add_step.click()
+    assert ui.peak_threshold_value.suffix() == " %"
+    assert not ui.peak_threshold_prominence_window.isEnabled(), "the typical peak has no prominence"
+
+    ui.peak_threshold_method.set_current_enum(method)
+
+    optional = ("fixed_minimum", "reference_window", "prominence_window")
+    assert {name for name in optional if getattr(ui, f"peak_threshold_{name}").isEnabled()} == enabled
+    assert ui.peak_threshold_direction.isEnabled() and ui.peak_threshold_value.isEnabled()
+    assert ui.peak_threshold_value.suffix() == suffix
+    assert ui.peak_threshold_value.floatValue() == value, "a fixed value keeps the number, the others start over"
+    step = dialog.get_peak_steps()[1]
+    assert step.params is not None
+    assert (step.params["method"], step.params["value"]) == (method, value)
+    assert set(step.params) == {spec.name for spec in REFINEMENT_PARAMS[PeakRefinementMethod.AmplitudeThreshold]}
+
+
+def test_a_typed_threshold_value_survives_everything_but_a_change_of_method(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(TEMPLATE_PPG_ELGENDI)
+    ui.peak_add_step.click()
+
+    ui.peak_threshold_value.setValue(50)
+    ui.peak_threshold_reference_window.setValue(120)
+    ui.peak_threshold_direction.set_current_enum(PeakDirection.Down)
+    assert ui.peak_threshold_value.floatValue() == 50.0
+    assert step_lines(dialog)[1] == "2. Amplitude threshold: 50 % of typical peak, 120 s window, valleys"
+
+    ui.peak_steps.setCurrentRow(0)
+    ui.peak_steps.setCurrentRow(1)
+    assert ui.peak_threshold_value.floatValue() == 50.0, "selecting the step again shows what was typed"
+
+    ui.peak_threshold_method.set_current_enum(PeakThresholdMethod.MedianPlusMAD)
+    assert ui.peak_threshold_value.floatValue() == 5.0
+    assert step_lines(dialog)[1] == "2. Amplitude threshold: median + 5 MAD, valleys"
+
+
+def test_the_slope_gate_enables_what_its_settings_use(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(TEMPLATE_PPG_ELGENDI)
+    ui.peak_add_step.click()
+    ui.peak_method.set_current_enum(PeakRefinementMethod.SlopeGate)
+
+    def enabled() -> set[str]:
+        names = ("rise_value", "rise_fixed", "rise_window", "pair_ratio")
+        return {name for name in names if getattr(ui, f"peak_slope_{name}").isEnabled()}
+
+    assert enabled() == {"rise_value", "rise_fixed", "rise_window"}
+    assert ui.peak_slope_rise_value.suffix() == " %"
+
+    ui.peak_slope_pair_distance.setValue(0.4)
+    assert enabled() == {"rise_value", "rise_fixed", "rise_window", "pair_ratio"}
+
+    ui.peak_slope_rise_method.set_current_enum(RiseThresholdMethod.FixedValue)
+    assert enabled() == {"rise_value", "pair_ratio"}
+    assert ui.peak_slope_rise_value.suffix() == ""
+    assert ui.peak_slope_rise_value.floatValue() == 40.0, "a fixed rise keeps the number"
+
+    ui.peak_slope_rise_method.set_current_enum(RiseThresholdMethod.Off)
+    assert enabled() == {"pair_ratio"}
+    assert step_lines(dialog)[1] == "2. Slope gate: any rise within 2 s, pairs within 0.4 s"
+
+    ui.peak_slope_rise_value.setValue(7)
+    ui.peak_slope_rise_method.set_current_enum(RiseThresholdMethod.PercentOfTypicalRise)
+    assert ui.peak_slope_rise_value.floatValue() == 40.0, "the percentage starts over"
+    always = ("direction", "max_rise_time", "rise_method", "min_slope", "pair_distance")
+    assert all(getattr(ui, f"peak_slope_{name}").isEnabled() for name in always)
+
+
+def test_restore_defaults_resets_the_selected_detection_step(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
+    dialog.set_config(valleys_config())
+    detector, _, threshold, merge = valleys_config().detection.steps
+    ui.tab_widget_params.setCurrentWidget(ui.tab_peak)
+    ui.peak_steps.setCurrentRow(1)
+
+    dialog.btn_restore_defaults.click()
+
+    assert dialog.get_peak_steps() == (
+        detector,
+        default_peak_step(PeakRefinementMethod.SlopeGate, PeakDirection.Down),
+        threshold,
+        merge,
+    ), "the method and the direction of the detector stay, the other steps too"
+    assert ui.peak_steps.currentRow() == 1
+    assert ui.peak_slope_max_rise_time.floatValue() == 2.0 and ui.peak_slope_pair_distance.floatValue() == 0.0
+
+
+def test_edited_detection_steps_are_saved_and_run(
+    inputs: ParameterInputs, store: ConfigStore, prompts: Prompts
+) -> None:
+    received = runs(inputs)
+    mine = store.save(valleys_config())
+    inputs._reload_configurations(select=mine.id)
+    assert "Slope gate" in inputs.ui.combo_configuration.toolTip(), "the tooltip names every step"
+    inputs.edit_configuration()
+    ui = inputs.dialog.ui
+
+    ui.peak_steps.setCurrentRow(2)
+    ui.peak_threshold_method.set_current_enum(PeakThresholdMethod.PercentOfMedianProminence)
+    ui.peak_steps.setCurrentRow(1)
+    ui.peak_remove_step.click()
+    inputs.dialog.btn_run.click()
+
+    saved = inputs.current_config()
+    assert received == [saved] and saved.id == mine.id
+    assert [step.method for step in saved.detection.steps] == [
+        PeakDetectionAlgorithm.LocalMinima,
+        PeakRefinementMethod.AmplitudeThreshold,
+        PeakRefinementMethod.MergeClosePeaks,
+    ]
+    threshold = saved.detection.steps[1].params
+    assert threshold is not None
+    assert (threshold["method"], threshold["value"]) == (PeakThresholdMethod.PercentOfMedianProminence, 30.0)
+    assert ConfigStore(store.directory).user_configs == [saved], "the steps are on disk for the next start"
+    assert inputs.get_peak_detection_request() == saved.detection, "Find Peaks in Selection runs the same steps"
+    assert ui.peak_steps.currentRow() == 1, "the selected step stays selected after Run"
+
+
+def test_a_configuration_with_values_between_the_spin_box_steps_is_not_modified(inputs: ParameterInputs) -> None:
+    """Steps are kept as they are stored; only the step that is edited goes through the inputs."""
+    dialog = inputs.dialog
+    gate = default_peak_step(PeakRefinementMethod.SlopeGate)
+    config = attrs.evolve(
+        valleys_config(),
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMaxima, {"search_radius": 33}),
+            PeakStep(gate.method, {**(gate.params or {}), "max_rise_time": 1.234567}),
+        ),
+    )
+
+    dialog.set_config(config)
+    dialog.ui.peak_steps.setCurrentRow(1)
+    dialog.ui.peak_steps.setCurrentRow(0)
+
+    assert dialog.get_config() == config
+    assert not dialog.is_modified()
 
 
 @pytest.mark.parametrize(
@@ -558,17 +984,39 @@ def test_restore_defaults_resets_only_the_visible_tab(inputs: ParameterInputs) -
     assert ui.rate_period.isEnabled()
 
 
-def test_set_default_search_radius_updates_value_default_and_tooltip(inputs: ParameterInputs) -> None:
+def test_set_default_search_radius_updates_default_and_tooltip(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    ui = dialog.ui
     inputs.set_default_search_radius(250)
 
-    for spin in (inputs.dialog.ui.peak_localmax_radius, inputs.dialog.ui.peak_localmin_radius):
-        assert spin.intValue() == 250
+    for spin in (ui.peak_localmax_radius, ui.peak_localmin_radius, ui.peak_merge_min_distance):
         assert spin.property("defaultValue") == 250
         assert "Default 250 samples" in spin.toolTip()
 
-    # The default is what a configuration without local extrema shows on those pages.
-    inputs.dialog.set_config(TEMPLATE_PPG_ELGENDI)
-    assert inputs.dialog.ui.peak_localmax_radius.intValue() == 250
+    # The default is what a step starts with when its method is chosen: the detector and the merge step added with it.
+    dialog.set_config(TEMPLATE_PPG_ELGENDI)
+    ui.peak_method.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
+    assert dialog.get_peak_steps() == (
+        PeakStep(PeakDetectionAlgorithm.LocalMaxima, {"search_radius": 250}),
+        PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 250}),
+    )
+
+
+def test_set_default_search_radius_leaves_the_steps_of_the_shown_configuration(inputs: ParameterInputs) -> None:
+    dialog = inputs.dialog
+    dialog.set_config(valleys_config())
+
+    inputs.set_default_search_radius(250)
+
+    assert dialog.get_config() == valleys_config()
+    assert not dialog.is_modified()
+    assert dialog.ui.peak_localmin_radius.intValue() == 60
+
+    # "Restore Defaults" on the detector sets the new default.
+    dialog.ui.tab_widget_params.setCurrentWidget(dialog.ui.tab_peak)
+    dialog.btn_restore_defaults.click()
+    assert dialog.get_peak_steps()[0] == PeakStep(PeakDetectionAlgorithm.LocalMinima, {"search_radius": 250})
+    assert dialog.get_peak_steps()[1:] == valleys_config().detection.steps[1:]
 
 
 def test_dialog_is_disabled_together_with_the_dock_widget(inputs: ParameterInputs) -> None:
@@ -642,12 +1090,13 @@ def test_export_then_import_on_another_computer(
 
 
 def _write_config(path: Path, change: dict[str, object]) -> Path:
+    """Writes a configuration file with the values at the dotted paths of `change` replaced (a number: list index)."""
     data = config_to_dict(TEMPLATE_ECG_NEUROKIT.derive("From elsewhere"))
     for dotted, value in change.items():
-        target = data
+        target: Any = data
         *parents, key = dotted.split(".")
         for parent in parents:
-            target = target[parent]
+            target = target[int(parent)] if isinstance(target, list) else target[parent]
         target[key] = value
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
@@ -656,7 +1105,9 @@ def _write_config(path: Path, change: dict[str, object]) -> Path:
 def test_import_with_warnings_asks_before_importing(
     inputs: ParameterInputs, store: ConfigStore, prompts: Prompts, tmp_path: Path
 ) -> None:
-    path = _write_config(tmp_path / "newer.json", {"rate.unit": "bpm", "peak_detection.parameters.mindelay": 99.0})
+    path = _write_config(
+        tmp_path / "newer.json", {"rate.unit": "bpm", "peak_detection.steps.0.parameters.mindelay": 99.0}
+    )
 
     prompts.accept_report = False
     assert inputs.import_configuration(path) == []
@@ -666,19 +1117,19 @@ def test_import_with_warnings_asks_before_importing(
     imported = inputs.import_configuration(path)
 
     assert len(imported) == 1 and store.user_configs == imported
-    assert imported[0].detection.params is not None
-    assert dict(imported[0].detection.params)["mindelay"] == 10.0, "clamped to the current range"
+    params = imported[0].detection.detector.params
+    assert params is not None and params["mindelay"] == 10.0, "clamped to the current range"
     assert inputs.current_config() == imported[0]
     text, issues, ask = prompts.reports[-1]
     assert ask and "newer.json" in text
     assert {issue.severity for issue in issues} == {"warning"}
-    assert {issue.path for issue in issues} == {"rate.unit", "peak_detection.parameters.mindelay"}
+    assert {issue.path for issue in issues} == {"rate.unit", "peak_detection.steps[0].parameters.mindelay"}
 
 
 def test_import_with_errors_is_refused(
     inputs: ParameterInputs, store: ConfigStore, prompts: Prompts, tmp_path: Path
 ) -> None:
-    removed_method = _write_config(tmp_path / "old.json", {"peak_detection.method": "nonexistent"})
+    removed_method = _write_config(tmp_path / "old.json", {"peak_detection.steps.0.method": "nonexistent"})
     from_the_future = _write_config(tmp_path / "future.json", {"format_version": 99})
     not_json = tmp_path / "broken.json"
     not_json.write_text("{ not json", encoding="utf-8")

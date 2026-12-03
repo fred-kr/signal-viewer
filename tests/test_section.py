@@ -8,12 +8,14 @@ import attrs
 import numpy as np
 import polars as pl
 import pytest
+from loguru import logger
 
 from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, SECTION_INDEX_COL
 from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
+    PeakRefinementMethod,
     RateComputationMethod,
     StandardizationMethod,
 )
@@ -24,7 +26,7 @@ from signal_viewer.sv_data.section import (
     compute_rate_data,
     compute_rate_instant,
 )
-from signal_viewer.type_defs import PeaksLocalMaxima, ProcessingRequest, RateSettings
+from signal_viewer.type_defs import PeaksLocalMaxima, PeakStep, ProcessingRequest, RateSettings
 
 FS = 100  # Hz
 SECONDS = 120
@@ -226,7 +228,7 @@ def test_apply_config_records_the_configuration_and_takes_its_rate() -> None:
         "incomplete_windows": "drop",
     }
 
-    s.set_detected_peaks(sine_peaks(), config.detection.method, config.detection.params)
+    s.set_detected_peaks(sine_peaks(), config.detection.steps)
     assert s.peaks_detected
     s.reset_peaks()
     assert not s.peaks_detected
@@ -266,8 +268,7 @@ def test_detect_peaks_in_range_adds_to_existing_peaks() -> None:
     s.detect_peaks_in_range(
         1000,
         2000,
-        PeakDetectionAlgorithm.LocalMaxima,
-        PeaksLocalMaxima(search_radius=40),
+        (PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)),),
     )
 
     peaks = s.peaks_local.to_list()
@@ -275,6 +276,46 @@ def test_detect_peaks_in_range_adds_to_existing_peaks() -> None:
     # Sine maxima inside [1010, 1990) after trimming the 10-sample edge buffer.
     assert peaks[2:] == list(range(1025, 2000, 100))
     assert s.manual_peak_edits.added == peaks[2:]
+
+
+def test_detection_steps_run_in_order_and_are_recorded() -> None:
+    """A clipped sine: the detector alone returns every sample of each flat top, the merge step one per second."""
+    df = make_df().with_columns(pl.col("sig").clip(upper_bound=0.9))
+    s = Section(df, "sig", FS, info_column="temp")
+    detector = PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
+    merge = PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 40})
+
+    s.detect_peaks((detector,))
+    assert len(s.peaks_local) > SECONDS
+    assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == [
+        {"method": "local_maxima", "parameters": {"search_radius": 40}}
+    ]
+
+    s.detect_peaks((detector, merge))
+    assert len(s.peaks_local) == SECONDS
+    assert s.peaks_detected
+    assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == [
+        {"method": "local_maxima", "parameters": {"search_radius": 40}},
+        {"method": "merge_close_peaks", "parameters": {"min_distance": 40}},
+    ]
+
+    s.reset_peaks()
+    assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == []
+
+
+def test_detection_steps_that_cannot_run_leave_the_section_as_it_was() -> None:
+    """`detect_peaks` reports a failure to the log instead of raising; a list without a detector is such a failure."""
+    s = Section(make_df(), "sig", FS, info_column="temp")
+    merge = PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 40})
+    messages: list[str] = []
+    sink = logger.add(lambda message: messages.append(str(message)), level="ERROR")
+
+    s.detect_peaks((merge,))
+
+    logger.remove(sink)
+    assert s.peaks_local.is_empty() and not s.peaks_detected
+    assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == []
+    assert any("has to be a peak detector" in message for message in messages)
 
 
 def test_rate_settings_live_on_the_section() -> None:

@@ -239,7 +239,7 @@ class SVApp(QtCore.QObject):
     @QtCore.Slot()
     def _on_find_peaks_in_selection(self) -> None:
         """
-        "Find Peaks in Selection" (Ctrl+F): runs the detection method of the configuration selected in the dock inside
+        "Find Peaks in Selection" (Ctrl+F): runs the detection steps of the configuration selected in the dock inside
         the Ctrl+drag rectangle and adds the peaks found to the existing ones. Counts as a manual edit.
         """
         rect = self.plot.get_selection_area()

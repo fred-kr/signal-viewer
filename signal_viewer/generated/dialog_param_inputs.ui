@@ -335,30 +335,135 @@
       </attribute>
       <layout class="QGridLayout" name="gridLayout_2">
        <item row="0" column="0">
-        <widget class="QLabel" name="detectionMethodLabel">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
+        <widget class="QGroupBox" name="peak_steps_groupBox">
+         <property name="title">
+          <string>Detection Steps</string>
          </property>
-         <property name="text">
-          <string>Detection Method</string>
+         <property name="alignment">
+          <set>Qt::AlignmentFlag::AlignCenter</set>
          </property>
+         <layout class="QVBoxLayout" name="verticalLayout_peak_steps">
+          <item>
+           <widget class="QListWidget" name="peak_steps">
+            <property name="minimumSize">
+             <size>
+              <width>230</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="horizontalScrollBarPolicy">
+             <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+            </property>
+            <property name="alternatingRowColors">
+             <bool>true</bool>
+            </property>
+            <property name="resizeMode">
+             <enum>QListView::ResizeMode::Adjust</enum>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <layout class="QHBoxLayout" name="horizontalLayout_peak_steps">
+            <item>
+             <widget class="QToolButton" name="peak_add_step">
+              <property name="text">
+               <string>Add</string>
+              </property>
+              <property name="icon">
+               <iconset theme="Add" resource="../resources.qrc">
+                <normaloff>:/icons/Add.svg</normaloff>:/icons/Add.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="peak_remove_step">
+              <property name="text">
+               <string>Remove</string>
+              </property>
+              <property name="icon">
+               <iconset theme="Delete" resource="../resources.qrc">
+                <normaloff>:/icons/Delete.svg</normaloff>:/icons/Delete.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="peak_move_up">
+              <property name="text">
+               <string>Move Up</string>
+              </property>
+              <property name="icon">
+               <iconset theme="ChevronUp" resource="../resources.qrc">
+                <normaloff>:/icons/ChevronUp.svg</normaloff>:/icons/ChevronUp.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QToolButton" name="peak_move_down">
+              <property name="text">
+               <string>Move Down</string>
+              </property>
+              <property name="icon">
+               <iconset theme="ChevronDown" resource="../resources.qrc">
+                <normaloff>:/icons/ChevronDown.svg</normaloff>:/icons/ChevronDown.svg</iconset>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="horizontalSpacer_peak_steps">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
+         </layout>
         </widget>
        </item>
        <item row="0" column="1">
-        <widget class="EnumComboBox" name="peak_method"/>
-       </item>
-       <item row="2" column="0" colspan="2">
         <widget class="QGroupBox" name="groupBox_2">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+           <horstretch>1</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="title">
-          <string>Method Parameters</string>
+          <string>Selected Step</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignmentFlag::AlignCenter</set>
          </property>
          <layout class="QVBoxLayout" name="verticalLayout_3">
+          <item>
+           <layout class="QHBoxLayout" name="horizontalLayout_peak_method">
+            <item>
+             <widget class="QLabel" name="detectionMethodLabel">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>Method</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="EnumComboBox" name="peak_method"/>
+            </item>
+           </layout>
+          </item>
           <item>
            <widget class="QStackedWidget" name="stacked_widget_peak">
             <property name="currentIndex">
@@ -640,6 +745,178 @@ li.checked::marker { content: &quot;\2612&quot;; }
               </item>
               <item row="1" column="1">
                <widget class="DecimalSpinBox" name="peak_ecg_promac_gaussian_sd"/>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="page_peak_threshold">
+             <layout class="QFormLayout" name="formLayout_peak_threshold">
+              <item row="0" column="0">
+               <widget class="QLabel" name="label_peak_threshold_direction">
+                <property name="text">
+                 <string>Direction</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="EnumComboBox" name="peak_threshold_direction"/>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="label_peak_threshold_method">
+                <property name="text">
+                 <string>Threshold</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="EnumComboBox" name="peak_threshold_method"/>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="label_peak_threshold_value">
+                <property name="text">
+                 <string>Threshold Value</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="DecimalSpinBox" name="peak_threshold_value"/>
+              </item>
+              <item row="3" column="0">
+               <widget class="QLabel" name="label_peak_threshold_fixed_minimum">
+                <property name="text">
+                 <string>Fixed Minimum</string>
+                </property>
+               </widget>
+              </item>
+              <item row="3" column="1">
+               <widget class="DecimalSpinBox" name="peak_threshold_fixed_minimum"/>
+              </item>
+              <item row="4" column="0">
+               <widget class="QLabel" name="label_peak_threshold_reference_window">
+                <property name="text">
+                 <string>Reference Window</string>
+                </property>
+               </widget>
+              </item>
+              <item row="4" column="1">
+               <widget class="DecimalSpinBox" name="peak_threshold_reference_window"/>
+              </item>
+              <item row="5" column="0">
+               <widget class="QLabel" name="label_peak_threshold_prominence_window">
+                <property name="text">
+                 <string>Prominence Window</string>
+                </property>
+               </widget>
+              </item>
+              <item row="5" column="1">
+               <widget class="DecimalSpinBox" name="peak_threshold_prominence_window"/>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="page_peak_slope">
+             <layout class="QFormLayout" name="formLayout_peak_slope">
+              <item row="0" column="0">
+               <widget class="QLabel" name="label_peak_slope_direction">
+                <property name="text">
+                 <string>Direction</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="EnumComboBox" name="peak_slope_direction"/>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="label_peak_slope_max_rise_time">
+                <property name="text">
+                 <string>Max. Rise Time</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_max_rise_time"/>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="label_peak_slope_rise_method">
+                <property name="text">
+                 <string>Minimum Rise</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="EnumComboBox" name="peak_slope_rise_method"/>
+              </item>
+              <item row="3" column="0">
+               <widget class="QLabel" name="label_peak_slope_rise_value">
+                <property name="text">
+                 <string>Rise Value</string>
+                </property>
+               </widget>
+              </item>
+              <item row="3" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_rise_value"/>
+              </item>
+              <item row="4" column="0">
+               <widget class="QLabel" name="label_peak_slope_rise_fixed">
+                <property name="text">
+                 <string>Fixed Minimum</string>
+                </property>
+               </widget>
+              </item>
+              <item row="4" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_rise_fixed"/>
+              </item>
+              <item row="5" column="0">
+               <widget class="QLabel" name="label_peak_slope_rise_window">
+                <property name="text">
+                 <string>Reference Window</string>
+                </property>
+               </widget>
+              </item>
+              <item row="5" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_rise_window"/>
+              </item>
+              <item row="6" column="0">
+               <widget class="QLabel" name="label_peak_slope_min_slope">
+                <property name="text">
+                 <string>Minimum Slope</string>
+                </property>
+               </widget>
+              </item>
+              <item row="6" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_min_slope"/>
+              </item>
+              <item row="7" column="0">
+               <widget class="QLabel" name="label_peak_slope_pair_distance">
+                <property name="text">
+                 <string>Pair Distance</string>
+                </property>
+               </widget>
+              </item>
+              <item row="7" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_pair_distance"/>
+              </item>
+              <item row="8" column="0">
+               <widget class="QLabel" name="label_peak_slope_pair_ratio">
+                <property name="text">
+                 <string>Pair Ratio</string>
+                </property>
+               </widget>
+              </item>
+              <item row="8" column="1">
+               <widget class="DecimalSpinBox" name="peak_slope_pair_ratio"/>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="page_peak_merge">
+             <layout class="QFormLayout" name="formLayout_peak_merge">
+              <item row="0" column="0">
+               <widget class="QLabel" name="label_peak_merge_min_distance">
+                <property name="text">
+                 <string>Min. Distance</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="DecimalSpinBox" name="peak_merge_min_distance"/>
               </item>
              </layout>
             </widget>

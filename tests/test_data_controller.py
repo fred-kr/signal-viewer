@@ -23,15 +23,18 @@ from signal_viewer.enum_defs import (
     FilterMethod,
     InputFileFormat,
     PeakDetectionAlgorithm,
+    PeakRefinementMethod,
+    PeakThresholdMethod,
     RateComputationMethod,
     SectionChange,
 )
 from signal_viewer.sv_data.data_controller import DataController
-from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, ProcessingConfig
+from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, ProcessingConfig, default_peak_step
 from signal_viewer.sv_data.workers import SectionResultWorker
 from signal_viewer.type_defs import (
     PeakDetectionRequest,
     PeaksLocalMaxima,
+    PeakStep,
     ProcessingRequest,
     RateSettings,
 )
@@ -229,7 +232,7 @@ def test_apply_processing_emits_signal_peaks_and_rate(csv_file: Path) -> None:
 def test_peak_edits_emit_peaks_and_rate(csv_file: Path) -> None:
     dc, emitted = _loaded_with_section(csv_file)
     section = dc.active_section
-    request = PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
+    request = PeakDetectionRequest.of(PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
 
     dc.detect_peaks(request)
     assert section.peaks_local.to_list() == sine_peaks().tolist()
@@ -259,7 +262,9 @@ def _config() -> ProcessingConfig:
     """The PPG band-pass with a detector whose result on the 1 Hz sine is known, and a rate that fits 20 s."""
     return attrs.evolve(
         TEMPLATE_PPG_ELGENDI.derive("Sine"),
-        detection=PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)),
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
+        ),
         rate=SHORT_RATE,
     )
 
@@ -284,11 +289,51 @@ def test_run_config_processes_then_detects(csv_file: Path) -> None:
     assert section.rate_data.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 6)
     summary = section.get_summary()["processing_parameters"]
     assert summary["configuration"] == "Sine"
-    assert summary["peak_detection_method"] == PeakDetectionAlgorithm.LocalMaxima
+    assert summary["peak_detection_steps"] == [{"method": "local_maxima", "parameters": {"search_radius": 40}}]
     assert emitted == [
         (section, SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.RATE),
         (section, SectionChange.PEAKS | SectionChange.RATE),
     ]
+
+
+def _threshold(value: float) -> PeakStep:
+    step = default_peak_step(PeakRefinementMethod.AmplitudeThreshold)
+    return PeakStep(step.method, {**(step.params or {}), "method": PeakThresholdMethod.FixedValue, "value": value})
+
+
+def test_run_config_runs_every_detection_step(csv_file: Path) -> None:
+    """The filtered sine peaks near 1: a threshold of 5 leaves no peak, one of -5 leaves all of them."""
+    dc, _ = _loaded_with_section(csv_file)
+    section = dc.active_section
+    detector = _config().detection.detector
+
+    dc.run_config(attrs.evolve(_config(), detection=PeakDetectionRequest.of(detector, _threshold(-5.0))))
+    assert len(section.peaks_local) == len(sine_peaks())
+
+    strict = attrs.evolve(_config(), name="Strict", detection=PeakDetectionRequest.of(detector, _threshold(5.0)))
+    dc.run_config(strict)
+
+    assert section.applied_config is strict
+    assert section.peaks_detected and section.peaks_local.is_empty()
+    assert section.get_summary()["processing_parameters"]["peak_detection_steps"] == [
+        step.to_dict() for step in strict.detection.steps
+    ]
+
+
+def test_detection_steps_that_cannot_run_are_reported_and_change_nothing(csv_file: Path) -> None:
+    dc, emitted = _loaded_with_section(csv_file)
+    section = dc.active_section
+    dc.update_peaks("add", np.array([3]))
+    emitted.clear()
+    failures: list[Exception] = []
+    dc.sig_task_failed.connect(failures.append)
+
+    dc.detect_peaks(PeakDetectionRequest.of(_threshold(0.5)))
+
+    assert len(failures) == 1 and isinstance(failures[0], ValueError)
+    assert "has to be a peak detector" in str(failures[0])
+    assert section.peaks_local.to_list() == [3] and not section.peaks_detected
+    assert emitted == []
 
 
 def test_run_config_skips_detection_when_processing_fails(csv_file: Path) -> None:
@@ -357,7 +402,9 @@ def test_lock_and_unlock(csv_file: Path) -> None:
 
     # A locked section is not touched by a late detection result or another lock.
     emitted.clear()
-    dc.detect_peaks(PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
+    dc.detect_peaks(
+        PeakDetectionRequest.of(PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
+    )
     dc.lock_active()
     assert emitted == []
 
@@ -450,7 +497,9 @@ def test_workers_deliver_on_the_gui_thread(csv_file: Path, qapp: QtCore.QCoreApp
     finished: list[bool] = []
     dc.sig_task_finished.connect(lambda: finished.append(True))
 
-    dc.detect_peaks(PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
+    dc.detect_peaks(
+        PeakDetectionRequest.of(PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)))
+    )
     _wait_until(qapp, lambda: len(finished) == 1)
     assert section.peaks_local.to_list() == sine_peaks().tolist()
     assert seen == [(threading.get_ident(), SectionChange.PEAKS | SectionChange.RATE)]

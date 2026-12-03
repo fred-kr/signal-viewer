@@ -12,55 +12,161 @@
 <h1>Detecting and editing peaks</h1>
 
 <p>Peak detection runs on the processed signal of the active section. <b>Run</b> in the Parameter Inputs dock
-processes the signal and detects the peaks in one step, with the detection method of the selected
+processes the signal and detects the peaks in one go, with the detection steps of the selected
 <a href="configurations.html">configuration</a>. Detected peaks appear as yellow dots on the signal plot, and the
 lower plot immediately shows the rate computed from them (see <a href="results.html#rate">Rate calculation</a>).
 Afterwards you correct single peaks directly on the plot.</p>
 
-<h2 id="settings"><a name="settings"></a>Change the method or its parameters</h2>
+<h2 id="steps"><a name="steps"></a>Detection steps</h2>
 
-<p>The defaults rarely fit a recording at the first try. The detection method and its parameters are part of the
-configuration and are changed in the configuration editor:</p>
+<p>A configuration detects peaks in steps, like it filters the signal in steps:</p>
 
 <ol>
-    <li>Press the edit button next to the <b>Configuration</b> dropdown and open the <b>Peak detection</b> tab.</li>
-    <li>Change a parameter, or choose another <b>Detection Method</b>.</li>
-    <li>Press <b>Run</b> in the editor (or Enter in the input). The editor stays open and the plot behind it shows
+    <li>The first step is the <b>detector</b>. It finds the candidate peaks in the processed signal. Every
+        configuration has exactly one; see <a href="#methods">Detectors</a>.</li>
+    <li>Every further step is a <b>refinement</b>. It receives the processed signal and the peaks the step above it
+        left, and returns the peaks that remain. There can be any number of refinements, in any order, and the same
+        one more than once.</li>
+</ol>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Refinement</th><th>What it does</th><th>Typical use</th></tr>
+    <tr><td><a href="#threshold">AmplitudeThreshold</a></td><td>Drops peaks that are too small. The limit is a fixed value or derived from the signal.</td><td>Noise that a detector picks up while the heart pauses.</td></tr>
+    <tr><td><a href="#slope-gate">SlopeGate</a></td><td>Keeps the peaks that the signal rose to steeply from a trough shortly before. Optionally keeps only the higher of two close peaks.</td><td>Slow drifts, noise on a plateau, the second hump of a double beat.</td></tr>
+    <tr><td><a href="#merge">MergeClosePeaks</a></td><td>Merges peaks that lie closer together than a minimum distance into one.</td><td>The flat or clipped tops LocalMaxima and LocalMinima return sample by sample.</td></tr>
+</table>
+
+<p>The order matters, because each step sees only what the step above it left. An amplitude threshold before a merge
+step removes small peaks first, so they cannot pull a merged peak away from the real one. A threshold after a slope
+gate takes its "typical peak" from the peaks that passed the gate, not from all candidates. The list in the editor
+shows one line per step with its main values, for example:</p>
+
+<pre>1. LocalMinima, radius 60 samples
+2. Slope gate: rise of 40 % of typical within 1.5 s, valleys
+3. Merge peaks closer than 60 samples</pre>
+
+<p>The steps are stored in the configuration, and with it in every <a href="projects.html">project file</a> and
+<a href="../reference/configuration_file.html">configuration file</a>. A configuration saved before detection steps
+existed opens as a single detector step; for LocalMaxima and LocalMinima a MergeClosePeaks step is added, so it finds
+the same peaks as before (see <a href="../reference/configuration_file.html#versions">Format versions</a>).</p>
+
+<h2 id="settings"><a name="settings"></a>Edit the steps</h2>
+
+<p>The defaults rarely fit a recording at the first try. The steps are changed in the configuration editor:</p>
+
+<ol>
+    <li>Press the edit button next to the <b>Configuration</b> dropdown and open the <b>Peak detection</b> tab.
+        <b>Detection Steps</b> on the left lists the steps, <b>Selected Step</b> on the right shows the inputs of
+        the step that is selected in the list.</li>
+    <li>Select a step and change a parameter, or choose another <b>Method</b> for it. For the first step, Method
+        offers the detectors; for every other step, the refinements.</li>
+    <li><b>Add</b> puts a new AmplitudeThreshold below the selected step; <b>Remove</b>, <b>Move Up</b> and
+        <b>Move Down</b> act on the selected refinement. The detector cannot be removed or moved.</li>
+    <li>Press <b>Run</b> in the editor (or Enter in an input). The editor stays open and the plot behind it shows
         the new peaks. If the selected configuration is a template, you are asked once for the name of the
         configuration your changes are saved as.</li>
     <li>Repeat until the peaks fit. <b>OK</b> saves the configuration and closes the editor. <b>Cancel</b> closes
         it and drops every edit made since the editor was opened or since the last Run.</li>
 </ol>
 
-<p>Only the parameters of the selected method are stored in the configuration. Switching to another method shows
-that method's defaults.</p>
+<p>Choosing another method for a step resets that step to the defaults of the new method. When LocalMaxima or
+LocalMinima is chosen as the detector of a list that has no refinement yet, a MergeClosePeaks step with the same
+distance as the radius is added below it; remove it if you want every sample of a flat top. To try a detection
+without one of its steps, remove the step and press Run; Cancel brings it back.</p>
 
-<h2 id="methods"><a name="methods"></a>Detection methods</h2>
+<p>A threshold and a slope gate write the limit they actually used to the status log on every run, for example
+<code>Step 2: Peak threshold PercentOfTypicalPeak 35 % -&gt; 0.412 (signal value)</code>. Read it there to compare
+methods, or to turn a relative limit into a fixed one.</p>
 
-<p><b>Detection Method</b> lists every available algorithm; hover an entry for a description. The inputs under
-<b>Method Parameters</b> change with the method, and each has a tooltip with its meaning, unit, default and range
-(full list: <a href="../reference/dock_parameters.html#peak-detection">Parameter Inputs reference</a>). Methods
-without a parameter page run with their published defaults.</p>
+<h2 id="methods"><a name="methods"></a>Detectors</h2>
+
+<p><b>Method</b> of the first step lists every available detector; hover an entry for a description. The inputs
+below it change with the detector, and each has a tooltip with its meaning, unit, default and range (full list:
+<a href="../reference/dock_parameters.html#peak-detection">Parameter Inputs reference</a>). Detectors without a
+parameter page run with their published defaults.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
-    <tr><th>Method</th><th>For</th><th>How it works</th></tr>
-    <tr><td>LocalMaxima, LocalMinima</td><td>Any periodic signal</td><td>A sample is a peak when it is the highest (lowest) value within <b>Radius</b> samples on either side; peaks closer than the radius are merged. The radius defaults to half the sampling rate once a file is loaded. Simple and predictable; a good first try on signals the other methods were not made for.</td></tr>
-    <tr><td>PPG_Elgendi</td><td>PPG</td><td>Systolic peak detector of Elgendi et al. (2013): two moving averages over the squared signal mark the beats. The method of the PPG Elgendi template.</td></tr>
+    <tr><th>Detector</th><th>For</th><th>How it works</th></tr>
+    <tr><td>LocalMaxima, LocalMinima</td><td>Any periodic signal</td><td>A sample is a peak when it is the highest (lowest) value within <b>Radius</b> samples on either side. Every sample of a flat or clipped top is returned, which is why these two detectors go together with a MergeClosePeaks step. The radius defaults to half the sampling rate once a file is loaded. Simple and predictable; a good first try on signals the other detectors were not made for, and the usual base for the threshold and the slope gate.</td></tr>
+    <tr><td>PPG_Elgendi</td><td>PPG</td><td>Systolic peak detector of Elgendi et al. (2013): two moving averages over the squared signal mark the beats. The detector of the PPG Elgendi template.</td></tr>
     <tr><td>ECG_NeuroKit</td><td>ECG</td><td>The default ECG detector of neurokit2: QRS complexes are found where the smoothed gradient exceeds a moving threshold, the R-peak is the maximum inside each.</td></tr>
-    <tr><td>ECG_Emrich_2023</td><td>ECG</td><td>FastNVG: visibility-graph detector, fast and sample-accurate. The method of the ECG Emrich template.</td></tr>
+    <tr><td>ECG_Emrich_2023</td><td>ECG</td><td>FastNVG: visibility-graph detector, fast and sample-accurate. The detector of the ECG Emrich template.</td></tr>
     <tr><td>ECG_XQRS</td><td>ECG</td><td>The XQRS detector of the WFDB package, followed by a correction that moves each location to the real extreme within a radius and removes implausible peaks.</td></tr>
     <tr><td>ECG_Promac</td><td>ECG</td><td>Runs several detectors and keeps the locations most of them agree on. Robust but slow.</td></tr>
     <tr><td>ECG_Gamboa_2008</td><td>ECG</td><td>Histogram-based amplitude threshold with a gradient search.</td></tr>
     <tr><td>ECG_PanTompkins_1985, ECG_Hamilton_2002, ECG_Martinez_2004, ECG_Christov_2004, ECG_Nabian_2018, ECG_EngzeeMod_2012, ECG_Manikandan_2012, ECG_Elgendi_2010, ECG_Kalidas_2017, ECG_Rodrigues_2021</td><td>ECG</td><td>Classic and recent R-peak detectors from the literature, as implemented in neurokit2. No parameters.</td></tr>
 </table>
 
+<h2 id="threshold"><a name="threshold"></a>Amplitude threshold</h2>
+
+<p>Drops the peaks whose value does not reach a limit. Use it when the detector marks noise as beats, typically
+while the heart pauses and the largest ripple within the search radius becomes a "peak". <b>Threshold</b> chooses
+how the limit is found, <b>Threshold Value</b> is the N of that method:</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Threshold</th><th>A peak passes when</th><th>Use it for</th></tr>
+    <tr><td>PercentOfTypicalPeak (default, 35 %)</td><td>its value reaches N % of a typical beat, the 90th percentile of all incoming peak values</td><td>A band-pass filtered signal, whose baseline is near 0. Adapts to every sensor gain.</td></tr>
+    <tr><td>PercentOfMedianProminence (30 %)</td><td>its prominence, the height above the lower of the two troughs around it, reaches N % of the median prominence of all incoming peaks</td><td>An unfiltered or drifting signal. Ignores the baseline level.</td></tr>
+    <tr><td>PercentOfRange (30 %)</td><td>its value lies in the top N % of the signal range</td><td>Clean signals without artefact spikes, which stretch the range.</td></tr>
+    <tr><td>MedianPlusMAD (5)</td><td>its value exceeds the median of the signal by N robust standard deviations</td><td>A classic noise threshold on a signal without drift.</td></tr>
+    <tr><td>FixedValue</td><td>its value reaches N, in the units of the processed signal</td><td>One recording whose level you read off the plot. Has to be set anew for every recording.</td></tr>
+</table>
+
+<p><b>Reference Window</b> (seconds, 0 = off) takes the typical peak, the median prominence or the range from the
+peaks around each peak instead of from the whole section, for a signal that gets weaker or stronger over the
+recording. Make it much longer than the longest pause, or the noise of a pause becomes its own reference.
+<b>Fixed Minimum</b> adds a fixed limit on top of a relative one; a peak has to pass both. <b>Direction</b> Down
+mirrors everything for valleys: a valley has to be deep enough.</p>
+
+<h2 id="slope-gate"><a name="slope-gate"></a>Slope gate</h2>
+
+<p>Keeps the peaks that the signal rose to from a trough shortly before. For every peak the step looks for the
+lowest point within <b>Max. Rise Time</b> before it, but after the previous accepted peak, and measures the rise
+from there. Use it when height alone does not separate beats from the rest: a slow drift reaches the same height as
+a beat but takes much longer, and the second hump of a double beat has no real trough before it.</p>
+
+<ul>
+    <li><b>Minimum Rise</b> sets how large the rise has to be: PercentOfTypicalRise (default; N % of the 90th
+        percentile of all rises, 40 % is a good start), FixedValue (signal units) or Off.</li>
+    <li><b>Minimum Slope</b> (0 = off) additionally demands a steepness, in signal units per second, measured
+        between 10 % and 90 % of the rise.</li>
+    <li>Of two peaks without a real trough between them, the higher one is kept.</li>
+    <li><b>Pair Distance</b> (0 = off) switches on the pair rule for double beats with a real dip between the two
+        humps: of two peaks closer together than this, the lower one is dropped. Two peaks that are about equally
+        high, within <b>Pair Ratio</b>, both stay, so a run of fast, even beats is not halved. Set the distance a
+        little above the distance between the humps and well below the shortest beat interval.</li>
+    <li><b>Reference Window</b> and <b>Fixed Minimum</b> work as for the amplitude threshold, on the rise.</li>
+</ul>
+
+<p>For valleys, combine LocalMinima with <b>Direction</b> Down: the rise becomes the fall into the valley.</p>
+
+<h2 id="merge"><a name="merge"></a>Merge close peaks</h2>
+
+<p>Merges peaks closer together than <b>Min. Distance</b> samples into one peak at their midpoint, repeatedly until
+none are left. LocalMaxima and LocalMinima return every sample of a flat or clipped top; a merge step with the
+detector's radius as distance turns each top into one peak. Put it last when a threshold or a slope gate is in the
+list, so that these judge the real candidates and not merged positions. It can also follow any other detector to
+enforce a minimum distance between peaks.</p>
+
+<h2 id="recipes"><a name="recipes"></a>Starting points</h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Signal</th><th>Steps</th></tr>
+    <tr><td>Clean, regular beats</td><td>LocalMaxima; MergeClosePeaks</td></tr>
+    <tr><td>Beats with pauses in which noise is detected</td><td>LocalMaxima; AmplitudeThreshold (PercentOfTypicalPeak 35 %); MergeClosePeaks</td></tr>
+    <tr><td>Drifting baseline, unfiltered signal</td><td>LocalMaxima; AmplitudeThreshold (PercentOfMedianProminence 30 %); MergeClosePeaks</td></tr>
+    <tr><td>Slow beats with double humps, drifts between beats</td><td>LocalMaxima; SlopeGate (PercentOfTypicalRise 40 %, Pair Distance above the hump distance); MergeClosePeaks</td></tr>
+    <tr><td>Beats that point down</td><td>LocalMinima; the same refinements with Direction Down</td></tr>
+    <tr><td>ECG or PPG detector that marks a few small artefacts</td><td>The detector; AmplitudeThreshold</td></tr>
+</table>
+
 <h2 id="run"><a name="run"></a>Run the detection</h2>
 
 <p>Press <b>Run</b>, in the dock or in the configuration editor. The signal is processed first, then the detection
 runs in the background; a busy overlay covers the main window until it finishes. The result replaces every
-existing peak of the section, including manual edits. If the method finds fewer than two peaks, a warning asks you
-to change the parameters or the method. <b>Restore Defaults</b> in the editor resets the inputs of the shown method
-page; <b>Clear Peaks</b> in the dock removes all peaks but keeps the processed signal.</p>
+existing peak of the section, including manual edits. If the steps leave fewer than two peaks, a warning asks you
+to change the parameters or the method. <b>Restore Defaults</b> in the editor resets the selected detection step
+to the defaults of its method; <b>Clear Peaks</b> in the dock removes all peaks but keeps the processed signal.</p>
 
 <p>Detection and processing are tied together: every Run starts from the raw signal and discards the peaks.
 Settle the configuration first, then correct single peaks.</p>
@@ -99,8 +205,9 @@ edits, <a href="projects.html">save a project</a>.</p>
     <li><b>Remove every peak in an area:</b> Ctrl+drag a rectangle over the area, then press <b>Ctrl+D</b>
         (Plot &gt; Remove Peaks in Selection).</li>
     <li><b>Detect inside an area:</b> Ctrl+drag a rectangle, then press <b>Ctrl+F</b> (Plot &gt; Find Peaks in
-        Selection). The detection method of the configuration selected in the dock runs on that stretch only and
-        the peaks it finds are added to the existing ones. They count as peaks added by hand. Ten samples at both
+        Selection). The detection steps of the configuration selected in the dock run on that stretch only and
+        the peaks they find are added to the existing ones. A limit derived from the signal (typical peak, range,
+        typical rise) is that of the stretch, not of the section. They count as peaks added by hand. Ten samples at both
         edges of the selection are skipped to avoid edge artefacts. Useful for a noisy patch where the global run
         failed.</li>
 </ul>

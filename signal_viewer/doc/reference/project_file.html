@@ -189,7 +189,7 @@ found.</p>
     <tr><td><code>bounds</code></td><td>two integers</td><td>First and last row of the section in the channel, both included.</td></tr>
     <tr><td><code>locked</code></td><td>boolean</td><td>Whether the section was locked. A locked section has both result members.</td></tr>
     <tr><td><code>rate</code></td><td>object</td><td>Rate settings of the section, in the form of the <a href="configuration_file.html#rate"><code>rate</code> block of a configuration</a>. Present for every section, also one without a configuration.</td></tr>
-    <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection method of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
+    <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection steps of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
     <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find Peaks in Selection count as added.</td></tr>
     <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings. <code>null</code> for a section that was never run or was reset.</td></tr>
     <tr><td><code>frame</code></td><td>member name or null</td><td>Processed signal and peaks. <code>null</code> for a section nothing was done to yet.</td></tr>
@@ -225,7 +225,7 @@ differ. The configuration of both sections of the example:</p>
 
 <pre id="example-configuration-member">{
   "format": "signal-viewer/processing-configuration",
-  "format_version": 1,
+  "format_version": 2,
   "id": "0f3c9a5e7b1d4c2e9a6f8d2b4e7c1a35",
   "name": "Local maxima, 0.3 s radius",
   "description": "Test recording: a sine instead of an ECG",
@@ -249,8 +249,10 @@ differ. The configuration of both sections of the example:</p>
     "standardization": null
   },
   "peak_detection": {
-    "method": "local_maxima",
-    "parameters": {"search_radius": 30}
+    "steps": [
+      {"method": "local_maxima", "parameters": {"search_radius": 30}},
+      {"method": "merge_close_peaks", "parameters": {"min_distance": 30}}
+    ]
   },
   "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"}
 }</pre>
