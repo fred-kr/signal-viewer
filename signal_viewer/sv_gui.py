@@ -19,7 +19,13 @@ from pyside_widgets import OverlayWidget, ResizableMessageBox, SearchableDataTre
 from signal_viewer.enum_defs import LogLevel
 from signal_viewer.generated.ui_main_window import Ui_MainWindow
 from signal_viewer.sv_config import Config
-from signal_viewer.sv_plots.result_plot import SPLINE_K_MAX, SPLINE_K_MIN, ResultFitModel, ResultPlotScope
+from signal_viewer.sv_plots.result_plot import (
+    SPLINE_K_MAX,
+    SPLINE_K_MIN,
+    ResultFitModel,
+    ResultLowerPanel,
+    ResultPlotScope,
+)
 from signal_viewer.sv_widgets.dlg_metadata import MetadataDialog
 from signal_viewer.sv_widgets.dock_log_window import StatusMessageDock
 from signal_viewer.sv_widgets.dock_param_inputs import InputsDock
@@ -129,6 +135,25 @@ class SVGUI(QtWidgets.QMainWindow):
         scope_row.addWidget(QtWidgets.QLabel("Show:"))
         scope_row.addWidget(self.combo_box_result_plot_scope)
 
+        self.combo_box_result_plot_lower = QtWidgets.QComboBox()
+        self.combo_box_result_plot_lower.addItem("Peak amplitude", ResultLowerPanel.PeakAmplitude)
+        self.combo_box_result_plot_lower.addItem("Peak spacing", ResultLowerPanel.PeakSpacing)
+        self.combo_box_result_plot_lower.setToolTip(
+            "What the lowest panel shows: the processed signal value at each peak, or the seconds since the "
+            "previous peak."
+        )
+        self.combo_box_result_plot_lower.setWhatsThis(
+            "<p>What the lowest panel of the plot shows.</p>"
+            "<p>Peak amplitude: the processed signal value at each peak. Peak spacing: the seconds since the previous "
+            "peak, drawn at the later peak of each pair. A double-counted beat shows up as two alternating bands. "
+            "The axis ends just above the usual spacing so that long pauses do not flatten the rest; the title "
+            "counts the points above it.</p>"
+            '<p><a href="help:user_guide/results.html#plot">Open the user guide</a></p>'
+        )
+        scope_row.addSpacing(12)
+        scope_row.addWidget(QtWidgets.QLabel("Lower plot:"))
+        scope_row.addWidget(self.combo_box_result_plot_lower)
+
         self.combo_box_result_plot_fit = QtWidgets.QComboBox()
         self.combo_box_result_plot_fit.addItem("Exponential (Gamma GLM, log link)", ResultFitModel.LogLinear)
         self.combo_box_result_plot_fit.addItem("Linear (Gaussian GLM)", ResultFitModel.Linear)
@@ -229,6 +254,21 @@ class SVGUI(QtWidgets.QMainWindow):
             "Enter What's This mode (Shift+F1), then click any control to read what it does"
         )
 
+        self.action_mark_selection = QtGui.QAction(QtGui.QIcon("://icons/Important"), "Mark Selection", self)
+        self.action_mark_selection.setShortcut(QtGui.QKeySequence("Ctrl+M"))
+        mark_help = (
+            "Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, "
+            "press Ctrl+M to mark that area. Every exported peak, rate window and section touching a marked sample "
+            "gets contains_marker = TRUE."
+        )
+        self.action_mark_selection.setToolTip(mark_help)
+        self.action_mark_selection.setWhatsThis(mark_help)
+        self.action_unmark_selection = QtGui.QAction(QtGui.QIcon("://icons/Eraser"), "Remove Markers in Selection", self)
+        self.action_unmark_selection.setShortcut(QtGui.QKeySequence("Ctrl+Shift+M"))
+        unmark_help = "Select an area with Ctrl+drag, then press Ctrl+Shift+M to remove the markers inside it."
+        self.action_unmark_selection.setToolTip(unmark_help)
+        self.action_unmark_selection.setWhatsThis(unmark_help)
+
         self.action_export_to_csv = QtGui.QAction(QtGui.QIcon("://icons/ArrowExportLtr"), "Export to CSV")
         self.action_export_to_csv.setToolTip("Save the result table currently shown (peaks or rate) as a CSV file")
         self.action_export_to_xlsx = QtGui.QAction(QtGui.QIcon("://icons/ArrowExportLtr"), "Export to XLSX")
@@ -318,6 +358,9 @@ class SVGUI(QtWidgets.QMainWindow):
             ]
         )
 
+        self.ui.menu_plot.insertActions(
+            self.ui.action_show_section_overview, [self.action_mark_selection, self.action_unmark_selection]
+        )
         self.ui.menu_plot.insertSeparator(self.ui.action_show_section_overview)
 
         self.ui.menu_help.addSeparator()
@@ -419,6 +462,7 @@ class SVGUI(QtWidgets.QMainWindow):
     @QtCore.Slot(QtGui.QCloseEvent)
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         self.write_settings()
+        self.dock_status_log.log_text_box.remove_sink()
         self.dock_status_log.close()
         self.dock_parameters.close()
         self.dock_sections.close()

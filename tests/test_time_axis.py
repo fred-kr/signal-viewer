@@ -1,0 +1,451 @@
+"""
+Tests for the time axes: the top axis of the Graph page plots and the time axis of the Results figure.
+
+Two modes, switched in the plots' right-click menu ("Time axis") or in Settings > Plot:
+
+- Time of day (default, needs the file's date-time column): `HH:MM:SS.mmm` close up, `HH:MM`, and only the full
+  hour (`06`, `18`) zoomed out; the axis label names the visible dates.
+- Elapsed since file start: `30 h` zoomed out, `30:15`, and `30:15:02.250` close up.
+"""
+
+import datetime as dt
+import re
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+from PySide6 import QtCore, QtWidgets
+
+from signal_viewer.enum_defs import GraphLowerPanel, TimeAxisMode
+from signal_viewer.sv_config import Config
+
+FS = 20
+N = FS * 300
+START = dt.datetime(2026, 8, 5, 17, 0, 0, 275_000)
+DAY = 24 * 3600 * FS  # samples per day
+
+
+@pytest.fixture
+def axis(qapp: QtWidgets.QApplication):
+    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
+
+    item = TimeDeltaAxisItem(orientation="top")
+    item.set_time_reference(START, 1 / FS, elapsed_offset=0.0)
+    item.set_mode(TimeAxisMode.TimeOfDay)
+    return item
+
+
+def ticks(axis, first_sample: float, last_sample: float, pixels: int = 1000) -> tuple[list[float], list[str]]:
+    levels = axis.tickValues(first_sample, last_sample, pixels)
+    assert levels, "no ticks"
+    spacing, values = levels[0]
+    return values, axis.tickStrings(values, axis.scale, spacing)
+
+
+def sample_at(when: dt.datetime) -> float:
+    return (when - START).total_seconds() * FS
+
+
+# --- Time of day -------------------------------------------------------------------------------------------------------
+
+
+def test_time_of_day_zoomed_out_shows_full_hours(axis) -> None:
+    values, texts = ticks(axis, 0, 5 * DAY)
+    assert len(texts) >= 4
+    assert all(re.fullmatch(r"\d\d", t) for t in texts), texts
+    first_hour = int(texts[0])
+    day = START.date() if first_hour > START.hour else START.date() + dt.timedelta(days=1)
+    assert values[0] == pytest.approx(sample_at(dt.datetime.combine(day, dt.time(first_hour))), abs=1e-3)
+    assert not all(t == "00" for t in texts), "several hours of the day, not only midnight"
+
+
+def test_time_of_day_zoomed_in_shows_hours_and_minutes(axis) -> None:
+    _, texts = ticks(axis, 0, 2 * 3600 * FS)
+    assert all(re.fullmatch(r"\d\d:\d\d", t) for t in texts), texts
+    assert "18:00" in texts
+
+
+def test_time_of_day_close_up_shows_milliseconds(axis) -> None:
+    _, texts = ticks(axis, 0, 30 * FS)
+    assert all(re.fullmatch(r"\d\d:\d\d:\d\d\.\d{3}", t) for t in texts), texts
+    assert "17:00:10.000" in texts
+    _, texts = ticks(axis, 0, 2 * FS)
+    assert any(not t.endswith(".000") for t in texts), f"sub-second ticks when very close: {texts}"
+
+
+def test_time_of_day_label_names_the_visible_dates(axis) -> None:
+    ticks(axis, 0, 3 * DAY)
+    assert axis.labelText.startswith("Time of day")
+    assert "05.08.2026" in axis.labelText and "08.08.2026" in axis.labelText
+    ticks(axis, 0, 3600 * FS)
+    assert "05.08.2026" in axis.labelText and "08.08" not in axis.labelText
+
+
+def test_labels_do_not_collide_at_any_zoom(axis) -> None:
+    """With the axis' real font, neighbouring labels never overlap, from days down to a second."""
+    for span in (5 * DAY, DAY, 6 * 3600 * FS, 3600 * FS, 600 * FS, 60 * FS, 10 * FS, FS):
+        values, texts = ticks(axis, 0, span, pixels=900)
+        px_per_tick = 900 / span * (values[1] - values[0]) if len(values) > 1 else 900
+        widest = max(axis.label_width(t) for t in texts)
+        assert px_per_tick >= widest, (span, texts)
+
+
+# --- Elapsed since file start --------------------------------------------------------------------------------------------
+
+
+def test_elapsed_zoomed_out_shows_hours(axis) -> None:
+    axis.set_mode(TimeAxisMode.Elapsed)
+    _, texts = ticks(axis, 0, 5 * DAY)
+    assert all(re.fullmatch(r"\d+ h", t) for t in texts), texts
+    assert texts[0] == "0 h"
+    assert axis.labelText == "Elapsed time since file start"
+
+
+def test_elapsed_counts_from_the_file_start_not_the_section_start(axis) -> None:
+    axis.set_time_reference(START + dt.timedelta(days=1), 1 / FS, elapsed_offset=24 * 3600.0)
+    axis.set_mode(TimeAxisMode.Elapsed)
+    _, texts = ticks(axis, 0, 2 * DAY)
+    assert texts[0] == "24 h", texts
+
+
+def test_elapsed_zoomed_in_and_close_up(axis) -> None:
+    axis.set_mode(TimeAxisMode.Elapsed)
+    _, texts = ticks(axis, 0, 2 * 3600 * FS)
+    assert all(re.fullmatch(r"\d+:\d\d", t) for t in texts), texts
+    assert "1:00" in texts
+    _, texts = ticks(axis, 0, 30 * FS)
+    assert all(re.fullmatch(r"\d+:\d\d:\d\d\.\d{3}", t) for t in texts), texts
+    assert "0:00:10.000" in texts
+
+
+@pytest.mark.parametrize("span", [30 * FS, 600 * FS, 3 * 3600 * FS, 3 * DAY])
+def test_original_mode_is_the_original_axis(qapp: QtWidgets.QApplication, span: int) -> None:
+    """`Original` reproduces the axis of the unmodified program: elapsed since section start, days as `d`."""
+    from PySide6 import QtGui
+
+    from signal_viewer.sv_plots.graphic_items import OriginalTimeAxisItem, TimeDeltaAxisItem
+
+    original = OriginalTimeAxisItem(orientation="top")
+    ours = TimeDeltaAxisItem(orientation="top")
+    ours.set_time_reference(START, 1 / FS, elapsed_offset=3600.0)
+    ours.set_mode(TimeAxisMode.Original)
+    for item in (original, ours):
+        item.setScale(1 / FS)
+        item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())  # set while painting; the test calls the axes directly
+    expected = original.tickValues(0, span, 1000)
+    assert ours.tickValues(0, span, 1000) == expected
+    spacing, values = expected[0]
+    assert ours.tickStrings(values, ours.scale, spacing) == original.tickStrings(values, original.scale, spacing)
+    assert not ours.label.isVisible(), "the original axis had no label"
+
+
+def test_leaving_original_mode_drops_its_unit(qapp: QtWidgets.QApplication) -> None:
+    """The original axis appends units like "(seconds)" to the label; they must not stick to the other modes."""
+    from PySide6 import QtGui
+
+    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
+
+    item = TimeDeltaAxisItem(orientation="top")
+    item.set_time_reference(START, 1 / FS)
+    item.setScale(1 / FS)
+    item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())
+    for mode in (TimeAxisMode.Elapsed, TimeAxisMode.TimeOfDay):
+        item.set_mode(mode)  # first shown in this mode, as in the app: mode -> Original -> mode
+        ticks(item, 0, 5 * FS)
+        item.set_mode(TimeAxisMode.Original)
+        spacing, values = item.tickValues(0, 5 * FS, 1000)[0]
+        item.tickStrings(values, item.scale, spacing)  # the original sets labelUnits here
+        assert item.labelUnits
+        item.set_mode(mode)
+        ticks(item, 0, 5 * FS)
+        assert item.labelUnits == "", mode
+        assert "(" not in item.label.toPlainText() or "no date-time" in item.label.toPlainText()
+
+
+def test_original_mode_zoomed_out_shows_days(qapp: QtWidgets.QApplication) -> None:
+    from PySide6 import QtGui
+
+    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
+
+    item = TimeDeltaAxisItem(orientation="top")
+    item.set_mode(TimeAxisMode.Original)
+    item.setScale(1 / FS)
+    item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())
+    spacing, values = item.tickValues(0, 20 * DAY, 1000)[0]
+    assert all(t.endswith(" d") for t in item.tickStrings(values, item.scale, spacing))
+
+
+def test_time_of_day_without_clock_says_why(qapp: QtWidgets.QApplication) -> None:
+    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
+
+    item = TimeDeltaAxisItem(orientation="top")
+    item.set_time_reference(None, 1 / FS)
+    item.set_mode(TimeAxisMode.TimeOfDay)
+    assert "no date-time column" in item.labelText
+
+
+def test_without_clock_time_of_day_falls_back_to_elapsed(qapp: QtWidgets.QApplication) -> None:
+    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
+
+    item = TimeDeltaAxisItem(orientation="top")
+    item.set_time_reference(None, 1 / FS, elapsed_offset=0.0)
+    item.set_mode(TimeAxisMode.TimeOfDay)
+    _, texts = ticks(item, 0, 3600 * FS)
+    assert all(re.fullmatch(r"\d+:\d\d", t) for t in texts), texts
+    assert texts[0] == "0:00", "no negative or shifted start like the old axis"
+    assert item.labelText.startswith("Elapsed time since file start")
+
+
+# --- Graph page: right-click menu and settings ----------------------------------------------------------------------
+
+
+def timestamps(n: int = N) -> list[dt.datetime]:
+    return [START + dt.timedelta(milliseconds=50 * i) for i in range(n)]
+
+
+@pytest.fixture
+def sv_app(qapp: QtWidgets.QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from signal_viewer.sv_app import SVApp
+    from signal_viewer.sv_gui import SVGUI
+
+    monkeypatch.setattr(SVGUI, "maybe_show_error_dialog", lambda self, *args, **kwargs: None)
+    previous = Config.plot.time_axis_mode
+    Config.plot.time_axis_mode = TimeAxisMode.TimeOfDay
+    t = np.arange(N) / FS
+    path = tmp_path / "mussels.csv"
+    pl.DataFrame(
+        {
+            "time": [s.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] for s in timestamps()],
+            "Sensor_5": 300 * np.sin(2 * np.pi * t / 3),
+        }
+    ).write_csv(path)
+    app = SVApp()
+    app._on_file_opened(str(path))
+    app.data.update_metadata(signal_col="Sensor_5")
+    app.read_data()
+    yield app
+    app.close_file()
+    app.gui.close()
+    Config.plot.time_axis_mode = previous
+
+
+def top_axes(sv_app):
+    return [pw.getPlotItem().getAxis("top") for pw in (sv_app.plot.pw_main, sv_app.plot.pw_rate)]
+
+
+def time_menu_actions(plot_widget) -> dict[str, object]:
+    menu = plot_widget.getPlotItem().vb.menu
+    submenus = [a.menu() for a in menu.actions() if a.menu() is not None and a.text() == "Time axis"]
+    assert len(submenus) == 1, [a.text() for a in menu.actions()]
+    return {a.text(): a for a in submenus[0].actions()}
+
+
+def test_right_click_menu_switches_the_time_axis(sv_app) -> None:
+    main_actions = time_menu_actions(sv_app.plot.pw_main)
+    rate_actions = time_menu_actions(sv_app.plot.pw_rate)
+    assert list(main_actions) == ["Original (since section start)", "Elapsed since file start", "Time of day"]
+    assert main_actions["Time of day"].isChecked() and not main_actions["Elapsed since file start"].isChecked()
+    assert all(axis.mode == TimeAxisMode.TimeOfDay for axis in top_axes(sv_app))
+    assert all(axis.clock_start == START for axis in top_axes(sv_app))
+
+    main_actions["Elapsed since file start"].trigger()
+
+    assert all(axis.mode == TimeAxisMode.Elapsed for axis in top_axes(sv_app)), "both plots follow"
+    assert rate_actions["Elapsed since file start"].isChecked(), "the other plot's menu shows the choice too"
+    assert Config.plot.time_axis_mode == TimeAxisMode.Elapsed, "remembered for the next start"
+
+    rate_actions["Original (since section start)"].trigger()
+    assert all(axis.mode == TimeAxisMode.Original for axis in top_axes(sv_app))
+    assert Config.plot.time_axis_mode == TimeAxisMode.Original
+
+    rate_actions["Time of day"].trigger()
+    assert all(axis.mode == TimeAxisMode.TimeOfDay for axis in top_axes(sv_app))
+    assert main_actions["Time of day"].isChecked()
+
+
+def test_a_confirmed_section_is_selected_and_editable(sv_app) -> None:
+    """After New Section > Confirm the new section is active, so it can be edited at once (base section is locked)."""
+    sv_app.gui.ui.action_create_new_section.setChecked(True)
+    sv_app.plot.region_selector.setRegion((1000, 3000))
+    sv_app._on_confirm_section()
+
+    section = sv_app.data.active_section
+    assert section is sv_app.data.sections.get_section(sv_app.data.sections.index(1))
+    assert not section.is_locked
+    assert sv_app.gui.dock_parameters.isEnabled()
+    assert not sv_app.plot.block_clicks
+    assert sv_app.gui.dock_sections.list_view.currentIndex().row() == 1, "the list shows the selection too"
+
+
+def test_a_section_knows_its_distance_from_the_file_start(sv_app) -> None:
+    sv_app.data.create_section(1000, 2999)
+    sv_app.data.set_active_section(sv_app.data.sections.index(1))
+    for axis in top_axes(sv_app):
+        assert axis.clock_start == timestamps()[1000]
+        assert axis.elapsed_offset == pytest.approx(1000 / FS)
+
+
+def test_settings_dialog_choice_is_applied(sv_app) -> None:
+    Config.plot.time_axis_mode = TimeAxisMode.Elapsed  # what the dialog does on OK; reaches `_on_setting_changed`
+    assert all(axis.mode == TimeAxisMode.Elapsed for axis in top_axes(sv_app))
+    assert time_menu_actions(sv_app.plot.pw_main)["Elapsed since file start"].isChecked()
+    assert sv_app.result_plot.time_mode == TimeAxisMode.Elapsed
+
+
+@pytest.fixture
+def section_with_peaks(sv_app):
+    """An editable section with peaks 3 s apart; the lower plot is back on the rate afterwards."""
+    sv_app.data.create_section(0, N - 1)
+    sv_app.data.set_active_section(sv_app.data.sections.index(sv_app.data.sections.rowCount() - 1))
+    sv_app.data.update_peaks("add", np.arange(15, N - 1, 3 * FS, dtype=np.int32))
+    yield sv_app.data.active_section
+    sv_app.plot.set_lower_panel(GraphLowerPanel.Rate)
+
+
+def lower_legend(sv_app) -> str:
+    return sv_app.plot.pw_rate.plotItem.legend.getLabel(sv_app.plot.rate_curve).text
+
+
+def lower_panel_actions(sv_app) -> dict[str, object]:
+    menu = sv_app.plot.pw_rate.getPlotItem().vb.menu
+    submenus = [a.menu() for a in menu.actions() if a.menu() is not None and a.text() == "Lower plot"]
+    assert len(submenus) == 1, [a.text() for a in menu.actions()]
+    return {a.text(): a for a in submenus[0].actions()}
+
+
+def test_right_click_menu_switches_the_lower_plot_to_peak_spacing(sv_app, section_with_peaks) -> None:
+    curve = sv_app.plot.rate_curve
+    actions = lower_panel_actions(sv_app)
+    assert actions["Rate (bpm)"].isChecked() and lower_legend(sv_app) == "Rate"
+    rate_x = curve.getData()[0].copy()
+
+    actions["Peak spacing"].trigger()
+    x, y = curve.getData()
+    peaks = section_with_peaks.peaks_local.to_numpy()
+    assert sv_app.plot.lower_panel == GraphLowerPanel.PeakSpacing
+    assert Config.plot.graph_lower_panel == GraphLowerPanel.PeakSpacing
+    assert np.array_equal(x, peaks[1:]) and np.allclose(y, 3.0)
+    assert curve.opts["symbol"] == "o" and curve.opts["pen"].style() == QtCore.Qt.PenStyle.NoPen
+    assert lower_legend(sv_app) == "Peak spacing [s]"
+    assert sv_app.plot.pw_rate.plotItem.vb.viewRange()[1][0] < 0.5, "the axis starts at zero"
+
+    actions["Rate (bpm)"].trigger()
+    assert np.array_equal(curve.getData()[0], rate_x)
+    assert curve.opts["symbol"] is None and curve.opts["pen"].style() != QtCore.Qt.PenStyle.NoPen
+    assert lower_legend(sv_app) == "Rate"
+    assert sv_app.plot.pw_rate.plotItem.vb.autoRangeEnabled()[1], "the rate scales its axis itself again"
+
+
+def test_peak_spacing_follows_peak_edits(sv_app, section_with_peaks) -> None:
+    sv_app.plot.set_lower_panel(GraphLowerPanel.PeakSpacing)
+    before = sv_app.plot.rate_curve.getData()[1].size
+    sv_app.data.update_peaks("add", np.array([15 + FS], dtype=np.int32))
+    x, y = sv_app.plot.rate_curve.getData()
+    assert y.size == before + 1
+    assert y[0] == pytest.approx(1.0) and y[1] == pytest.approx(2.0)
+
+
+def test_a_long_pause_does_not_flatten_the_lower_plot(sv_app, section_with_peaks) -> None:
+    pause = section_with_peaks.peaks_local.to_numpy()[40:60]
+    sv_app.data.update_peaks("remove", pause.astype(np.int32))
+    sv_app.plot.set_lower_panel(GraphLowerPanel.PeakSpacing)
+    assert sv_app.plot.rate_curve.getData()[1].max() == pytest.approx(63.0)
+    assert sv_app.plot.pw_rate.plotItem.vb.viewRange()[1][1] < 30
+    assert "1 longer than" in lower_legend(sv_app)
+
+
+def test_settings_dialog_choice_switches_the_lower_plot(sv_app, section_with_peaks) -> None:
+    Config.plot.graph_lower_panel = GraphLowerPanel.PeakSpacing  # what the dialog does on OK
+    assert sv_app.plot.lower_panel == GraphLowerPanel.PeakSpacing
+    assert lower_panel_actions(sv_app)["Peak spacing"].isChecked()
+
+
+# --- Results figure ------------------------------------------------------------------------------------------------------
+
+
+def locked_section(sv_app, start: int = 0, stop: int = N - 1):
+    sv_app.data.create_section(start, stop)
+    sv_app.data.set_active_section(sv_app.data.sections.index(sv_app.data.sections.rowCount() - 1))
+    sv_app.data.update_peaks("add", np.arange(15, stop - start, 3 * FS, dtype=np.int32))
+    sv_app.data.lock_active()
+    section = sv_app.data.active_section
+    # The app locks on a worker thread; its result arrives through the event loop.
+    import time
+
+    deadline = time.monotonic() + 30
+    while not section.is_locked and time.monotonic() < deadline:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+    assert section.is_locked
+    return section
+
+
+def test_lower_plot_combo_switches_the_result_panel(sv_app) -> None:
+    from signal_viewer.sv_plots.result_plot import ResultLowerPanel
+
+    combo = sv_app.gui.combo_box_result_plot_lower
+    assert combo.currentData() == ResultLowerPanel.PeakAmplitude
+    assert sv_app.result_plot.lower_panel == ResultLowerPanel.PeakAmplitude
+    combo.setCurrentIndex(combo.findData(ResultLowerPanel.PeakSpacing))
+    assert sv_app.result_plot.lower_panel == ResultLowerPanel.PeakSpacing
+
+
+def draw_results(sv_app, mode: TimeAxisMode):
+    from pyqtgraph.widgets.MatplotlibWidget import MatplotlibWidget
+
+    from signal_viewer.sv_plots.result_plot import ResultPlotController
+
+    widget = MatplotlibWidget()
+    widget.show()
+    controller = ResultPlotController(widget, lambda: sv_app.data.sections.editable_sections)
+    controller.set_time_mode(mode)
+    controller.set_section(sv_app.data.active_section)
+    fig = widget.getFigure()
+    fig.canvas.draw()
+    return widget, [ax for ax in fig.axes if not ax.get_title(loc="left").startswith("Rate vs.")]
+
+
+def test_results_figure_in_time_of_day(sv_app) -> None:
+    import matplotlib.dates as mdates
+
+    section = locked_section(sv_app, 1000, N - 1)
+    widget, axes = draw_results(sv_app, TimeAxisMode.TimeOfDay)
+    try:
+        bottom = axes[-1]
+        assert bottom.get_xlabel().startswith("Time of day, 05.08.2026")
+        x, _ = axes[0].get_lines()[0].get_data()
+        window_starts = section.rate_data.get_column("section_index").to_numpy()
+        expected = mdates.date2num([timestamps()[1000 + i] for i in window_starts])
+        assert np.allclose(x, expected)
+        labels = [t.get_text() for t in bottom.get_xticklabels() if t.get_text()]
+        assert labels and all(re.fullmatch(r"\d\d:\d\d(:\d\d\.\d{3})?|\d\d", t) for t in labels), labels
+    finally:
+        widget.close()
+
+
+def test_results_figure_elapsed_since_file_start(sv_app) -> None:
+    section = locked_section(sv_app, 1000, N - 1)
+    widget, axes = draw_results(sv_app, TimeAxisMode.Elapsed)
+    try:
+        assert axes[-1].get_xlabel().startswith("Elapsed time since file start")
+        x, _ = axes[0].get_lines()[0].get_data()
+        window_starts = section.rate_data.get_column("section_index").to_numpy()
+        assert np.allclose(x, (window_starts + 1000) / FS), "seconds since the file start, not the section start"
+    finally:
+        widget.close()
+
+
+def test_results_figure_in_original_mode(sv_app) -> None:
+    """As in the original program: seconds since the section start, labelled h:mm:ss."""
+    section = locked_section(sv_app, 1000, N - 1)
+    widget, axes = draw_results(sv_app, TimeAxisMode.Original)
+    try:
+        assert axes[-1].get_xlabel() == "Time since section start [h:mm:ss]"
+        x, _ = axes[0].get_lines()[0].get_data()
+        window_starts = section.rate_data.get_column("section_index").to_numpy()
+        assert np.allclose(x, window_starts / FS)
+        labels = [t.get_text() for t in axes[-1].get_xticklabels() if t.get_text()]
+        assert labels and all(re.fullmatch(r"(\d+:)?\d+:\d\d", t) for t in labels), labels
+    finally:
+        widget.close()

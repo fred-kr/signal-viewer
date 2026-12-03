@@ -26,6 +26,7 @@ without a parameter page run with their published defaults.</p>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Method</th><th>For</th><th>How it works</th></tr>
     <tr><td>LocalMaxima, LocalMinima</td><td>Any periodic signal</td><td>A sample is a peak when it is the highest (lowest) value within <b>Radius</b> samples on either side; peaks closer than the radius are merged. The radius defaults to half the sampling rate once a file is loaded. Simple and predictable; a good first try on signals the other methods were not made for.</td></tr>
+    <tr><td>SlopeGatedMaxima, SlopeGatedMinima</td><td>Any pulse signal, e.g. mussel hearts</td><td>A local maximum (minimum) only counts when the signal rose to it (fell into it) from a trough shortly before by enough, and optionally steeply enough. Rejects noise during pauses, slow drifts and the second hump of a double beat. See <a href="#slope-gated">Slope-gated detection</a>.</td></tr>
     <tr><td>PPG_Elgendi</td><td>PPG</td><td>Systolic peak detector of Elgendi et al. (2013): two moving averages over the squared signal mark the beats. Pair with the PPG_Elgendi pipeline.</td></tr>
     <tr><td>ECG_NeuroKit</td><td>ECG</td><td>The default ECG detector of neurokit2: QRS complexes are found where the smoothed gradient exceeds a moving threshold, the R-peak is the maximum inside each.</td></tr>
     <tr><td>ECG_Emrich_2023</td><td>ECG</td><td>FastNVG: visibility-graph detector, fast and sample-accurate. Pair with the ECG_Emrich_2023 pipeline.</td></tr>
@@ -48,7 +49,16 @@ first, then detect, then correct.</p>
 <h2 id="navigate"><a name="navigate"></a>Navigate the plot</h2>
 
 <p>The upper plot shows the processed signal with the peaks, the lower one the rate; both share the time axis along
-the top, which shows elapsed time as <code>h:mm:ss</code> and adapts its unit to the zoom level.</p>
+the top. Right-click a plot and choose <b>Time axis</b> to switch it between <i>Original</i> (as in the unmodified
+program: the time since the section start), the <i>time of day</i> from the
+file's date-time column (<code>HH:MM:SS.mmm</code> close up, <code>HH:MM</code>, and only the full hour when zoomed out
+over days, with the visible dates in its label) and the <i>time elapsed since the file start</i> (<code>30 h</code>,
+<code>30:15</code>, <code>30:15:02.250</code>). The Results figure follows the same choice.</p>
+<p>Right-click the lower plot and choose <b>Lower plot</b> to switch it between the <i>Rate (bpm)</i> and the
+<i>Peak spacing</i>: the seconds since the previous peak, one dot at the later peak of each pair, updated after
+every peak edit. Double counted beats show up as two alternating bands. The axis ends 25 % above the 99th percentile,
+so that long pauses do not flatten everything else; the legend counts the dots above it. The choice is also in
+Settings &gt; Plot and is remembered.</p>
 
 <ul>
     <li><b>Mouse wheel</b> zooms the time axis around the cursor. <b>Left-drag</b> pans along the time axis.</li>
@@ -80,6 +90,138 @@ the top, which shows elapsed time as <code>h:mm:ss</code> and adapts its unit to
 peak you removed before (or the reverse) cancels the earlier edit.</p>
 
 <p>The rate in the lower plot is recomputed after every edit once the section has more than three peaks.</p>
+
+<h2 id="threshold"><a name="threshold"></a>Peak threshold (LocalMaxima, LocalMinima)</h2>
+
+<p>A local-extreme search finds a "peak" in every stretch of the signal, also in pure noise, e.g. while the heart
+pauses. The <b>Threshold</b> drops candidates that are too small to be a beat; it is applied before close candidates
+are merged, so a real peak keeps its position. After each detection the status log states the threshold that was
+used in signal units, e.g. <i>Peak threshold PercentOfTypicalPeak 35 % -&gt; 148.7</i>, so a method can be compared
+with a fixed value read off the plot. Choose:</p>
+<ul>
+    <li><b>PercentOfTypicalPeak</b> (recommended after a band-pass filter, e.g. Butterworth with a lower cutoff):
+        the peak value must reach N % of a typical beat. The typical beat is the 90th percentile of all candidate
+        values: most noise candidates lie below it, and a few artefact spikes lie above it without raising it. The
+        same value (start with 35 %) works for every sensor position. The filter must have moved the baseline to
+        about 0, since the percentage is taken from 0.</li>
+    <li><b>PercentOfMedianProminence</b> (unfiltered or drifting signal): the prominence of a candidate, its height above the lower of
+        the troughs on either side, must reach N % of the median prominence of all candidates. Because it compares
+        the candidates with each other, the same value (start with 30 %) works for every animal and sensor
+        position, and baseline level and drift do not matter. The median assumes that most candidates are beats:
+        when pauses take up more than about half of the section, use a reference window or FixedValue.</li>
+    <li><b>PercentOfRange</b>: the peak value must lie in the top N % of the signal range. Simple, but one artefact
+        spike stretches the range and raises the threshold.</li>
+    <li><b>FixedValue</b>: the peak value must reach a value you read off the plot. Has to be set for every
+        recording.</li>
+    <li><b>MedianPlusMAD</b>: the peak value must lie N robust standard deviations above the signal median. A
+        classic noise threshold for a stable baseline.</li>
+</ul>
+<p>The <b>Reference Window</b> (seconds; 0 = the whole section) makes PercentOfRange, PercentOfTypicalPeak and
+PercentOfMedianProminence local: the range, the typical peak or the median is taken from that many seconds around each candidate. Use it on long recordings
+whose signal drifts or slowly weakens, and make it much longer than the longest pause, e.g. 600 s. For LocalMinima
+everything is mirrored: a valley counts when it is deep enough. Find Peaks in Selection uses the selection as the
+reference.</p>
+<p><b>Fixed Minimum</b> adds a fixed value on top of a relative threshold: a peak has to pass both, so the stricter of
+the two applies. It is a signal value like FixedValue (for LocalMinima a valley must not exceed it), and a minimum
+prominence with PercentOfMedianProminence. It stops a relative threshold from sinking into the noise; 0 switches it
+off, and Off and FixedValue do not use it.</p>
+
+<h2 id="slope-gated"><a name="slope-gated"></a>Slope-gated detection (SlopeGatedMaxima, SlopeGatedMinima)</h2>
+
+<p>A heartbeat is a fast rise from a trough to a peak. These methods look for exactly that: first every local
+maximum within the <b>Radius</b> is a candidate, as for LocalMaxima. A candidate only becomes a peak when</p>
+<ul>
+    <li>its <b>trough</b>, the lowest point within the <b>Max. Rise Time</b> before it and after the previous peak,
+        lies far enough below it: the <b>rise</b> must reach the <b>Minimum Rise</b>, and</li>
+    <li>with a <b>Minimum Slope</b> set, the rise is steep enough: 80 % of the rise divided by its 10-90 % rise
+        time, the steep middle part of the upstroke. A long, flat, noisy trough does not make a beat look slow.</li>
+</ul>
+<p>Noise during a pause rises only a little, a slow drift or movement does not gain enough within the maximum rise
+time, and the second hump of a double beat (three-chambered heart) rises only from the shallow dip after the first.
+When the second hump is the higher one and the dip between them is shallow, the higher hump is kept as the peak of
+that beat.</p>
+<p>Start with <i>PercentOfTypicalRise</i> 40 %: the typical rise is the 90th percentile of the rises of all
+candidates, so the same value works for every sensor position, and since the rise is measured from the trough,
+neither the baseline nor a drift matter. Set the maximum rise time a little longer than one upstroke takes on the
+plot, e.g. 2 s. After each detection the status log states the minimum rise in signal units, e.g.
+<i>Slope gate PercentOfTypicalRise 40 %: rise &gt;= 182.3 within 2 s</i>. For SlopeGatedMinima everything is
+mirrored: a valley counts when the signal fell into it from a high point shortly before, deeply enough.</p>
+<p>With <i>PercentOfTypicalRise</i>, <b>Fixed Minimum</b> sets a minimum rise in signal units on top of the percentage; a
+candidate has to pass both. It is most useful with a Reference Window, whose typical rise becomes tiny during a
+pause, so that noise would otherwise pass. 0 switches it off.</p>
+<p>Every locked section's <code>Detected Peaks</code> sheet carries the <code>rise_height</code> (the rise from the
+trough, for valleys the depth of the fall, always positive) and the <code>rise_time</code> (its 10-90 % rise time in
+seconds) of each peak, for every detection method. For the slope-gated methods the trough is searched within the
+maximum rise time, as during detection; otherwise back to the previous peak.</p>
+
+<h3 id="pair-rule"><a name="pair-rule"></a>The pair rule (Pair Distance, Pair Ratio)</h3>
+
+<p>Some beats have two humps with a real dip between them, so both pass the minimum rise and the beat is counted
+twice. The pair rule, off until a <b>Pair Distance</b> is set, treats two peaks closer together than that distance
+as one beat and keeps only the higher one, unless they are about equally high: a candidate lower than
+<b>Pair Ratio</b> times the last peak is dropped, one higher than the last peak divided by the ratio replaces it,
+and in between both stay. The heights are measured from the lowest point of the beat (the deepest sample from the
+last peak's trough to the candidate), so the baseline does not matter. Peaks of about the same height both staying
+means a stretch of fast, even beats is not halved, which a larger radius would do.</p>
+<p>Read the spacing of the two humps off the plot and set the distance a little above it but below the shortest
+real beat interval, e.g. 2.5 s for humps 2 s apart and beats at least 2 s apart; 0.8 keeps peaks within 20 % of each
+other. The status log line then ends with <i>of two peaks within 2.5 s only the higher unless within 0.8</i>. For
+SlopeGatedMinima it is the deeper of two valleys that stays.</p>
+
+<h2 id="double-beats"><a name="double-beats"></a>Double beat check</h2>
+
+<p>Some animals, mussels in particular, produce a signal with two humps per heart beat (Seo et al. 2016, Biology
+Open 5:1752). A peak detector can then count two peaks per beat. The <b>Double Beats</b> tab of the parameter dock
+rates the peaks of the active section in consecutive windows (<b>Window Length</b>) and marks what it finds as thin
+coloured strips along the bottom of both plots. It never changes a peak. Press <b>Check</b> after the peak
+detection; change a threshold and press it again to see the effect. Each mark has its own threshold, lower values
+mark more, and 0 switches a mark off.</p>
+
+<ul>
+    <li><b>Height steps</b> (orange, <b>Height Difference</b>): the peaks typically differ from the peak before by
+        at least this percentage of the typical peak height, as when a high and a low peak take turns.</li>
+    <li><b>Spacing pattern</b> (green, <b>Spacing Difference</b>): the time between peaks is not uniform but
+        repeats in a pattern of two (short, long, short, long) or of three, and one interval typically differs
+        from the next by at least this percentage of the typical interval.</li>
+    <li><b>Irregular spacing</b> (pink, <b>Irregularity</b>): the intervals jump around their local trend by at least
+        this percentage of the typical interval (10th to 90th percentile) and follow no pattern of two or three. A
+        rate that rises or falls smoothly within the window is not irregular. The tab shows a legend of the
+        strip colours. Use it to find messy
+        stretches and set a <a href="#markers">marker</a> on them.</li>
+    <li><b>Elevated rate</b> (grey, <b>Rate Factor</b>): the window holds more than that many times the median
+        peak count of the windows within the <b>Neighbourhood</b> on either side. This finds stretches where only
+        some beats were counted twice; a heart that really speeds up for a few minutes is marked as well.</li>
+</ul>
+
+<p>All measures are medians and percentiles over the window, so one odd peak does not set a mark; a window with
+fewer than 6 peaks is not rated. The text below the inputs counts the marked windows and says how large each
+measure is in the recording (half the windows below one value, nine in ten below another), which helps choosing a
+threshold. Height steps and a spacing pattern have two possible causes that the check cannot tell apart: two peaks
+counted per beat, or beats that really take turns between a stronger and a weaker one. If the peak count stays the
+same where the pattern starts and stops, the second is the likelier reading. The marks say where to look, not what
+to delete.</p>
+
+<p>After a check, the <code>Detected Peaks</code>, <code>Rate Data</code> and <code>r_data</code> sheets of a locked
+section carry four more columns: <code>height_step</code>, <code>spacing_irregular</code> and
+<code>rate_elevated</code> (TRUE or FALSE; for a rate window, whether any part of it is marked) and
+<code>spacing_pattern</code> (0, or 2 or 3 for the length of the pattern). A further sheet, <code>Double Beat
+Check</code>, has one row per checked window with its peak count and the three measures as fractions
+(<code>height_change</code>, <code>spacing_change</code>, <code>spacing_spread</code>). The marks describe the
+peaks they were computed from: detecting peaks anew or resetting them removes the marks, editing single peaks by
+hand keeps them. <b>Remove Marks</b> deletes them.</p>
+
+<h2 id="markers"><a name="markers"></a>Markers</h2>
+
+<p>A marker flags a stretch of the recording, e.g. an event or an artefact, so it can be found again in the
+exported results. Ctrl+drag a rectangle, then press <b>Ctrl+M</b> (Plot &gt; Mark Selection). Only the left and
+right edge of the rectangle count: every sample in between is marked, whatever the signal value, and shown shaded
+red on the signal plot, the rate plot below it and the result plot. <b>Ctrl+Shift+M</b> removes the markers inside a rectangle. Markers belong to a section, need an unlocked user
+section and are kept when peaks are reset or the signal is reprocessed.</p>
+
+<p>When the section is locked, every sheet of the Excel export gets a <code>contains_marker</code> column with
+TRUE or FALSE: for a peak, whether the peak sample is marked; for a rate window, whether the window holds at least
+one marked sample; for a section (Global Bounds), whether any of its samples is marked. Lock the section again after
+changing its markers.</p>
 
 <p class="nav">Next: <a href="results.html">Results and export</a></p>
 
