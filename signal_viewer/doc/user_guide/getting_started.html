@@ -66,8 +66,11 @@ oxygen saturation. Choose <code>&lt;No Selection&gt;</code> when there is none. 
 
 <p class="note">Column names are cleaned for use inside the application: lower case, special characters and spaces
 replaced by underscores, accents removed. Tables and exported files show the cleaned names; the drop-down lists show
-the names as they are in the file. The names <code>index</code>, <code>section_index</code>, <code>is_peak</code>
-and <code>is_manual</code> are reserved and cannot be chosen.</p>
+the names as they are in the file. The names <code>index</code>, <code>section_index</code>, <code>is_peak</code>,
+<code>is_manual</code>, <code>is_marker</code> and <code>timestamp</code> are reserved and cannot be chosen. A
+date-time column, such as <code>time</code> with values like <code>2026-08-05 17:00:00.275</code>, is recognized as
+the clock time of the recording: the sampling rate is detected from it, the plots show the time of day, and the
+results get <code>date</code> and <code>time</code> columns.</p>
 
 <h2 id="load"><a name="load"></a>Load the data</h2>
 
@@ -78,7 +81,7 @@ From here, continue with <a href="sections.html">Working with sections</a>.</p>
 
 <p>The data table on the Import page now shows the frame of the active section: <code>index</code> (row in the
 file), <code>section_index</code> (row in the section), the raw signal, its processed copy, <code>is_peak</code>,
-<code>is_manual</code> and the info channel. Hover a header to see the data type, a cell to see its exact value.</p>
+<code>is_manual</code>, <code>is_marker</code> (1 for samples marked with Ctrl+M) and the info channel. Hover a header to see the data type, a cell to see its exact value.</p>
 
 <p>Loading the same file again discards all sections of the earlier load. When they hold unsaved work, you are
 asked first whether to save it as a project.</p>

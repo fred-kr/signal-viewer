@@ -9,6 +9,7 @@ The issue tests damage a written project member by member with `rewrite` and che
 it still restores.
 """
 
+import datetime as dt
 import io
 import json
 import zipfile
@@ -23,7 +24,7 @@ import pytest
 from loguru import logger
 from PySide6 import QtCore
 
-from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL
+from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_MARKER_COL, IS_PEAK_COL, TIMESTAMP_COL
 from signal_viewer.enum_defs import (
     PeakDetectionAlgorithm,
     PeakRefinementMethod,
@@ -33,7 +34,9 @@ from signal_viewer.enum_defs import (
 from signal_viewer.sv_data.data_controller import DataController
 from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, Issue, ProcessingConfig
 from signal_viewer.sv_data.project_file import (
+    PROJECT_FORMAT_VERSION,
     PROJECT_MEMBER,
+    SESSION_FORMAT_VERSION,
     SESSION_MEMBER,
     ProjectContents,
     read_project,
@@ -235,7 +238,7 @@ def test_the_members_are_readable_without_the_application(project: Path, recordi
         section = pl.read_ipc(archive.open("sections/ch00_s001.arrow"))
         configuration = json.loads(archive.read("configurations/ch00_s001.json"))
 
-    assert header["format"] == "signal-viewer/project" and header["format_version"] == 1
+    assert header["format"] == "signal-viewer/project" and header["format_version"] == PROJECT_FORMAT_VERSION
     assert header["source_file"] == {
         "name": "recording.csv",
         "path": recording.resolve().as_posix(),
@@ -277,6 +280,7 @@ def assert_same_section(restored: Section, original: Section) -> None:
     assert restored.peak_data.equals(original.peak_data), name
     assert restored.rate_data.equals(original.rate_data), name
     assert restored.get_summary() == original.get_summary(), name
+    assert restored.marker_ranges() == original.marker_ranges(), name
     if original.applied_config is None:
         assert restored.applied_config is None, name
     else:
@@ -479,7 +483,7 @@ def test_another_format_or_a_newer_version_is_an_error(project: Path) -> None:
     rewrite(project, edit_json(PROJECT_MEMBER, lambda data: data.update(format="something/else")))
     wrong_format = read_project(project)
     rewrite(project, edit_json(PROJECT_MEMBER, lambda data: data.update(format="signal-viewer/project")))
-    rewrite(project, edit_json(SESSION_MEMBER, lambda data: data.update(format_version=2)))
+    rewrite(project, edit_json(SESSION_MEMBER, lambda data: data.update(format_version=SESSION_FORMAT_VERSION + 1)))
     newer = read_project(project)
 
     assert wrong_format.contents is None and "Not a project file" in wrong_format.issues[0].message
@@ -776,8 +780,181 @@ def test_column_dtypes_survive_as_names() -> None:
     assert schema == {"a": pl.Float64(), "b": pl.Int16(), "c": pl.String(), "d": pl.String(), "e": pl.String()}
 
 
+def test_a_date_time_column_survives_as_a_date_time() -> None:
+    stored = str(pl.Datetime("us"))
+    assert "(" in stored, "a dtype with parameters, which is not an attribute of polars under that name"
+
+    schema = schema_from_columns({"time": stored, "day": "Date", "values": "List(Float64)"})
+
+    assert schema["time"].base_type() is pl.Datetime and schema["day"] == pl.Date()
+    assert schema["values"] == pl.String(), "a nested dtype cannot be rebuilt from its name alone"
+
+
 def test_contents_name_the_channels_that_are_not_stored(project: Path) -> None:
     contents = read_project(project).contents
 
     assert isinstance(contents, ProjectContents)
     assert contents.missing_channels == ["time", "Temp"]
+
+
+# --- Clock time and markers ---------------------------------------------------------------------------------------------
+
+CLOCK_START = dt.datetime(2026, 8, 5, 17, 0, 0, 250_000)  # noqa: DTZ001  (a logger writes local time without a zone)
+
+
+@pytest.fixture
+def clock_recording(tmp_path: Path) -> Path:
+    """40 s at 100 Hz with the time of every row written as text, as a logger does: `2026-08-05 17:00:00.250`."""
+    t = np.arange(N) / FS
+    stamps = [CLOCK_START + dt.timedelta(milliseconds=10 * i) for i in range(N)]
+    pl.DataFrame(
+        {
+            "time": [stamp.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3] for stamp in stamps],
+            "PPG A": np.sin(2 * np.pi * t),
+            "PPG B": np.sin(2 * np.pi * 1.25 * t),
+        }
+    ).write_csv(tmp_path / "clock.csv")
+    return tmp_path / "clock.csv"
+
+
+@pytest.fixture
+def marked(clock_recording: Path) -> DataController:
+    """
+    A recording with a clock time. Section 1: run, two markers, locked. Section 2: nothing but a marker. Section 3:
+    peaks by hand and a marker, unlocked.
+    """
+    dc = new_controller()
+    dc.open_file(clock_recording)
+    dc.update_metadata(signal_col="PPG A")
+    dc.load_data()
+
+    add_section(dc, 0, 1999)
+    dc.run_config(sine_config())
+    dc.set_markers_in_range(300, 449, True)
+    dc.set_markers_in_range(1000, 1000, True)
+    dc.lock_active()
+
+    add_section(dc, 2000, 2999)
+    dc.set_markers_in_range(0, 99, True)
+
+    add_section(dc, 3000, 3999)
+    dc.update_peaks("add", np.array([50, 250, 450, 650, 850]))
+    dc.update_rate(RateSettings(window_length=5, step=1))
+    dc.set_markers_in_range(200, 299, True)
+    return dc
+
+
+def marked_rows(section: Section) -> list[int]:
+    return np.flatnonzero(section.data.get_column(IS_MARKER_COL).to_numpy()).tolist()
+
+
+def test_the_clock_time_is_stored_with_the_raw_data(marked: DataController, tmp_path: Path) -> None:
+    project = save(marked, tmp_path / "clock.svproj")
+    with zipfile.ZipFile(project) as archive:
+        header = json.loads(archive.read("project.json"))
+        session = json.loads(archive.read("session.json"))
+        raw = pl.read_ipc(archive.open("data/ch00.arrow"))
+
+    assert header["format_version"] == session["format_version"] == 2
+    assert header["metadata"]["columns"]["time"].startswith("Datetime")
+    assert session["channels"][0]["time"] == TIMESTAMP_COL
+    assert raw.columns == [INDEX_COL, "ppg_a", TIMESTAMP_COL] and raw.schema[TIMESTAMP_COL] == pl.Datetime("us")
+    assert raw.item(0, TIMESTAMP_COL) == CLOCK_START
+
+
+def test_clock_time_and_markers_survive_save_and_open(marked: DataController, tmp_path: Path) -> None:
+    result = read_project(save(marked, tmp_path / "clock.svproj"))
+
+    assert result.issues == ()
+    restored = new_controller()
+    assert result.contents is not None
+    restored.load_project(result.contents)
+    assert_same_state(restored, marked)
+
+    assert restored.metadata.time_column == "time" and restored.channels == ["PPG A", "PPG B"]
+    locked, untouched, by_hand = restored._channels["PPG A"].sections.editable_sections
+    assert marked_rows(locked) == [*range(300, 450), 1000] and locked.is_locked
+    assert locked.peak_data.columns[1:3] == ["date", "time"], "the stored result, with the time of each peak"
+    assert locked.peak_data.get_column("contains_marker").sum() == 2, "the peaks at 325 and 425"
+    assert marked_rows(untouched) == list(range(100)) and untouched.is_pristine, "a marker is no processing"
+    assert marked_rows(by_hand) == list(range(200, 300))
+    assert by_hand.rate_data.get_column("contains_marker").any(), "the rate preview is computed with the markers"
+    assert by_hand.data.item(0, TIMESTAMP_COL) == CLOCK_START + dt.timedelta(seconds=30)
+
+
+def test_markers_are_in_the_session_description(marked: DataController) -> None:
+    sections = session_to_dict(marked.snapshot_project().session)["channels"][0]["sections"]
+
+    assert [section["markers"] for section in sections] == [[[300, 449], [1000, 1000]], [[0, 99]], [[200, 299]]]
+
+
+def test_a_channel_read_from_the_source_file_later_has_the_clock_time(
+    marked: DataController, tmp_path: Path, errors: list[str]
+) -> None:
+    dc = opened(save(marked, tmp_path / "clock.svproj"))
+
+    dc.set_active_channel("PPG B")
+
+    assert errors == []
+    assert dc.base_df.columns == [INDEX_COL, "ppg_b", TIMESTAMP_COL]
+    assert dc.base_df.item(N - 1, TIMESTAMP_COL) == CLOCK_START + dt.timedelta(milliseconds=10 * (N - 1))
+
+
+def test_a_version_1_project_opens_without_clock_time_and_markers(
+    analysed: DataController, project: Path
+) -> None:
+    def as_version_1(data: dict[str, Any]) -> None:
+        data["format_version"] = 1
+        for channel in data.get("channels", []):
+            del channel["time"]
+            for section in channel["sections"]:
+                del section["markers"]
+
+    rewrite(project, edit_json(PROJECT_MEMBER, as_version_1))
+    rewrite(project, edit_json(SESSION_MEMBER, as_version_1))
+
+    result = read_project(project)
+
+    assert result.issues == ()
+    restored = new_controller()
+    assert result.contents is not None
+    restored.load_project(result.contents)
+    assert_same_state(restored, analysed)
+    assert all(not s.has_markers for s in restored._channels["PPG A"].sections.editable_sections)
+
+
+def test_unusable_markers_are_skipped_one_by_one(marked: DataController, tmp_path: Path) -> None:
+    project = save(marked, tmp_path / "clock.svproj")
+
+    def change(data: dict[str, Any]) -> None:
+        sections = data["channels"][0]["sections"]
+        sections[0]["markers"] = [[300, 449], [1500, 2000], [5, 2], "x", [7, 7.5], [1000, 1000]]
+        sections[1]["markers"] = "all of it"
+
+    rewrite(project, edit_json(SESSION_MEMBER, change))
+
+    result = read_project(project)
+
+    assert severities(result.issues) == ["warning"] * 5
+    assert [issue.path for issue in result.issues] == [
+        *(f"session.json: channels[0].sections[0].markers[{i}]" for i in (1, 2, 3, 4)),
+        "session.json: channels[0].sections[1].markers",
+    ]
+    assert "not a range inside the 2000 samples of the section" in result.issues[0].message
+    dc = opened(project)
+    locked, untouched, _ = dc._channels["PPG A"].sections.editable_sections
+    assert locked.marker_ranges() == [(300, 449), (1000, 1000)] and locked.is_locked
+    assert untouched.marker_ranges() == []
+
+
+def test_a_time_that_names_no_date_time_column_is_dropped(marked: DataController, tmp_path: Path) -> None:
+    project = save(marked, tmp_path / "clock.svproj")
+    rewrite(project, edit_json(SESSION_MEMBER, lambda data: data["channels"][0].update(time="ppg_a")))
+
+    result = read_project(project)
+
+    assert severities(result.issues) == ["warning"] and result.issues[0].path == "session.json: channels[0].time"
+    assert "restored without a clock time" in result.issues[0].message
+    dc = opened(project)
+    assert dc.base_df.columns == [INDEX_COL, "ppg_a"], "the stored column is not taken for a clock time unasked"
+    assert dc.active_section.marker_ranges() == [(200, 299)], "everything else is restored"

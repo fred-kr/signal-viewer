@@ -16,7 +16,7 @@ import polars as pl
 from loguru import logger
 from PySide6 import QtCore
 
-from signal_viewer.constants import INDEX_COL
+from signal_viewer.constants import INDEX_COL, TIMESTAMP_COL
 from signal_viewer.enum_defs import InputFileFormat, SectionChange, TextFileSeparator
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_models import DataFrameModel, FileMetadata, SectionListModel
@@ -41,6 +41,7 @@ from signal_viewer.sv_data.workers import (
     WorkerRunner,
 )
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     PeakDetectionRequest,
     ProcessingRequest,
     RateSettings,
@@ -70,6 +71,68 @@ class Channel:
     active_section: Section
 
 
+def _detect_sampling_rate(lf: pl.LazyFrame, schema: dict[str, pl.DataType]) -> int:
+    """
+    The sampling rate from the file's time column, `0` when it cannot be told.
+
+    A date-time column is the time column outright; only without one does `detect_sampling_rate` guess among the
+    columns, where integer sensor columns would otherwise count as candidates and make the guess fail.
+    """
+    time_col = next((c for c, dtype in schema.items() if dtype.base_type() is pl.Datetime), None)
+    try:
+        if time_col is not None:
+            return detect_sampling_rate(lf.filter(pl.col(time_col).is_not_null()), time_column=time_col)
+        return detect_sampling_rate(lf)
+    except Exception:
+        return 0
+
+
+def _drop_empty_rows(df: pl.DataFrame, file_name: str) -> pl.DataFrame:
+    """
+    `df` without rows in which every column is empty.
+
+    Recordings appended from hourly logger files have an empty line between the hours and at the end; read as
+    rows, each would be a sample without time and signal. The row index is added after this, so it stays gapless.
+    """
+    empty = pl.all_horizontal(pl.all().is_null())
+    n_empty = df.select(empty.sum()).item()
+    if n_empty:
+        logger.info(f"Skipped {n_empty} empty lines in {file_name}.")
+        df = df.filter(~empty)
+    return df
+
+
+def _fill_missing_times(times: pl.Series, file_name: str) -> pl.Series:
+    """
+    The file's time column as naive microsecond date-times; rows without a time get one interpolated linearly from
+    their neighbours (or extended at the ends), so the clock never has holes.
+    """
+    times = times.dt.replace_time_zone(None).cast(pl.Datetime("us"))
+    n_missing = times.null_count()
+    if n_missing == 0 or n_missing == times.len():
+        return times
+    logger.info(f"{n_missing} rows of {file_name} have no time; it was interpolated from the rows around them.")
+    as_int = times.cast(pl.Int64).interpolate()
+    known = as_int.is_not_null().to_numpy()
+    if not known.all():
+        # Before the first or after the last known time: continue with the mean step between known times.
+        positions = np.flatnonzero(known)
+        first, last = int(positions[0]), int(positions[-1])
+        values = as_int.to_numpy()  # float64 with NaN where the time is unknown
+        step = (values[last] - values[first]) / max(last - first, 1)
+        extended = values[first] + (np.arange(values.size) - first) * step
+        as_int = pl.Series(times.name, np.where(known, values, extended).round().astype(np.int64))
+    return as_int.cast(pl.Datetime("us")).alias(times.name)
+
+
+def _base_columns(base: Section) -> list[str]:
+    """The columns of a base section that come from the file: `index`, signal, info and clock time, as present."""
+    columns = [INDEX_COL, base.signal_name] + ([base.info_name] if base.info_name is not None else [])
+    if TIMESTAMP_COL in base.data.columns:
+        columns.append(TIMESTAMP_COL)
+    return columns
+
+
 class DataController(QtCore.QObject):
     """
     Owns the loaded file, its metadata, and every `Section` of every channel.
@@ -93,6 +156,9 @@ class DataController(QtCore.QObject):
     sig_channel_changed = QtCore.Signal(object)  # the now-active Channel
     sig_active_section_changed = QtCore.Signal(object)  # the now-active Section
     sig_section_changed = QtCore.Signal(object, object)  # (Section, SectionChange)
+    # The Section whose peaks were rated by its double beat check as a whole: after a detection and after Check
+    # Double Beats. Not after single peak edits, which rate the peaks again as well.
+    sig_double_beats_checked = QtCore.Signal(object)
     sig_task_started = QtCore.Signal(str)  # description of the background task
     sig_task_finished = QtCore.Signal()
     sig_task_failed = QtCore.Signal(object)  # the raised Exception instance
@@ -122,14 +188,26 @@ class DataController(QtCore.QObject):
         except Exception:
             self._txt_separator = TextFileSeparator.Tab
         self._reader_funcs = {
+            # `try_parse_dates` turns a text column like `2026-08-05 17:00:00.275` into a date-time column: it
+            # becomes the clock time of the recording (`FileMetadata.time_column`) and lets the sampling rate be
+            # detected.
             ".csv": functools.partial(
-                pl.scan_csv, separator=TextFileSeparator.Comma, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=TextFileSeparator.Comma,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".txt": functools.partial(
-                pl.scan_csv, separator=self._txt_separator, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=self._txt_separator,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".tsv": functools.partial(
-                pl.scan_csv, separator=TextFileSeparator.Tab, infer_schema_length=_CSV_INFER_SCHEMA_LENGTH
+                pl.scan_csv,
+                separator=TextFileSeparator.Tab,
+                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+                try_parse_dates=True,
             ),
             ".feather": pl.scan_ipc,
             ".arrow": pl.scan_ipc,
@@ -263,13 +341,13 @@ class DataController(QtCore.QObject):
     @property
     def base_df(self) -> pl.DataFrame:
         """
-        The loaded columns (`index`, signal, info) of the whole file for the active channel.
+        The loaded columns (`index`, signal, info and, when the file has one, the clock time `timestamp`) of the
+        whole file for the active channel.
 
         A column selection on the base section's frame, so no second copy of the data exists.
         """
         base = self.get_base_section()
-        columns = [INDEX_COL, base.signal_name] + ([base.info_name] if base.info_name is not None else [])
-        return base.data.select(columns)
+        return base.data.select(_base_columns(base))
 
     @property
     def sections(self) -> SectionListModel:
@@ -366,18 +444,12 @@ class DataController(QtCore.QObject):
             lf = self._reader_funcs[path_suffix](file_path)
             schema = dict(lf.collect_schema())
             column_names = list(schema)
-            try:
-                sampling_rate = detect_sampling_rate(lf)
-            except Exception:
-                sampling_rate = 0
+            sampling_rate = _detect_sampling_rate(lf, schema)
         elif path_suffix in {".xls", ".xlsx"}:
             lf = pl.read_excel(file_path).lazy()
             schema = dict(lf.collect_schema())
             column_names = list(schema)
-            try:
-                sampling_rate = detect_sampling_rate(lf)
-            except Exception:
-                sampling_rate = 0
+            sampling_rate = _detect_sampling_rate(lf, schema)
         elif path_suffix == ".hdf5":
             raise NotImplementedError("Reading HDF5 files is not yet supported.")
         else:
@@ -397,7 +469,8 @@ class DataController(QtCore.QObject):
 
     def _read_frame(self, signal_col: str, info_col: str | None) -> pl.DataFrame:
         """
-        Reads `signal_col` (and `info_col`) from the file described by `metadata`, with a row index column.
+        Reads `signal_col` (and `info_col`) from the file described by `metadata`, with a row index column, and the
+        file's time column as `timestamp` when it has one (`FileMetadata.time_column`).
 
         Column names are the file's names on input and the cleaned names (`metadata.name_map`) on output.
         """
@@ -408,17 +481,21 @@ class DataController(QtCore.QObject):
         columns = [signal_col] + ([info_col] if info_col is not None else [])
         if INDEX_COL in columns:
             raise ValueError(f"Column name '{INDEX_COL}' is reserved for internal use and cannot be loaded.")
+        time_col = self.metadata.time_column if suffix != ".edf" else None
+        if time_col is not None:
+            columns.append(time_col)
 
+        csv_kwargs: dict[str, Any] = {"columns": columns, "try_parse_dates": True}
         if suffix == ".csv":
-            df = pl.read_csv(file_path, columns=columns, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, **csv_kwargs)
         elif suffix == ".txt":
-            df = pl.read_csv(file_path, columns=columns, separator=separator, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, separator=separator, **csv_kwargs)
         elif suffix == ".tsv":
-            df = pl.read_csv(file_path, columns=columns, separator=TextFileSeparator.Tab, row_index_name=INDEX_COL)
+            df = pl.read_csv(file_path, separator=TextFileSeparator.Tab, **csv_kwargs)
         elif suffix in {".feather", ".arrow", ".ipc"}:
-            df = pl.read_ipc(file_path, columns=columns, row_index_name=INDEX_COL)
+            df = pl.read_ipc(file_path, columns=columns)
         elif suffix == ".edf":
-            df = read_edf(Path(file_path), signal_col, info_col)
+            df = read_edf(Path(file_path), signal_col, info_col)  # brings its own row index
         elif suffix == ".hdf5":
             raise NotImplementedError("Reading HDF5 files is not yet supported.")
         elif suffix in {".xls", ".xlsx"}:
@@ -426,7 +503,14 @@ class DataController(QtCore.QObject):
         else:
             raise NotImplementedError(f"Unsupported file format: {suffix}.")
 
-        return df.rename(self.metadata.name_map, strict=False)
+        if suffix != ".edf":
+            df = _drop_empty_rows(df, self.metadata.file_name).with_row_index(INDEX_COL)
+
+        names = dict(self.metadata.name_map)
+        if time_col is not None:
+            names[time_col] = TIMESTAMP_COL
+            df = df.with_columns(_fill_missing_times(df.get_column(time_col), self.metadata.file_name))
+        return df.rename(names, strict=False)
 
     def load_data(self) -> None:
         """
@@ -464,23 +548,26 @@ class DataController(QtCore.QObject):
         return SectionState(
             bounds=section.global_bounds,
             rate=section.rate,
+            double_beat_check=section.double_beat_check,
             locked=has_result,
             config=section.applied_config,
             unreadable_config=section.unreadable_config,
             peaks_detected=section.peaks_detected,
             manual_added=list(edits.added),
             manual_removed=list(edits.removed),
+            markers=section.marker_ranges(),
             # An untouched section is its bounds; storing a copy of the raw signal as "processed" would only cost space.
             frame=None if section.is_pristine else section.derived_frame(),
             peak_data=section.peak_data if has_result else None,
             rate_data=section.rate_data if has_result else None,
+            double_beat_windows=section.double_beat_windows if section.has_double_beat_check else None,
         )
 
     def snapshot_project(self, project_path: Path | str | None = None) -> ProjectContents:
         """
-        Everything a project file stores, taken from the current state: the raw data of every loaded channel, their
-        sections with processed signal, peaks, manual edits, configuration and (when locked) results, and what is
-        active. `project_path` is where the project will be written; the source file is recorded relative to it.
+        Everything a project file stores, taken from the current state: the raw data of every loaded channel (with
+        the clock time when the file has one), their sections with processed signal, peaks, manual edits, markers,
+        configuration and (when locked) results, and what is active. `project_path` is where the project will be written; the source file is recorded relative to it.
 
         The frames are shared with the sections, not copied (polars frames are immutable).
 
@@ -503,13 +590,13 @@ class DataController(QtCore.QObject):
         for file_column in self.loaded_channels:
             channel = self._channels[file_column]
             base = channel.base_section
-            columns = [INDEX_COL, base.signal_name] + ([base.info_name] if base.info_name is not None else [])
             channels.append(
                 ChannelState(
                     column=file_column,
                     signal_name=base.signal_name,
                     info_name=base.info_name,
-                    data=base.data.select(columns),
+                    time_name=TIMESTAMP_COL if TIMESTAMP_COL in base.data.columns else None,
+                    data=base.data.select(_base_columns(base)),
                     sections=[self._section_state(s) for s in channel.sections.editable_sections],
                 )
             )
@@ -532,8 +619,7 @@ class DataController(QtCore.QObject):
         model = SectionListModel(parent=self)
         model.add_section(base)
 
-        columns = [INDEX_COL, state.signal_name] + ([state.info_name] if state.info_name is not None else [])
-        base_df = base.data.select(columns)
+        base_df = base.data.select(_base_columns(base))
         for stored in state.sections:
             start, stop = stored.bounds
             section = Section(
@@ -542,7 +628,11 @@ class DataController(QtCore.QObject):
                 sampling_rate=sampling_rate,
                 info_column=state.info_name,
                 rate=stored.rate,
+                double_beat_check=stored.double_beat_check,
             )
+            # Markers first: a locked section refuses them, and the rate computed below carries `contains_marker`.
+            for first, last in stored.markers:
+                section.set_marker_range(first, last, True)
             if stored.frame is not None:
                 section.restore_state(
                     derived=stored.frame,
@@ -553,6 +643,7 @@ class DataController(QtCore.QObject):
                     manual_removed=stored.manual_removed,
                     peak_data=stored.peak_data if stored.locked else None,
                     rate_data=stored.rate_data if stored.locked else None,
+                    double_beat_windows=stored.double_beat_windows,
                 )
             model.add_section(section)
         return Channel(
@@ -639,7 +730,8 @@ class DataController(QtCore.QObject):
         """
         Run: applies the processing of `config` to the active section, then starts its peak detection on the result.
 
-        The section takes over the rate settings of `config` and records it as its `applied_config`. The processing
+        The section takes over the rate settings and the double beat check of `config` and records it as its
+        `applied_config`; the detected peaks are rated by the check when they arrive. The processing
         runs on the calling thread and emits `sig_section_changed` before the detection worker is created, so the
         worker copies the freshly processed signal.
 
@@ -680,6 +772,29 @@ class DataController(QtCore.QObject):
             section.update_rate_data()
         self.sig_section_changed.emit(section, SectionChange.RATE)
 
+    @QtCore.Slot(object)
+    def update_double_beat_check(self, settings: DoubleBeatSettings | None) -> None:
+        """
+        Check Double Beats: gives the active section new settings for its double beat check and rates the existing
+        peaks with them; `None` switches the check off and removes its marks.
+
+        Signal, peaks and manual edits are untouched; the rate is recomputed because it carries the marks of its
+        windows. The settings are stored even while the section has no peaks, so they apply as soon as it has. A
+        locked section keeps the marks its result was computed with.
+        """
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("The active section is locked. Unlock it before changing its double beat check.")
+            return
+        section.set_double_beat_check(settings)
+        flags = SectionChange.DOUBLE_BEATS
+        if not section.peaks_local.is_empty():
+            section.update_rate_data()
+            flags |= SectionChange.RATE
+        self.sig_section_changed.emit(section, flags)
+        if section.has_double_beat_check:
+            self.sig_double_beats_checked.emit(section)
+
     @QtCore.Slot()
     def reset_signal(self) -> None:
         """Restores the raw signal and discards peaks and processing parameters."""
@@ -712,6 +827,8 @@ class DataController(QtCore.QObject):
             return
         section.set_detected_peaks(result.peaks, result.request.steps)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
+        if section.has_double_beat_check:
+            self.sig_double_beats_checked.emit(section)
 
     def detect_peaks_in_range(self, start: int, stop: int, request: PeakDetectionRequest) -> None:
         """Runs the detection steps on section indices `[start, stop]` and adds the result to the existing peaks."""
@@ -725,6 +842,20 @@ class DataController(QtCore.QObject):
         section = self.active_section
         section.update_peaks(action, indices)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
+
+    def set_markers_in_range(self, start: int, stop: int, marked: bool) -> None:
+        """Marks (`marked=True`) or unmarks the section indices `[start, stop]` of the active section (Ctrl+M)."""
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("Markers can only be changed in an unlocked section. Create or unlock a section first.")
+            return
+        section.set_marker_range(start, stop, marked)
+        flags = SectionChange.MARKERS
+        if not section.peaks_local.is_empty():
+            # The rate carries `contains_marker` per window, so it is stale now.
+            section.update_rate_data(force=True)
+            flags |= SectionChange.RATE
+        self.sig_section_changed.emit(section, flags)
 
     def lock_active(self) -> None:
         """

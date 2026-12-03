@@ -20,14 +20,14 @@ from PySide6 import QtCore, QtWidgets
 from pyside_config import config_field
 from pyside_widgets import EnumComboBox
 
-from signal_viewer.enum_defs import TextFileSeparator
+from signal_viewer.enum_defs import DocumentedStrEnum, GraphLowerPanel, TextFileSeparator, TimeAxisMode
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.utils import get_app_dir
 
 app_dir = get_app_dir()
 
 
-def _enum_combo_box[T: TextFileSeparator](enum_class: type[T]) -> EnumComboBox[T]:
+def _enum_combo_box[T: DocumentedStrEnum](enum_class: type[T]) -> EnumComboBox[T]:
     """An `EnumComboBox` for a setting, with the member descriptions as item tooltips."""
     combo: EnumComboBox[T] = EnumComboBox()
     combo.set_enum_class(enum_class, doc_data=enum_doc)
@@ -51,6 +51,25 @@ class PlotConfig:
         description=(
             "The radius in pixels around a click that will be searched for an extreme point when\n"
             "manually adding peaks / valleys."
+        ),
+    )
+    time_axis_mode: TimeAxisMode = config_field(
+        default=TimeAxisMode.TimeOfDay,
+        label="Time axis",
+        editor=functools.partial(_enum_combo_box, TimeAxisMode),
+        description=(
+            "What the time axes of the plots show: the time since the section start, the time elapsed since the\n"
+            "file start, or the time of day from the file's date-time column. Also switchable in the plots'\n"
+            "right-click menu."
+        ),
+    )
+    graph_lower_panel: GraphLowerPanel = config_field(
+        default=GraphLowerPanel.Rate,
+        label="Lower plot",
+        editor=functools.partial(_enum_combo_box, GraphLowerPanel),
+        description=(
+            "What the lower plot on the Graph page shows: the rate in beats per minute, or the spacing between\n"
+            "peaks in seconds. Also switchable in that plot's right-click menu."
         ),
     )
 

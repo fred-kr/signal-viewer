@@ -120,6 +120,13 @@
             <keyword name="Amplitude threshold" ref="user_guide/peak_detection.html#threshold"/>
             <keyword name="Slope gate" ref="user_guide/peak_detection.html#slope-gate"/>
             <keyword name="Double beat" ref="user_guide/peak_detection.html#slope-gate"/>
+            <keyword name="Double beat check" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Check Double Beats" ref="reference/dock_parameters.html#action-update-double-beats"/>
+            <keyword name="Height steps" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Spacing pattern" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Irregular spacing" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Elevated rate" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="double_beat_check" ref="reference/configuration_file.html#double-beat-check"/>
             <keyword name="Merge close peaks" ref="user_guide/peak_detection.html#merge"/>
             <keyword name="Format version" ref="reference/configuration_file.html#versions"/>
             <keyword name="Local maxima" ref="user_guide/peak_detection.html#methods"/>
@@ -135,6 +142,16 @@
             <keyword name="Remove peaks in selection" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Manual edits" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Manual edit warning" ref="user_guide/peak_detection.html#edit-warning"/>
+            <keyword name="Marker" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="Mark selection" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="contains_marker" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="Time axis" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Time of day" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Clock time" ref="reference/file_formats.html"/>
+            <keyword name="Lower plot" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Peak spacing" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Rise height" ref="user_guide/results.html#rise"/>
+            <keyword name="Rise time" ref="user_guide/results.html#rise"/>
             <keyword name="Update Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rolling window" ref="user_guide/results.html#rate"/>

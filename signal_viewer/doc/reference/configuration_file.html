@@ -70,7 +70,8 @@ file and it imports without findings.</p>
     "window_length": 60,
     "step": 10,
     "incomplete_windows": "drop"
-  }
+  },
+  "double_beat_check": null
 }</pre>
 
 <h2 id="fields"><a name="fields"></a>Top-level fields</h2>
@@ -88,6 +89,7 @@ file and it imports without findings.</p>
     <tr><td><code>processing</code></td><td>object</td><td>no</td><td><code>filters</code> and <code>standardization</code>, see below. Missing: no filtering, no standardization.</td></tr>
     <tr><td><code>peak_detection</code></td><td>object</td><td>yes</td><td><code>steps</code>, see below.</td></tr>
     <tr><td><code>rate</code></td><td>object</td><td>no</td><td>See below. Missing: the defaults are used (warning).</td></tr>
+    <tr><td><code>double_beat_check</code></td><td>object or null</td><td>no, default <code>null</code></td><td>The settings of the <a href="#double-beat-check">double beat check</a>. <code>null</code> or missing: the peaks are not checked. Neither is a finding.</td></tr>
 </table>
 
 <h2 id="filters"><a name="filters"></a><code>processing.filters</code>: the filter steps</h2>
@@ -218,6 +220,35 @@ the configuration is written as version 2 the next time it is saved or exported.
     <tr><td><code>step</code></td><td>integer</td><td>10</td><td>1 to 600</td><td>Seconds between the starts of consecutive windows. Rolling window only.</td></tr>
     <tr><td><code>incomplete_windows</code></td><td>string</td><td><code>"drop"</code></td><td><code>"drop"</code>, <code>"approximate"</code>, <code>"repeat_last"</code></td><td>What happens to the shorter windows at the end of a section.</td></tr>
 </table>
+
+<h2 id="double-beat-check"><a name="double-beat-check"></a><code>double_beat_check</code></h2>
+
+<p>With this block the peaks of a section are rated by the
+<a href="../user_guide/peak_detection.html#double-beats">double beat check</a> after every detection and every peak
+edit. The block was added to version 2 after the first files of that version were written, so a version 2 file
+without it is complete. A threshold of 0 switches its mark off.</p>
+
+<pre id="example-double-beat-check">"double_beat_check": {
+  "window_length": 60.0,
+  "height_difference": 15.0,
+  "spacing_difference": 10.0,
+  "irregularity": 20.0,
+  "rate_factor": 1.25,
+  "neighbourhood": 1800.0
+}</pre>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Type</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
+    <tr><td><code>window_length</code></td><td>number</td><td>60</td><td>5 to 3600</td><td>Length in seconds of the consecutive windows that are rated one by one.</td></tr>
+    <tr><td><code>height_difference</code></td><td>number</td><td>15</td><td>0 to 500</td><td>Height steps: the typical change in peak value from one peak to the next, in percent of the typical peak height of the window, from which the window is marked.</td></tr>
+    <tr><td><code>spacing_difference</code></td><td>number</td><td>10</td><td>0 to 500</td><td>Spacing pattern: the typical change from one interval to the next, in percent of the typical interval, from which a window whose spacing repeats in a pattern of two or three is marked.</td></tr>
+    <tr><td><code>irregularity</code></td><td>number</td><td>20</td><td>0 to 1000</td><td>Irregular spacing: the spread of the intervals around their local trend (10th to 90th percentile), in percent of the typical interval, from which a window without a spacing pattern is marked.</td></tr>
+    <tr><td><code>rate_factor</code></td><td>number</td><td>1.25</td><td>0 to 10</td><td>Elevated rate: a window is marked when it holds more than this many times the median peak count of the windows around it.</td></tr>
+    <tr><td><code>neighbourhood</code></td><td>number</td><td>1800</td><td>60 to 86400</td><td>How far to either side, in seconds, the windows reach that a window is compared with for the elevated rate.</td></tr>
+</table>
+
+<p>A missing field is filled with its default (warning), a value outside the range is moved into it (warning), and
+a value that is not a number is an error, as for the parameters of a detection step.</p>
 
 <h2 id="check"><a name="check"></a>The compatibility check</h2>
 

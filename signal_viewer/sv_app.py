@@ -19,7 +19,7 @@ import pyside_config as qconfig
 from loguru import logger
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.enum_defs import InputFileFormat, SectionChange
+from signal_viewer.enum_defs import GraphLowerPanel, InputFileFormat, SectionChange, TimeAxisMode
 from signal_viewer.help_texts import PARAMETER_REFERENCE_PAGE
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_controller import Channel, DataController
@@ -42,11 +42,13 @@ from signal_viewer.sv_data.project_file import (
     session_to_dict,
     write_project,
 )
+from signal_viewer.sv_data.section import describe_double_beat_windows
 from signal_viewer.sv_gui import SVGUI
 from signal_viewer.sv_help import HelpController
 from signal_viewer.sv_plots.plot_controller import PlotController
 from signal_viewer.sv_plots.result_plot import ResultPlotController
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     MetadataDict,
     RateSettings,
     UpdatePeaksAction,
@@ -105,6 +107,7 @@ class SVApp(QtCore.QObject):
         self.result_plot = ResultPlotController(
             self.gui.ui.mpl_widget, lambda: self.data.sections.editable_sections, parent=self
         )
+        self.result_plot.set_time_mode(Config.plot.time_axis_mode)
         self.help = HelpController(self)
 
         self.recent_data_files = FileListModel(Config.internal.recent_files, parent=self)
@@ -163,18 +166,25 @@ class SVApp(QtCore.QObject):
         self.gui.dock_parameters.ui.sig_reset_data.connect(self.reset_signal_data)
         self.gui.dock_parameters.ui.sig_clear_peaks.connect(self.clear_peaks)
         self.gui.dock_parameters.ui.sig_update_rate.connect(self.update_rate)
+        self.gui.dock_parameters.ui.sig_update_double_beats.connect(self.update_double_beats)
 
         self.gui.ui.action_find_peaks_in_selection.triggered.connect(self._on_find_peaks_in_selection)
         self.gui.ui.action_remove_peaks_in_selection.triggered.connect(self.plot.remove_peaks_in_selection)
+        self.gui.ui.action_mark_selection.triggered.connect(lambda: self._set_markers_in_selection(True))
+        self.gui.ui.action_unmark_selection.triggered.connect(lambda: self._set_markers_in_selection(False))
 
         self.plot.sig_scatter_data_changed.connect(self._on_sig_scatter_data_changed)
         self.plot.sig_section_clicked.connect(self._on_sig_section_clicked)
+        self.plot.sig_time_axis_mode_changed.connect(self.result_plot.set_time_mode)
 
         # The result figure is only drawn once its tab is actually shown
         self.gui.ui.tab_widget_main.currentChanged.connect(self.result_plot.refresh)
         self.gui.ui.tab_widget_result_views.currentChanged.connect(self.result_plot.refresh)
         self.gui.combo_box_result_plot_scope.currentIndexChanged.connect(
             lambda: self.result_plot.set_scope(self.gui.combo_box_result_plot_scope.currentData())
+        )
+        self.gui.combo_box_result_plot_lower.currentIndexChanged.connect(
+            lambda: self.result_plot.set_lower_panel(self.gui.combo_box_result_plot_lower.currentData())
         )
         self.gui.combo_box_result_plot_fit.currentIndexChanged.connect(
             lambda: self.result_plot.set_fit_model(self.gui.combo_box_result_plot_fit.currentData())
@@ -254,6 +264,18 @@ class SVApp(QtCore.QObject):
             return
         self.data.detect_peaks_in_range(left, right, self.gui.dock_parameters.ui.get_peak_detection_request())
 
+    def _set_markers_in_selection(self, marked: bool) -> None:
+        """
+        "Mark Selection" (Ctrl+M) / "Remove Markers in Selection" (Ctrl+Shift+M): marks or unmarks every sample
+        between the left and right edge of the Ctrl+drag rectangle. Markers annotate the recording and leave the
+        peaks alone, so this is not a manual peak edit.
+        """
+        rect = self.plot.get_selection_area()
+        self.plot.remove_selection_rect()
+        if rect is None or not self.data.has_data:
+            return
+        self.data.set_markers_in_range(int(rect.left()), int(rect.right()), marked)
+
     @QtCore.Slot(str, object)
     def _on_sig_scatter_data_changed(self, action: UpdatePeaksAction, indices: npt.NDArray[np.intp]) -> None:
         """A click on the plot or "Remove Peaks in Selection" asks to add or remove peaks by hand."""
@@ -293,7 +315,7 @@ class SVApp(QtCore.QObject):
 
         self.plot.refresh_section(section, flags)
 
-        if flags & (SectionChange.SIGNAL | SectionChange.PEAKS):
+        if flags & (SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.MARKERS | SectionChange.DOUBLE_BEATS):
             # `Section` reassigns `data` on every change, so the table model has to be handed the new frame.
             self.data.active_section_model.set_df(section.data)
         if SectionChange.LOCK in flags:
@@ -321,6 +343,22 @@ class SVApp(QtCore.QObject):
     def update_rate(self, rate: RateSettings) -> None:
         """Forwards "Update Rate": the active section's rate is recomputed with `rate`; signal and peaks stay."""
         self.data.update_rate(rate)
+
+    @QtCore.Slot(object)
+    def update_double_beats(self, settings: DoubleBeatSettings | None) -> None:
+        """
+        Forwards "Check Double Beats": the active section's peaks are rated with `settings`, or its marks removed
+        for `None`; signal and peaks stay.
+        """
+        if self.data.has_data:
+            self.data.update_double_beat_check(settings)
+
+    @QtCore.Slot(object)
+    def _on_double_beats_checked(self, section: Section) -> None:
+        """Writes the outcome of a double beat check to the log: how many windows got which mark."""
+        text = describe_double_beat_windows(section.double_beat_windows, section.double_beat_check)
+        if text:
+            logger.info(f"Double beat check of {section.section_id.pretty_name()}: {text}")
 
     @QtCore.Slot()
     def reset_signal_data(self) -> None:
@@ -393,6 +431,7 @@ class SVApp(QtCore.QObject):
         self.data.sig_active_section_changed.connect(self._on_active_section_changed)
         self.data.sig_section_changed.connect(self._on_section_changed)
         self.data.sig_section_changed.connect(self._on_data_changed)
+        self.data.sig_double_beats_checked.connect(self._on_double_beats_checked)
         self.data.sig_task_started.connect(self.gui.overlay_widget.show_overlay)
         self.data.sig_task_finished.connect(self.gui.overlay_widget.hide_overlay)
         self.data.sig_task_failed.connect(self._on_task_failed)
@@ -407,6 +446,7 @@ class SVApp(QtCore.QObject):
             (sender.sig_active_section_changed, self._on_active_section_changed),
             (sender.sig_section_changed, self._on_section_changed),
             (sender.sig_section_changed, self._on_data_changed),
+            (sender.sig_double_beats_checked, self._on_double_beats_checked),
             (sender.sig_task_started, self.gui.overlay_widget.show_overlay),
             (sender.sig_task_finished, self.gui.overlay_widget.hide_overlay),
             (sender.sig_task_failed, self._on_task_failed),
@@ -435,7 +475,10 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_confirm_section(self) -> None:
-        """Creates a section from the bounds of the region selector and leaves section-creation mode."""
+        """
+        Creates a section from the bounds of the region selector, leaves section-creation mode and makes the new
+        section active (select the base section again to create another one).
+        """
         if self.plot.region_selector is None:
             return
         if not self.plot.region_selector.isVisible():
@@ -446,6 +489,10 @@ class SVApp(QtCore.QObject):
         self.plot.hide_region_selector()
         self.gui.show_section_confirm_cancel(False)
         self.gui.ui.action_create_new_section.setChecked(False)
+        # The new section becomes the active one, ready to edit; the base section stays locked.
+        new_index = self.data.sections.index(self.data.sections.rowCount() - 1)
+        self.data.set_active_section(new_index)
+        self.gui.dock_sections.list_view.setCurrentIndex(new_index)
 
     @QtCore.Slot()
     def _on_cancel_section(self) -> None:
@@ -940,6 +987,12 @@ class SVApp(QtCore.QObject):
 
         if (group, key) == ("Data", "float_precision"):
             self.data.refresh_table_models()
+        # The plot setters store their value in `Config` themselves (right-click menus), which lands here again:
+        # only follow a value the plot does not show yet.
+        elif (group, key) == ("Plot", "time_axis_mode") and self.plot.time_axis_mode != TimeAxisMode(str(value)):
+            self.plot.set_time_axis_mode(TimeAxisMode(str(value)))  # also redraws the result plot
+        elif (group, key) == ("Plot", "graph_lower_panel") and self.plot.lower_panel != GraphLowerPanel(str(value)):
+            self.plot.set_lower_panel(GraphLowerPanel(str(value)))
 
     @QtCore.Slot()
     def update_result_views(self) -> None:
@@ -1156,7 +1209,7 @@ class SVApp(QtCore.QObject):
 
     def export_raw_data(self, path: Path | str | None = None) -> Path | None:
         """
-        Writes the raw data of the active channel (`index`, signal, info column): as CSV when the name ends in
+        Writes the raw data of the active channel (`index`, signal, info column, clock time): as CSV when the name ends in
         `.csv`, as Arrow IPC otherwise. Returns the path written, `None` when nothing was.
         """
         if not self.data.has_data:

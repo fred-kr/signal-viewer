@@ -49,6 +49,43 @@ class RateComputationMethod(DocumentedStrEnum):
     )
 
 
+class TimeAxisMode(DocumentedStrEnum):
+    """What the time axes of the plots show. Switched in the plots' right-click menu or in Settings > Plot."""
+
+    Original = (
+        "original",
+        """
+        The time elapsed since the start of the section, as days (d), HH:MM, HH:MM:SS or seconds depending on the
+        zoom. The axis has no label.
+        """,
+    )
+    TimeOfDay = (
+        "time_of_day",
+        """
+        The clock time from the file's date-time column: HH:MM:SS.mmm close up, HH:MM, and only the full hour
+        (06, 18) when zoomed out; the axis label names the visible dates. Files without a date-time column show
+        the elapsed time instead. The default.
+        """,
+    )
+    Elapsed = (
+        "elapsed",
+        "Time since the start of the file: hours (30 h) when zoomed out, H:MM, and H:MM:SS.mmm close up.",
+    )
+
+
+class GraphLowerPanel(DocumentedStrEnum):
+    """What the lower plot on the Graph page shows. Switched in its right-click menu or in Settings > Plot."""
+
+    Rate = ("rate", "The rate in beats per minute. The default.")
+    PeakSpacing = (
+        "peak_spacing",
+        """
+        The seconds since the previous peak, one dot at the later peak of each pair. The axis ends above the usual
+        spacing, so that long pauses do not flatten the rest; the legend counts the dots above it.
+        """,
+    )
+
+
 class TextFileSeparator(DocumentedStrEnum):
     """Field separator used when reading `.txt` files (Settings > Data). `.csv` and `.tsv` ignore it."""
 
@@ -659,4 +696,9 @@ class SectionChange(enum.Flag):
     RATE = enum.auto()  # `rate_data` frame
     LOCK = enum.auto()  # `is_locked`
     RESULT = enum.auto()  # `peak_data` / `rate_data` result frames (after locking)
-    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT
+    MARKERS = enum.auto()  # `is_marker` column
+    # The marks of the double beat check (`constants.DOUBLE_BEAT_COLS`) when they change without the peaks changing:
+    # the check got new settings or was switched on or off. A peak change moves the marks as well, so whoever shows
+    # them also redraws on `PEAKS`.
+    DOUBLE_BEATS = enum.auto()
+    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT | MARKERS | DOUBLE_BEATS

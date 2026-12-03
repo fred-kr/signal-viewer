@@ -1,5 +1,6 @@
 """
-The configuration editor: name, filter steps, standardization, detection steps and rate settings of one configuration.
+The configuration editor: name, filter steps, standardization, detection steps, double beat check and rate settings
+of one configuration.
 
 `ParameterDialog` owns the widgets compiled from `generated/dialog_param_inputs.ui`. It shows one `ProcessingConfig`
 (`set_config`) and returns the edited one (`get_config`); it never stores a configuration and never touches data.
@@ -32,6 +33,7 @@ from signal_viewer.enum_defs import (
 from signal_viewer.generated.ui_dialog_param_inputs import Ui_paramDialog
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.sv_data.processing_config import (
+    DOUBLE_BEAT_PARAMS,
     FILTER_METHOD_USES,
     FILTER_PARAMS,
     LOCAL_EXTREMA_DETECTORS,
@@ -54,6 +56,7 @@ from signal_viewer.sv_data.processing_config import (
     peak_step_uses,
 )
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     PeakDetectionRequest,
     PeakStep,
     PeakStepMethod,
@@ -136,8 +139,8 @@ def _write_input(widget: QtWidgets.QWidget, value: Any) -> None:
 
 class ParameterDialog(QtWidgets.QDialog):
     """
-    The editor of one processing configuration: name and description above three tabs (Preprocessing, Peak
-    detection, Rate calculation) and four buttons.
+    The editor of one processing configuration: name and description above four tabs (Preprocessing, Peak
+    detection, Double beats, Rate calculation) and four buttons.
 
     Preprocessing and Peak detection each show a list of steps that run from top to bottom, with the inputs of the
     selected step next to it. The first detection step is the peak detector and stays in place; the steps below it
@@ -148,7 +151,7 @@ class ParameterDialog(QtWidgets.QDialog):
       (OK). That keeps the dialog open when saving fails or the user cancels the name prompt.
     - **Cancel** (and closing the window) discards the edits made since the last `set_config`.
     - **Restore Defaults** resets the inputs of the visible tab: the selected filter step and the standardization,
-      the selected detection step, or the rate settings.
+      the selected detection step, the thresholds of the double beat check, or the rate settings.
 
     A template is shown with a read-only name and description; its other inputs can be changed, and the owner saves
     the result as a new configuration.
@@ -221,6 +224,15 @@ class ParameterDialog(QtWidgets.QDialog):
             refine.AmplitudeThreshold: ui.page_peak_threshold,
             refine.SlopeGate: ui.page_peak_slope,
             refine.MergeClosePeaks: ui.page_peak_merge,
+        }
+
+        self._double_beat_inputs: dict[str, DecimalSpinBox] = {
+            "window_length": ui.db_window_length,
+            "height_difference": ui.db_height_difference,
+            "spacing_difference": ui.db_spacing_difference,
+            "irregularity": ui.db_irregularity,
+            "rate_factor": ui.db_rate_factor,
+            "neighbourhood": ui.db_neighbourhood,
         }
 
         self._base: ProcessingConfig = TEMPLATE_PPG_ELGENDI
@@ -297,6 +309,14 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.peak_move_up.clicked.connect(lambda: self.move_peak_step(-1))
         ui.peak_move_down.clicked.connect(lambda: self.move_peak_step(1))
 
+        # Double beat check: off unless the configuration has the block.
+        ui.db_enabled.setChecked(False)
+        ui.db_enabled.setProperty("defaultValue", False)
+        ui.db_enabled.toggled.connect(ui.db_group.setEnabled)
+        ui.db_group.setEnabled(False)
+        for spec in DOUBLE_BEAT_PARAMS:
+            _setup_input(self._double_beat_inputs[spec.name], spec)
+
         # Rate calculation
         ui.rate_method.set_enum_class(RateComputationMethod, doc_data=enum_doc)
         ui.rate_method.setProperty("defaultValue", RateSettings().method)
@@ -343,6 +363,13 @@ class ParameterDialog(QtWidgets.QDialog):
         self._peak_steps = [self._normalized_peak_step(step) for step in config.detection.steps]
         self._refresh_peak_step_list(previous_peak_row if 0 <= previous_peak_row < len(self._peak_steps) else 0)
 
+        # A configuration without the check shows the defaults, which is what switching the check on starts with.
+        check = config.double_beat_check
+        ui.db_enabled.setChecked(check is not None)
+        shown = check or DoubleBeatSettings()
+        for spec in DOUBLE_BEAT_PARAMS:
+            self._double_beat_inputs[spec.name].setValue(getattr(shown, spec.name))
+
         ui.rate_method.set_current_enum(config.rate.method)
         ui.rate_handle_incomplete.set_current_enum(config.rate.incomplete_windows)
         ui.rate_period.setValue(config.rate.window_length)
@@ -362,6 +389,7 @@ class ParameterDialog(QtWidgets.QDialog):
             standardization=self.get_standardization(),
             detection=self.get_peak_detection_request(),
             rate=self.get_rate_settings(),
+            double_beat_check=self.get_double_beat_settings(),
         )
 
     @property
@@ -395,7 +423,8 @@ class ParameterDialog(QtWidgets.QDialog):
 
         Preprocessing: the selected filter step gets the defaults of its method and the standardization is switched
         off; the list of steps stays. Peak detection: the selected detection step gets the defaults of its method;
-        the list of steps stays. Rate calculation: all inputs.
+        the list of steps stays. Double beats: the window lengths and thresholds; whether the check is on stays.
+        Rate calculation: all inputs.
         """
         current = self.ui.tab_widget_params.currentWidget()
         if current is self.ui.tab_processing:
@@ -410,6 +439,9 @@ class ParameterDialog(QtWidgets.QDialog):
             if 0 <= row < len(self._peak_steps):
                 self._peak_steps[row] = self._default_peak_step(self._peak_steps[row].method)
                 self._refresh_peak_step_list(row)
+        elif current is self.ui.tab_double_beats:
+            for widget in self._double_beat_inputs.values():
+                _restore_default(widget)
         else:
             for widget in self.rate_widgets:
                 _restore_default(widget)
@@ -790,6 +822,16 @@ class ParameterDialog(QtWidgets.QDialog):
     def get_peak_detection_request(self) -> PeakDetectionRequest:
         """The detection steps as the request a Run starts."""
         return PeakDetectionRequest(self.get_peak_steps())
+
+    # --- Double beat check -------------------------------------------------------------------------------------------
+
+    def get_double_beat_settings(self) -> DoubleBeatSettings | None:
+        """The Double beats tab inputs; `None` while the check is switched off."""
+        if not self.ui.db_enabled.isChecked():
+            return None
+        return DoubleBeatSettings(
+            **{spec.name: self._double_beat_inputs[spec.name].floatValue() for spec in DOUBLE_BEAT_PARAMS}
+        )
 
     # --- Rate --------------------------------------------------------------------------------------------------------
 

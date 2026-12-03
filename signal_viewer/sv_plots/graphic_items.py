@@ -1,12 +1,13 @@
 """
-pyqtgraph items customized for the editing plot: a view box with Ctrl+drag selection, a time axis showing
-h:mm:ss, and a clickable region marking a section.
+pyqtgraph items customized for the editing plot: a view box with Ctrl+drag selection, a time axis showing the
+time of day or the elapsed time, and a clickable region marking a section.
 """
 
+import datetime as dt
 import warnings
 from collections import OrderedDict
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -27,7 +28,7 @@ from pyqtgraph.GraphicsScene import mouseEvents
 from pyqtgraph.Point import Point
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.enum_defs import MouseButtons
+from signal_viewer.enum_defs import MouseButtons, TimeAxisMode
 from signal_viewer.type_defs import PGBrush, PGPen
 from signal_viewer.utils import make_qbrush, make_qpen
 
@@ -236,9 +237,10 @@ HM_DT_ZOOM_LEVEL = ZoomLevel(
 )
 
 
-class TimeDeltaAxisItem(DateAxisItem):
+class OriginalTimeAxisItem(DateAxisItem):
     """
-    Axis showing elapsed time as `d`, `HH:MM`, `HH:MM:SS` or seconds depending on zoom level.
+    The time axis of `TimeAxisMode.Original`: elapsed time since the section start as `d`, `HH:MM`, `HH:MM:SS` or
+    seconds depending on zoom level.
 
     Values are sample indices; `setScale(1 / sampling_rate)` turns them into seconds (`PlotController.update_time_axis_scale`).
     """
@@ -290,6 +292,179 @@ class TimeDeltaAxisItem(DateAxisItem):
         return [_format_hms_timedelta(value * scale, show_seconds=show_seconds) for value in values]
 
 
+_EPOCH = dt.datetime(1970, 1, 1)  # noqa: DTZ001  (the clock time of a recording carries no time zone)
+_MINUTE, _HOUR = 60, 3600
+
+# Tick spacings in seconds, finest first. The axis takes the finest one whose labels still fit next to each other.
+TICK_SPACINGS = (
+    0.01, 0.02, 0.05, 0.1, 0.2, 0.5,
+    1, 2, 5, 10, 15, 30,
+    60, 120, 300, 600, 900, 1800,
+    3600, 7200, 10800, 21600, 43200, 86400, 2 * 86400, 7 * 86400,
+)  # fmt: skip
+_LABEL_GAP_PX = 14
+_ELAPSED_LABEL = "Elapsed time since file start"
+_NO_CLOCK_LABEL = "Elapsed time since file start (no date-time column in the file, so no time of day)"
+
+
+def format_time_of_day(seconds_since_epoch: float, spacing: float) -> str:
+    """Clock label for a tick: `HH` for hour spacings, `HH:MM` for minutes, `HH:MM:SS.mmm` below a minute."""
+    when = _EPOCH + dt.timedelta(seconds=round(seconds_since_epoch, 3))
+    if spacing >= _HOUR:
+        return f"{when:%H}"
+    if spacing >= _MINUTE:
+        return f"{when:%H:%M}"
+    return f"{when:%H:%M:%S}.{when.microsecond // 1000:03d}"
+
+
+def format_elapsed(seconds: float, spacing: float) -> str:
+    """Elapsed-time label: `30 h` for hour spacings, `30:15` for minutes, `30:15:02.250` below a minute."""
+    sign = "-" if seconds < -5e-4 else ""
+    millis = round(abs(seconds) * 1000)
+    hours, rest = divmod(millis, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    secs, ms = divmod(rest, 1000)
+    if spacing >= _HOUR:
+        return f"{sign}{hours} h"
+    if spacing >= _MINUTE:
+        return f"{sign}{hours}:{minutes:02d}"
+    return f"{sign}{hours}:{minutes:02d}:{secs:02d}.{ms:03d}"
+
+
+class TimeDeltaAxisItem(OriginalTimeAxisItem):
+    """
+    Time axis of the editing plots, in one of three `TimeAxisMode`s.
+
+    - `Original`: the axis of `OriginalTimeAxisItem`: elapsed time since the section start, `d` for days zoomed
+      out, no label.
+    - `TimeOfDay`: the clock time, `clock_start` being the time of sample 0. `HH:MM:SS.mmm` close up, `HH:MM`, and
+      only the full hour (`06`, `18`) when zoomed out; the label names the visible dates.
+    - `Elapsed`: the time since the file start, `elapsed_offset` seconds at sample 0. `30 h`, `30:15`,
+      `30:15:02.250`.
+
+    Without a clock (`clock_start is None`) the axis shows the elapsed time whatever the mode. Values are sample
+    indices; sample `x` lies `x * seconds_per_sample` after sample 0. Ticks sit on whole multiples of their spacing
+    (full hours, full minutes, ...), and the spacing is the finest whose labels, measured in the axis' own font, do
+    not touch.
+    """
+
+    def __init__(self, orientation: Literal["left", "right", "top", "bottom"] = "bottom", **kwargs: Any) -> None:
+        super().__init__(orientation, **kwargs)
+        self.autoSIPrefix = False
+        self.clock_start: dt.datetime | None = None
+        self.seconds_per_sample = 1.0
+        self.elapsed_offset = 0.0
+        self.mode = TimeAxisMode.TimeOfDay
+        self._metrics: QtGui.QFontMetrics | None = None
+        self._set_label_text(_ELAPSED_LABEL)
+        self._refresh()
+
+    # --- configuration -------------------------------------------------------------------------------------------
+
+    def set_time_reference(
+        self, clock_start: dt.datetime | None, seconds_per_sample: float, elapsed_offset: float = 0.0
+    ) -> None:
+        """
+        Sets the clock time of sample 0 (`None`: the file has none), the seconds between samples and the seconds
+        from the file start to sample 0. `PlotController.set_time_reference_from_section` derives them from the
+        section's timestamps, so the axis stays right over days even when the logger runs slightly fast or slow.
+        """
+        self.clock_start = clock_start
+        self.seconds_per_sample = seconds_per_sample
+        self.elapsed_offset = elapsed_offset
+        self._refresh()
+
+    def set_mode(self, mode: TimeAxisMode) -> None:
+        """Switches between the time of day and the elapsed time since the file start."""
+        self.mode = TimeAxisMode(mode)
+        self._refresh()
+
+    @property
+    def shows_time_of_day(self) -> bool:
+        """Whether the ticks are clock times: the mode asks for it and the file has a clock."""
+        return self.mode == TimeAxisMode.TimeOfDay and self.clock_start is not None
+
+    def _refresh(self) -> None:
+        self.showLabel(self.mode != TimeAxisMode.Original)
+        if self.mode == TimeAxisMode.TimeOfDay and self.clock_start is None:
+            self._set_label_text(_NO_CLOCK_LABEL)
+        elif self.mode == TimeAxisMode.Elapsed:
+            self._set_label_text(_ELAPSED_LABEL)
+        self.picture = None
+        self.update()
+
+    def _set_label_text(self, text: str) -> None:
+        # `OriginalTimeAxisItem` writes units such as "seconds" into `labelUnits`; this axis never shows any.
+        if text != self.labelText or self.labelUnits:
+            self.labelUnits = ""
+            self.labelText = text
+            self._updateLabel()
+
+    # --- ticks ---------------------------------------------------------------------------------------------------
+
+    def _seconds(self, sample: float) -> float:
+        """The axis' time of `sample`: seconds since 1970 on the file's clock, or seconds since the file start."""
+        if self.shows_time_of_day:
+            assert self.clock_start is not None
+            return (self.clock_start - _EPOCH).total_seconds() + sample * self.seconds_per_sample
+        return self.elapsed_offset + sample * self.seconds_per_sample
+
+    def _format(self, seconds: float, spacing: float) -> str:
+        if self.shows_time_of_day:
+            return format_time_of_day(seconds, spacing)
+        return format_elapsed(seconds, spacing)
+
+    def label_width(self, text: str) -> int:
+        """Pixel width of `text` in the axis' tick font (measured from the painter once the axis was drawn)."""
+        if self._metrics is None:
+            self._metrics = QtGui.QFontMetrics(self._tick_font() or self.font())
+        return self._metrics.horizontalAdvance(text)
+
+    def _tick_font(self) -> QtGui.QFont | None:
+        """The font set with `setTickFont`, if any. pyqtgraph keeps it in its `style` dictionary."""
+        return cast("dict[str, Any]", self.style)["tickFont"]
+
+    def generateDrawSpecs(self, p: QtGui.QPainter) -> Any:
+        tick_font = self._tick_font()
+        if tick_font is not None:
+            p.setFont(tick_font)
+        self._metrics = p.fontMetrics()  # the real font, including the screen's scaling
+        return super().generateDrawSpecs(p)  # also gives `OriginalTimeAxisItem` its font metrics
+
+    def tickValues(self, minVal: float, maxVal: float, size: float) -> list[tuple[float, list[float]]]:
+        if self.mode == TimeAxisMode.Original:
+            return super().tickValues(minVal, maxVal, size)
+        minVal, maxVal = sorted((minVal, maxVal))
+        t_min, t_max = self._seconds(minVal), self._seconds(maxVal)
+        if t_max <= t_min or size <= 0:
+            return []
+        px_per_second = size / (t_max - t_min)
+        spacing = TICK_SPACINGS[-1]
+        for candidate in TICK_SPACINGS:
+            # The widest label of this spacing (late in the range: hour 23, many elapsed hours) must fit.
+            sample_text = self._format(t_max, candidate)
+            if candidate * px_per_second >= self.label_width(sample_text) + _LABEL_GAP_PX:
+                spacing = candidate
+                break
+        first = np.ceil(t_min / spacing - 1e-9) * spacing
+        ticks = np.arange(first, t_max + spacing * 1e-9, spacing)
+        if self.shows_time_of_day:
+            self._set_date_label(t_min, t_max)
+        origin = self._seconds(0.0)
+        return [(spacing, ((ticks - origin) / self.seconds_per_sample).tolist())]
+
+    def _set_date_label(self, t_min: float, t_max: float) -> None:
+        first = _EPOCH + dt.timedelta(seconds=t_min)
+        last = _EPOCH + dt.timedelta(seconds=t_max)
+        dates = f"{first:%d.%m.%Y}" if first.date() == last.date() else f"{first:%d.%m.%Y} to {last:%d.%m.%Y}"
+        self._set_label_text(f"Time of day, {dates}")
+
+    def tickStrings(self, values: list[float], scale: float, spacing: float) -> list[str]:
+        if self.mode == TimeAxisMode.Original:
+            return super().tickStrings(values, scale, spacing)
+        return [self._format(self._seconds(v), spacing) for v in values]
+
+
 class ClickableRegionItem(pg.LinearRegionItem):
     """
     A clickable region item marking one `Section` on the plot.
@@ -339,3 +514,63 @@ class ClickableRegionItem(pg.LinearRegionItem):
             self.setMouseHover(True)
         else:
             self.setMouseHover(False)
+
+
+class RangeStripItem(pg.GraphicsObject):
+    """
+    A thin horizontal strip along the bottom of a plot, filled over a list of x-ranges.
+
+    Used for the marks of the double beat check, of which a long recording has thousands: one item paints all of
+    them, and only those in view. The strip keeps its place and thickness on screen (fractions of the view height),
+    whatever the y-range. Add it with `ignoreBounds=True` so it does not take part in auto-ranging.
+    """
+
+    def __init__(self, color: QtGui.QColor, bottom: float, top: float) -> None:
+        super().__init__()
+        self._brush = QtGui.QBrush(color)
+        self._bottom, self._top = bottom, top  # fractions of the view height, measured from the bottom edge
+        self._starts = np.empty(0, dtype=np.float64)
+        self._stops = np.empty(0, dtype=np.float64)
+        self.setZValue(-5)
+        self.setAcceptedMouseButtons(QtCore.Qt.MouseButton.NoButton)
+
+    def set_ranges(self, ranges: Sequence[tuple[int, int]]) -> None:
+        """Replaces the ranges (inclusive `(start, stop)` x-values, sorted, not overlapping)."""
+        self.prepareGeometryChange()
+        self._starts = np.array([r[0] for r in ranges], dtype=np.float64)
+        self._stops = np.array([r[1] for r in ranges], dtype=np.float64) + 1.0  # inclusive stop
+        self.update()
+
+    @property
+    def n_ranges(self) -> int:
+        """How many ranges the strip holds."""
+        return int(self._starts.size)
+
+    def viewRangeChanged(self) -> None:  # called by pyqtgraph on the view's children
+        self.prepareGeometryChange()
+        self.update()
+
+    def boundingRect(self) -> QtCore.QRectF:
+        view = self.viewRect()
+        if view is None or self._starts.size == 0:
+            return QtCore.QRectF()
+        return QtCore.QRectF(self._starts[0], view.top(), self._stops[-1] - self._starts[0], view.height())
+
+    def paint(
+        self,
+        painter: QtGui.QPainter,
+        option: QtWidgets.QStyleOptionGraphicsItem,
+        widget: QtWidgets.QWidget | None = None,
+    ) -> None:
+        view = self.viewRect()
+        if view is None or self._starts.size == 0:
+            return
+        # y grows upwards in a plot, so the bottom edge of the view is `view.top()` in item coordinates.
+        y0 = view.top() + self._bottom * view.height()
+        height = (self._top - self._bottom) * view.height()
+        first = int(np.searchsorted(self._stops, view.left(), side="right"))
+        last = int(np.searchsorted(self._starts, view.right(), side="left"))
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setBrush(self._brush)
+        for start, stop in zip(self._starts[first:last].tolist(), self._stops[first:last].tolist(), strict=True):
+            painter.drawRect(QtCore.QRectF(start, y0, stop - start, height))

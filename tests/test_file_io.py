@@ -58,7 +58,7 @@ def test_write_xlsx_combines_sections(tmp_path: Path) -> None:
     assert "temp_mean" in rate.columns
 
     r_data = sheets["r_data"]
-    assert r_data.columns == ["channel", INDEX_COL, "temp_mean", "rate_bpm", "group_var"]
+    assert r_data.columns == ["channel", INDEX_COL, "temp_mean", "rate_bpm", "group_var", "contains_marker"]
     assert r_data.get_column("group_var").unique().to_list() == ["run A"]
     assert r_data.get_column(INDEX_COL).to_list()[:3] == [0, 1000, 2000], "step from the section's rate_params"
 

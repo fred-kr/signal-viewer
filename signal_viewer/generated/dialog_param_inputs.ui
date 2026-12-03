@@ -944,6 +944,115 @@ li.checked::marker { content: &quot;\2612&quot;; }
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="tab_double_beats">
+      <attribute name="title">
+       <string>Double beats</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="verticalLayout_double_beats">
+       <item>
+        <widget class="QCheckBox" name="db_enabled">
+         <property name="text">
+          <string>Check the peaks for double beats</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="db_group">
+         <property name="title">
+          <string>Windows and thresholds</string>
+         </property>
+         <layout class="QFormLayout" name="formLayout_double_beats">
+          <item row="0" column="0">
+           <widget class="QLabel" name="label_db_window_length">
+            <property name="text">
+             <string>Window length</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="DecimalSpinBox" name="db_window_length"/>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="label_db_height_difference">
+            <property name="text">
+             <string>Height difference</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="DecimalSpinBox" name="db_height_difference"/>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="label_db_spacing_difference">
+            <property name="text">
+             <string>Spacing difference</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="DecimalSpinBox" name="db_spacing_difference"/>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="label_db_irregularity">
+            <property name="text">
+             <string>Irregularity</string>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="DecimalSpinBox" name="db_irregularity"/>
+          </item>
+          <item row="4" column="0">
+           <widget class="QLabel" name="label_db_rate_factor">
+            <property name="text">
+             <string>Rate factor</string>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="1">
+           <widget class="DecimalSpinBox" name="db_rate_factor"/>
+          </item>
+          <item row="5" column="0">
+           <widget class="QLabel" name="label_db_neighbourhood">
+            <property name="text">
+             <string>Neighbourhood</string>
+            </property>
+           </widget>
+          </item>
+          <item row="5" column="1">
+           <widget class="DecimalSpinBox" name="db_neighbourhood"/>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="db_legend">
+         <property name="text">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Strips along the bottom of the plots, from the top:&lt;br/&gt;&lt;span style=&quot; color:#d3d3d3;&quot;&gt;&#9632;&lt;/span&gt; elevated rate&lt;br/&gt;&lt;span style=&quot; color:#ff1493;&quot;&gt;&#9632;&lt;/span&gt; irregular spacing&lt;br/&gt;&lt;span style=&quot; color:#00fa9a;&quot;&gt;&#9632;&lt;/span&gt; spacing pattern&lt;br/&gt;&lt;span style=&quot; color:#ff8c00;&quot;&gt;&#9632;&lt;/span&gt; height steps&lt;/p&gt;&lt;p&gt;The check marks stretches of the recording. It never changes a peak.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+         <property name="textFormat">
+          <enum>Qt::TextFormat::RichText</enum>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="verticalSpacer_double_beats">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
      <widget class="QWidget" name="tab_rate">
       <attribute name="title">
        <string>Rate calculation</string>

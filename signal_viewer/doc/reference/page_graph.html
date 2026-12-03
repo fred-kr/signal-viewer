@@ -22,8 +22,10 @@ peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Element</th><th>Content</th></tr>
     <tr><td>Signal plot (top)</td><td>The processed signal of the active section (blue line) and its peaks (yellow dots; red cross when hovered). While a section is being created, the grey region selector. With Section Overview on, the sections of the base section as coloured regions.</td></tr>
-    <tr><td>Rate plot (bottom)</td><td>The rate in beats per minute computed from the current peaks with the <a href="dock_parameters.html#rate-calculation">Rate calculation</a> settings. Empty until a section has peaks. Shares the time axis with the signal plot.</td></tr>
-    <tr><td>Time axis (top edge)</td><td>Elapsed time since the section start as days, <code>HH:MM</code>, <code>HH:MM:SS</code> or seconds, depending on the zoom level.</td></tr>
+    <tr><td>Lower plot</td><td>The rate in beats per minute computed from the current peaks with the <a href="dock_parameters.html#rate-calculation">Rate calculation</a> settings. Right-click it, <b>Lower plot</b>, to show the <i>Peak spacing</i> instead: the seconds since the previous peak, one dot at the later peak of each pair. Its axis ends 25 % above the 99th percentile of the spacing, and the legend counts the dots above it. Empty until a section has peaks. Shares the time axis with the signal plot. The choice is remembered (also in Settings &gt; Plot).</td></tr>
+    <tr><td>Time axis (top edge)</td><td>Right-click a plot, <b>Time axis</b>, to choose what it shows. <i>Time of day</i> (the default; needs a date-time column in the file): <code>HH:MM:SS.mmm</code> close up, <code>HH:MM</code>, and only the full hour (<code>06</code>, <code>18</code>) zoomed out, with the visible dates in the label. <i>Elapsed since file start</i>: <code>30 h</code>, <code>30:15</code> and <code>30:15:02.250</code>. <i>Original (since section start)</i>: days as <code>d</code>, <code>HH:MM</code>, <code>HH:MM:SS</code> or seconds, without a label. The choice applies to both plots and the result plot and is remembered (also in Settings &gt; Plot). A file without a date-time column shows the elapsed time in place of the time of day.</td></tr>
+    <tr><td>Marker bands</td><td>The ranges marked with Ctrl+M, shaded red behind the curves of both plots.</td></tr>
+    <tr><td>Double beat strips</td><td>Four thin strips along the bottom of both plots, shown for a section with a <a href="../user_guide/peak_detection.html#double-beats">double beat check</a>. From the top: elevated rate (grey), irregular spacing (pink), spacing pattern (green), height steps (orange). A strip is filled where its mark is set. The tooltip of a strip names its mark.</td></tr>
     <tr><td>Legend</td><td>Names the curves: Signal, Peaks, Rate.</td></tr>
 </table>
 
@@ -39,6 +41,9 @@ peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> 
     <tr><td>Ctrl+left-drag, middle-drag</td><td>Draw a selection rectangle.</td></tr>
     <tr><td>Ctrl+F</td><td>Detect peaks inside the rectangle with the selected method and add them.</td></tr>
     <tr><td>Ctrl+D</td><td>Remove every peak inside the rectangle.</td></tr>
+    <tr><td>Ctrl+M</td><td>Mark the time span of the rectangle (unlocked user sections only).</td></tr>
+    <tr><td>Ctrl+Shift+M</td><td>Remove the markers inside the rectangle.</td></tr>
+    <tr><td>Right-click</td><td>The plot menu, with <b>Time axis</b> on both plots and <b>Lower plot</b> on the lower one.</td></tr>
     <tr><td>Click on a section region</td><td>Make that section active (Section Overview on, base section active).</td></tr>
     <tr><td>Drag the region selector</td><td>Move the whole range or one of its edges while creating a section.</td></tr>
 </table>

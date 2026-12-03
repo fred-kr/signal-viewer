@@ -618,6 +618,8 @@
     </property>
     <addaction name="action_remove_peaks_in_selection"/>
     <addaction name="action_find_peaks_in_selection"/>
+    <addaction name="action_mark_selection"/>
+    <addaction name="action_unmark_selection"/>
     <addaction name="action_toggle_auto_scaling"/>
    </widget>
    <widget class="QMenu" name="menu_help">
@@ -859,6 +861,40 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+F</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::ApplicationSpecificRole</enum>
+   </property>
+  </action>
+  <action name="action_mark_selection">
+   <property name="text">
+    <string>Mark Selection</string>
+   </property>
+   <property name="toolTip">
+    <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+M to mark that area. Every exported peak, rate window and section touching a marked sample gets contains_marker = TRUE.</string>
+   </property>
+   <property name="whatsThis">
+    <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+M to mark that area. Every exported peak, rate window and section touching a marked sample gets contains_marker = TRUE.</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+M</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::ApplicationSpecificRole</enum>
+   </property>
+  </action>
+  <action name="action_unmark_selection">
+   <property name="text">
+    <string>Remove Markers in Selection</string>
+   </property>
+   <property name="toolTip">
+    <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+Shift+M to remove the markers inside that area.</string>
+   </property>
+   <property name="whatsThis">
+    <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+Shift+M to remove the markers inside that area.</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+M</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::ApplicationSpecificRole</enum>

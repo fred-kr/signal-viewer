@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 from loguru import logger
 
-from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, SECTION_INDEX_COL
+from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_MARKER_COL, IS_PEAK_COL, SECTION_INDEX_COL
 from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
@@ -60,6 +60,7 @@ def test_section_adds_bookkeeping_columns() -> None:
         "sig_processed",
         IS_PEAK_COL,
         IS_MANUAL_COL,
+        IS_MARKER_COL,
     ]
     assert s.data.schema[INDEX_COL] == pl.Int32
     assert s.data.schema[SECTION_INDEX_COL] == pl.Int32
@@ -83,7 +84,7 @@ def test_section_without_info_column() -> None:
     assert (rate_mean.is_null() | rate_mean.is_nan()).all()
 
     simple = s.get_simple_result(step_size=10)
-    assert simple.columns == [INDEX_COL, "rate_bpm", "group_var"]
+    assert simple.columns == [INDEX_COL, "rate_bpm", "group_var", "contains_marker"]
 
 
 def test_unknown_columns_raise() -> None:
@@ -150,7 +151,7 @@ def test_rolling_rate_with_and_without_info() -> None:
     # 120 s of data, 60 s windows every 10 s, incomplete windows dropped: 7 windows of exactly 60 peaks each.
     s.update_rate_data()
     rate = s.rate_data
-    assert rate.columns == [SECTION_INDEX_COL, "rate_bpm"]
+    assert rate.columns == [SECTION_INDEX_COL, "rate_bpm", "contains_marker"]
     assert rate.height == 7
     assert rate.get_column("rate_bpm").to_list() == pytest.approx([60.0] * 7)
 
@@ -337,12 +338,12 @@ def test_rate_settings_live_on_the_section() -> None:
 
     # Without the full-info rate there is no info mean to attach; with it there is.
     simple = s.get_simple_result()
-    assert simple.columns == [INDEX_COL, "rate_bpm", "group_var"]
+    assert simple.columns == [INDEX_COL, "rate_bpm", "group_var", "contains_marker"]
     assert simple.get_column(INDEX_COL).to_list()[:3] == [0, 500, 1000], "step defaults to the section's settings"
 
     s.update_rate_data(full_info=True, force=True)
     simple = s.get_simple_result(group_var="A")
-    assert simple.columns == [INDEX_COL, "temp_mean", "rate_bpm", "group_var"]
+    assert simple.columns == [INDEX_COL, "temp_mean", "rate_bpm", "group_var", "contains_marker"]
     assert simple.get_column("group_var").to_list() == ["A"] * 19
 
     s.set_rate_settings(RateSettings(method=RateComputationMethod.Instantaneous))

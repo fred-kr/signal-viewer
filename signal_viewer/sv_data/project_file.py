@@ -2,9 +2,9 @@
 The project file (`.svproj`): one analysis in one file.
 
 A project is a ZIP archive. Its JSON members describe the analysis (`project.json`: where the data came from;
-`session.json`: channels, sections, manual peak edits; `configurations/*.json`: the configuration of each section, in
+`session.json`: channels, sections, manual peak edits, markers; `configurations/*.json`: the configuration of each section, in
 the format of an exported configuration). Its Arrow IPC members hold the numbers: the raw data of every loaded
-channel, the processed signal and peaks of every section, and the result tables of locked sections. See
+channel (with the clock time of every row when the recording has one), the processed signal and peaks of every section, and the result tables of locked sections. See
 `doc/reference/project_file.html` for the layout.
 
 Opening a project loads the stored state; nothing is computed again. That keeps a project readable by a later version
@@ -27,7 +27,7 @@ from typing import Any, cast
 import attrs
 import polars as pl
 
-from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL
+from signal_viewer.constants import DOUBLE_BEAT_COLS, INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, TIMESTAMP_COL
 from signal_viewer.sv_data.processing_config import (
     ConfigReadResult,
     Issue,
@@ -35,18 +35,23 @@ from signal_viewer.sv_data.processing_config import (
     config_from_dict,
     config_to_dict,
     current_environment,
+    double_beat_check_from_dict,
     environment_issue,
     has_errors,
     rate_from_dict,
     utc_now,
 )
-from signal_viewer.type_defs import RateSettings
+from signal_viewer.type_defs import DoubleBeatSettings, RateSettings
 
 PROJECT_SUFFIX = ".svproj"
 PROJECT_FORMAT = "signal-viewer/project"
-PROJECT_FORMAT_VERSION = 1
+PROJECT_FORMAT_VERSION = 2
+"""
+Version 2 added the clock time of a channel (`time`), the markers of a section and its double beat check. Version 1
+files are read as they are.
+"""
 SESSION_FORMAT = "signal-viewer/session"
-SESSION_FORMAT_VERSION = 1
+SESSION_FORMAT_VERSION = 2
 
 PROJECT_MEMBER = "project.json"
 SESSION_MEMBER = "session.json"
@@ -103,32 +108,41 @@ class SectionState:
     `frame` holds the derived columns of the section (`<signal>_processed`, `is_peak`, `is_manual`), one row per
     sample of `bounds`. `peak_data` and `rate_data` are the result tables of a locked section. `unreadable_config` is
     the stored configuration as raw JSON when it failed the compatibility check; it is written back unchanged.
+    `markers` are the marked ranges as inclusive `(first, last)` indices counted from the start of the section.
+    `double_beat_check` are the settings of the section's double beat check, `None` when it has none. A section that
+    carries the marks of the check has them as extra columns of `frame` (`constants.DOUBLE_BEAT_COLS`) and its
+    window table in `double_beat_windows`.
     """
 
     bounds: tuple[int, int]
     rate: RateSettings = attrs.field(factory=RateSettings)
+    double_beat_check: DoubleBeatSettings | None = None
     locked: bool = False
     config: ProcessingConfig | None = None
     unreadable_config: dict[str, Any] | None = None
     peaks_detected: bool = False
     manual_added: list[int] = attrs.field(factory=list)
     manual_removed: list[int] = attrs.field(factory=list)
+    markers: list[tuple[int, int]] = attrs.field(factory=list)
     frame: pl.DataFrame | None = None
     peak_data: pl.DataFrame | None = None
     rate_data: pl.DataFrame | None = None
+    double_beat_windows: pl.DataFrame | None = None
 
 
 @attrs.define
 class ChannelState:
     """
-    One loaded channel: `data` holds `index`, the signal (`signal_name`) and, when there is one, the info column
-    (`info_name`), under the cleaned names the application uses inside its frames. `column` is the name in the file.
+    One loaded channel: `data` holds `index`, the signal (`signal_name`), when there is one the info column
+    (`info_name`), and when the recording has a clock time the date-time of every row (`time_name`, always
+    `timestamp`), under the cleaned names the application uses inside its frames. `column` is the name in the file.
     """
 
     column: str
     signal_name: str
     info_name: str | None
     data: pl.DataFrame
+    time_name: str | None = None
     sections: list[SectionState] = attrs.field(factory=list)
 
 
@@ -183,15 +197,17 @@ def schema_from_columns(columns: dict[str, str]) -> dict[str, pl.DataType]:
     """
     Column name to polars dtype from the stored dtype names (`str(dtype)`, e.g. `"Float64"`).
 
-    A name this polars version does not know becomes `String`: the column is then not offered as a channel, which
-    is the safe reading of a dtype that cannot be checked.
+    Of a dtype with parameters (`"Datetime(time_unit='us', time_zone=None)"`) only the kind is restored, which is
+    all the application asks of a column: whether it is numeric, and whether it is a date-time (the clock time of the
+    recording). A name this polars version does not know becomes `String`: the column is then not offered as a
+    channel, which is the safe reading of a dtype that cannot be checked.
     """
     schema: dict[str, pl.DataType] = {}
     for name, dtype_name in columns.items():
-        dtype = getattr(pl, dtype_name, None)
-        if isinstance(dtype, type) and issubclass(dtype, pl.DataType):
-            schema[name] = dtype()
-        else:
+        dtype = getattr(pl, dtype_name.split("(", 1)[0], None)
+        try:
+            schema[name] = dtype() if isinstance(dtype, type) and issubclass(dtype, pl.DataType) else pl.String()
+        except TypeError:  # a nested dtype, which needs its inner dtype
             schema[name] = pl.String()
     return schema
 
@@ -215,11 +231,13 @@ def _section_to_dict(section: SectionState) -> dict[str, Any]:
         "bounds": [int(section.bounds[0]), int(section.bounds[1])],
         "locked": section.locked,
         "rate": section.rate.to_dict(),
+        "double_beat_check": None if section.double_beat_check is None else dict(section.double_beat_check.to_dict()),
         "peaks_detected": section.peaks_detected,
         "manual_peak_edits": {
             "added": sorted({int(i) for i in section.manual_added}),
             "removed": sorted({int(i) for i in section.manual_removed}),
         },
+        "markers": [[int(first), int(last)] for first, last in section.markers],
     }
 
 
@@ -323,6 +341,11 @@ def write_project(path: Path | str, contents: ProjectContents) -> None:
                         entry["rate_result"] = f"results/{stem}_rate.arrow"
                         archive.writestr(entry["peaks"], _frame_bytes(section.peak_data))
                         archive.writestr(entry["rate_result"], _frame_bytes(section.rate_data))
+
+                    entry["double_beats"] = None
+                    if section.frame is not None and section.double_beat_windows is not None:
+                        entry["double_beats"] = f"results/{stem}_double_beats.arrow"
+                        archive.writestr(entry["double_beats"], _frame_bytes(section.double_beat_windows))
                     sections.append(entry)
 
                 channels.append(
@@ -330,6 +353,7 @@ def write_project(path: Path | str, contents: ProjectContents) -> None:
                         "column": channel.column,
                         "signal": channel.signal_name,
                         "info": channel.info_name,
+                        "time": channel.time_name,
                         "data": data_member,
                         "sections": sections,
                     }
@@ -423,6 +447,26 @@ def _int_list(value: object) -> list[int]:
     return [item for item in cast(list[object], value) if isinstance(item, int) and not isinstance(item, bool)]
 
 
+def _read_markers(archive: _Archive, value: object, where: str, n_samples: int) -> list[tuple[int, int]]:
+    """The marked ranges of a section entry; a range that does not lie inside the section is skipped with a warning."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        archive.warning(where, "Expected a list of [first, last] pairs; the section is restored without markers.")
+        return []
+    markers: list[tuple[int, int]] = []
+    for position, item in enumerate(cast(list[object], value)):
+        pair = _int_list(item)
+        if not isinstance(item, list) or len(cast(list[object], item)) != 2 or len(pair) != 2 or not 0 <= pair[0] <= pair[1] < n_samples:
+            archive.warning(
+                f"{where}[{position}]",
+                f"{item!r} is not a range inside the {n_samples} samples of the section; this marker is skipped.",
+            )
+            continue
+        markers.append((pair[0], pair[1]))
+    return markers
+
+
 def _read_section_config(
     archive: _Archive, member: object, where: str
 ) -> tuple[ProcessingConfig | None, dict[str, Any] | None]:
@@ -473,6 +517,8 @@ def _read_section(
         return None
     start, stop = int(bounds[0]), int(bounds[1])
     section = SectionState(bounds=(start, stop), rate=default_rate)
+    # Markers annotate the recording, so they are restored whatever happens to the rest of the entry.
+    section.markers = _read_markers(archive, entry.get("markers"), f"{where}.markers", stop - start + 1)
 
     config, unreadable = _read_section_config(archive, entry.get("configuration"), where)
 
@@ -493,6 +539,22 @@ def _read_section(
     if rate is None:
         rate = config.rate if config is not None else default_rate
     section.rate = rate
+
+    # The same holds for the double beat check. A project written before the check existed has no such key, and
+    # its configurations have no such block.
+    section.double_beat_check = config.double_beat_check if config is not None else None
+    if "double_beat_check" in entry:
+        check, check_issues = double_beat_check_from_dict(entry["double_beat_check"], f"{where}.double_beat_check")
+        if has_errors(check_issues):
+            reasons = " ".join(issue.message for issue in check_issues if issue.severity == "error")
+            archive.warning(
+                f"{where}.double_beat_check",
+                f"{reasons} The double beat check of the section's configuration is used instead, or none when it "
+                "has none.",
+            )
+        else:
+            archive.issues.extend(issue for issue in check_issues if issue.severity == "warning")
+            section.double_beat_check = check
 
     frame_member = entry.get("frame")
     if frame_member is None:
@@ -521,6 +583,20 @@ def _read_section(
         return section
 
     section.frame = frame.select(processed_name, IS_PEAK_COL, IS_MANUAL_COL)
+    # The marks of the double beat check are kept only as a whole: all four columns and the window table. A
+    # section whose marks cannot be read gets them rated again when it is restored unlocked.
+    windows_member = entry.get("double_beats")
+    if section.double_beat_check is not None and windows_member is not None:
+        windows, windows_problem = archive.frame(windows_member)
+        if windows is None or not all(name in frame.columns for name in DOUBLE_BEAT_COLS):
+            archive.warning(
+                f"{where}.double_beats",
+                f"{windows_problem or 'The section data lacks the columns of the double beat check.'} The marks of "
+                "the double beat check are not restored; an unlocked section is checked again.",
+            )
+        else:
+            section.frame = frame.select(processed_name, IS_PEAK_COL, IS_MANUAL_COL, *DOUBLE_BEAT_COLS)
+            section.double_beat_windows = windows
     section.config = config
     section.unreadable_config = unreadable
     section.peaks_detected = bool(entry.get("peaks_detected", False))
@@ -562,7 +638,24 @@ def _read_channel(archive: _Archive, raw: object, where: str) -> ChannelState | 
         archive.error(str(data_member), f"{problem} The raw data of channel '{column}' cannot be loaded.")
         return None
 
-    others = [name for name in data.columns if name != INDEX_COL]
+    time_name = entry.get("time")
+    if time_name is not None and (
+        not isinstance(time_name, str)
+        or time_name not in data.columns
+        or data.schema[time_name].base_type() is not pl.Datetime
+    ):
+        archive.warning(
+            f"{where}.time",
+            f"{time_name!r} is not a date-time column of the stored data; the channel is restored without a clock time.",
+        )
+        time_name = None
+    if time_name is None and TIMESTAMP_COL in data.columns:
+        data = data.drop(TIMESTAMP_COL)  # the name is reserved for the clock time
+    elif time_name is not None and time_name != TIMESTAMP_COL:
+        data = data.drop(TIMESTAMP_COL, strict=False).rename({time_name: TIMESTAMP_COL})
+        time_name = TIMESTAMP_COL
+
+    others = [name for name in data.columns if name not in (INDEX_COL, TIMESTAMP_COL)]
     signal_name = entry.get("signal") if isinstance(entry.get("signal"), str) else (others[0] if others else None)
     info_name = entry.get("info") if isinstance(entry.get("info"), str) else None
     if INDEX_COL not in data.columns or signal_name not in data.columns:
@@ -572,7 +665,9 @@ def _read_channel(archive: _Archive, raw: object, where: str) -> ChannelState | 
         archive.warning(f"{where}.info", f"The info column '{info_name}' is not in the stored data and is ignored.")
         info_name = None
 
-    channel = ChannelState(column=column, signal_name=cast(str, signal_name), info_name=info_name, data=data)
+    channel = ChannelState(
+        column=column, signal_name=cast(str, signal_name), info_name=info_name, data=data, time_name=time_name
+    )
     raw_sections = entry.get("sections", [])
     if not isinstance(raw_sections, list):
         archive.warning(f"{where}.sections", "Expected a list; the channel is restored without sections.")

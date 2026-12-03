@@ -1004,11 +1004,12 @@ def test_set_default_search_radius_updates_default_and_tooltip(inputs: Parameter
 
 def test_set_default_search_radius_leaves_the_steps_of_the_shown_configuration(inputs: ParameterInputs) -> None:
     dialog = inputs.dialog
-    dialog.set_config(valleys_config())
+    config = valleys_config()  # built once: every call stamps the current second
+    dialog.set_config(config)
 
     inputs.set_default_search_radius(250)
 
-    assert dialog.get_config() == valleys_config()
+    assert dialog.get_config() == config
     assert not dialog.is_modified()
     assert dialog.ui.peak_localmin_radius.intValue() == 60
 

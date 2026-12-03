@@ -805,6 +805,94 @@ class Ui_paramDialog(object):
         self.gridLayout_2.addWidget(self.groupBox_2, 0, 1, 1, 1)
 
         self.tab_widget_params.addTab(self.tab_peak, "")
+        self.tab_double_beats = QWidget()
+        self.tab_double_beats.setObjectName(u"tab_double_beats")
+        self.verticalLayout_double_beats = QVBoxLayout(self.tab_double_beats)
+        self.verticalLayout_double_beats.setObjectName(u"verticalLayout_double_beats")
+        self.db_enabled = QCheckBox(self.tab_double_beats)
+        self.db_enabled.setObjectName(u"db_enabled")
+
+        self.verticalLayout_double_beats.addWidget(self.db_enabled)
+
+        self.db_group = QGroupBox(self.tab_double_beats)
+        self.db_group.setObjectName(u"db_group")
+        self.formLayout_double_beats = QFormLayout(self.db_group)
+        self.formLayout_double_beats.setObjectName(u"formLayout_double_beats")
+        self.label_db_window_length = QLabel(self.db_group)
+        self.label_db_window_length.setObjectName(u"label_db_window_length")
+
+        self.formLayout_double_beats.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_db_window_length)
+
+        self.db_window_length = DecimalSpinBox(self.db_group)
+        self.db_window_length.setObjectName(u"db_window_length")
+
+        self.formLayout_double_beats.setWidget(0, QFormLayout.ItemRole.FieldRole, self.db_window_length)
+
+        self.label_db_height_difference = QLabel(self.db_group)
+        self.label_db_height_difference.setObjectName(u"label_db_height_difference")
+
+        self.formLayout_double_beats.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_db_height_difference)
+
+        self.db_height_difference = DecimalSpinBox(self.db_group)
+        self.db_height_difference.setObjectName(u"db_height_difference")
+
+        self.formLayout_double_beats.setWidget(1, QFormLayout.ItemRole.FieldRole, self.db_height_difference)
+
+        self.label_db_spacing_difference = QLabel(self.db_group)
+        self.label_db_spacing_difference.setObjectName(u"label_db_spacing_difference")
+
+        self.formLayout_double_beats.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_db_spacing_difference)
+
+        self.db_spacing_difference = DecimalSpinBox(self.db_group)
+        self.db_spacing_difference.setObjectName(u"db_spacing_difference")
+
+        self.formLayout_double_beats.setWidget(2, QFormLayout.ItemRole.FieldRole, self.db_spacing_difference)
+
+        self.label_db_irregularity = QLabel(self.db_group)
+        self.label_db_irregularity.setObjectName(u"label_db_irregularity")
+
+        self.formLayout_double_beats.setWidget(3, QFormLayout.ItemRole.LabelRole, self.label_db_irregularity)
+
+        self.db_irregularity = DecimalSpinBox(self.db_group)
+        self.db_irregularity.setObjectName(u"db_irregularity")
+
+        self.formLayout_double_beats.setWidget(3, QFormLayout.ItemRole.FieldRole, self.db_irregularity)
+
+        self.label_db_rate_factor = QLabel(self.db_group)
+        self.label_db_rate_factor.setObjectName(u"label_db_rate_factor")
+
+        self.formLayout_double_beats.setWidget(4, QFormLayout.ItemRole.LabelRole, self.label_db_rate_factor)
+
+        self.db_rate_factor = DecimalSpinBox(self.db_group)
+        self.db_rate_factor.setObjectName(u"db_rate_factor")
+
+        self.formLayout_double_beats.setWidget(4, QFormLayout.ItemRole.FieldRole, self.db_rate_factor)
+
+        self.label_db_neighbourhood = QLabel(self.db_group)
+        self.label_db_neighbourhood.setObjectName(u"label_db_neighbourhood")
+
+        self.formLayout_double_beats.setWidget(5, QFormLayout.ItemRole.LabelRole, self.label_db_neighbourhood)
+
+        self.db_neighbourhood = DecimalSpinBox(self.db_group)
+        self.db_neighbourhood.setObjectName(u"db_neighbourhood")
+
+        self.formLayout_double_beats.setWidget(5, QFormLayout.ItemRole.FieldRole, self.db_neighbourhood)
+
+
+        self.verticalLayout_double_beats.addWidget(self.db_group)
+
+        self.db_legend = QLabel(self.tab_double_beats)
+        self.db_legend.setObjectName(u"db_legend")
+        self.db_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.db_legend.setWordWrap(True)
+
+        self.verticalLayout_double_beats.addWidget(self.db_legend)
+
+        self.verticalSpacer_double_beats = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.verticalLayout_double_beats.addItem(self.verticalSpacer_double_beats)
+
+        self.tab_widget_params.addTab(self.tab_double_beats, "")
         self.tab_rate = QWidget()
         self.tab_rate.setObjectName(u"tab_rate")
         self.gridLayout_4 = QGridLayout(self.tab_rate)
@@ -976,6 +1064,16 @@ class Ui_paramDialog(object):
         self.label_peak_merge_min_distance.setText(QCoreApplication.translate("paramDialog", u"Min. Distance", None))
         self.label_32.setText(QCoreApplication.translate("paramDialog", u"Selected method doesn't have any adjustable parameters.", None))
         self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_peak), QCoreApplication.translate("paramDialog", u"Peak detection", None))
+        self.db_enabled.setText(QCoreApplication.translate("paramDialog", u"Check the peaks for double beats", None))
+        self.db_group.setTitle(QCoreApplication.translate("paramDialog", u"Windows and thresholds", None))
+        self.label_db_window_length.setText(QCoreApplication.translate("paramDialog", u"Window length", None))
+        self.label_db_height_difference.setText(QCoreApplication.translate("paramDialog", u"Height difference", None))
+        self.label_db_spacing_difference.setText(QCoreApplication.translate("paramDialog", u"Spacing difference", None))
+        self.label_db_irregularity.setText(QCoreApplication.translate("paramDialog", u"Irregularity", None))
+        self.label_db_rate_factor.setText(QCoreApplication.translate("paramDialog", u"Rate factor", None))
+        self.label_db_neighbourhood.setText(QCoreApplication.translate("paramDialog", u"Neighbourhood", None))
+        self.db_legend.setText(QCoreApplication.translate("paramDialog", u"<html><head/><body><p>Strips along the bottom of the plots, from the top:<br/><span style=\" color:#d3d3d3;\">\u25a0</span> elevated rate<br/><span style=\" color:#ff1493;\">\u25a0</span> irregular spacing<br/><span style=\" color:#00fa9a;\">\u25a0</span> spacing pattern<br/><span style=\" color:#ff8c00;\">\u25a0</span> height steps</p><p>The check marks stretches of the recording. It never changes a peak.</p></body></html>", None))
+        self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_double_beats), QCoreApplication.translate("paramDialog", u"Double beats", None))
         self.label_rate_method.setText(QCoreApplication.translate("paramDialog", u"Rate method", None))
         self.label_35.setText(QCoreApplication.translate("paramDialog", u"Incomplete window handling method", None))
         self.groupBox.setTitle(QCoreApplication.translate("paramDialog", u"Rolling window", None))

@@ -71,6 +71,14 @@ Requires the `dev` dependency group (`uv sync --group dev`). From the repo root:
 uv run pyinstaller packaging/signal_viewer.spec --noconfirm --clean
 ```
 
+On Windows, double-click `build_exe.cmd` instead (or run `packaging\build_exe.ps1`). It installs the dependencies
+of `uv.lock`, runs the tests, builds with PyInstaller, runs the new executable with `--self-test` and zips it to
+`dist\SignalViewer-<version>-windows-x64.zip`. It stops at the first failing step, so a failing test never yields a
+new executable. `build_exe.cmd -SkipTests` skips the tests.
+
+The tests (`uv run pytest`) stop a test that runs longer than 300 seconds, e.g. one that waits on a dialog nobody
+closes, instead of hanging.
+
 The result is `dist/SignalViewer/` (and `dist/SignalViewer.app` on macOS). The build definition lives in
 [packaging/signal_viewer.spec](packaging/signal_viewer.spec). It takes the executable icon from
 `signal_viewer/icons/app_icon/` (`windows/signal-viewer.ico`, `macos/SignalViewer.icns`). The Windows `.ico` is
