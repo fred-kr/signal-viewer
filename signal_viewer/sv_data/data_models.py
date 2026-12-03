@@ -295,7 +295,7 @@ class SectionListModel(QtCore.QAbstractListModel):
         elif role == ItemDataRole.ToolTipRole:
             return repr(section)
         elif role == ItemDataRole.DecorationRole:
-            return QtGui.QIcon(":icons/LockClosed.svg") if section.is_locked else QtGui.QIcon(":icons/LockOpen.svg")
+            return QtGui.QIcon.fromTheme("LockClosed") if section.is_locked else QtGui.QIcon.fromTheme("LockOpen")
         return None
 
     @staticmethod
@@ -435,12 +435,32 @@ class FileMetadata:
                 case_type="lower",
                 remove_special=True,
                 strip_accents=True,
-                truncate_limit=None,  # type: ignore
+                truncate_limit=None,
             )
             for c in self._columns
         }
 
         self.other_info: dict[str, Any] = {}
+
+    @classmethod
+    def from_stored(
+        cls,
+        file_path: Path | str,
+        schema: Mapping[str, pl.DataType],
+        sampling_rate: int,
+        signal_column: str,
+        info_column: str | None,
+    ) -> FileMetadata:
+        """
+        Metadata as a project file recorded it, for a source file that may no longer exist.
+
+        The columns and their dtypes come from `schema`, and the signal and info column are the given ones instead
+        of the ones remembered from the last opened file.
+        """
+        metadata = cls(file_path, list(schema), sampling_rate, schema=schema)
+        metadata.signal_column = signal_column  # the setter also clears the "required" mark
+        metadata.info_column = info_column if info_column in metadata.numeric_columns else None
+        return metadata
 
     @property
     def file_name(self) -> str:
@@ -449,13 +469,23 @@ class FileMetadata:
 
     @property
     def file_path(self) -> str:
-        """Canonical absolute path."""
-        return self.file_info.canonicalFilePath()
+        """Canonical absolute path; the absolute path as given when the file does not exist (see `from_stored`)."""
+        return self.file_info.canonicalFilePath() or self.file_info.absoluteFilePath()
+
+    @property
+    def file_exists(self) -> bool:
+        """Whether the file is there. Always true for an opened file; a project can outlive its source file."""
+        return Path(self.file_path).is_file()  # asked anew each time; `QFileInfo` caches its answer
 
     @property
     def file_format(self) -> InputFileFormat:
         """The extension as `InputFileFormat`, whatever its case in the file name (`.CSV` is `InputFileFormat.CSV`)."""
         return InputFileFormat(f".{self.file_info.suffix().lower()}")
+
+    @property
+    def schema(self) -> dict[str, pl.DataType]:
+        """Every column with its dtype. A column of unknown dtype (no schema given) is reported as `Float64`."""
+        return {c: self._schema.get(c, pl.Float64()) for c in self._columns}
 
     @property
     def all_columns(self) -> list[str]:

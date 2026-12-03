@@ -17,8 +17,9 @@ as a plot and as tables, and the export writes the results of every locked secti
 
 <h2 id="rate"><a name="rate"></a>Rate calculation</h2>
 
-<p>The rate is derived from the peaks in one of two ways, chosen in <a href="../reference/settings.html">Settings &gt;
-Processing &gt; Rate computation method</a>:</p>
+<p>The rate is derived from the peaks in one of two ways. The <b>Rate Computation Method</b> is part of the
+<a href="configurations.html">configuration</a> and is set on the <b>Rate calculation</b> tab of the configuration
+editor:</p>
 <ul>
     <li><b>Rolling window</b> (default): a window of fixed length moves along the section in fixed steps; the peaks in
         each window are counted and scaled to beats per minute. One rate value per window.</li>
@@ -26,7 +27,7 @@ Processing &gt; Rate computation method</a>:</p>
         every beat, and every missed beat.</li>
 </ul>
 
-<p>The <b>Rate Calculation</b> tab of the Parameter Inputs dock sets the rolling window:</p>
+<p>The same tab sets the rolling window:</p>
 <ul>
     <li><b>Window Length</b>: the length of each window in seconds (default 60 s). Longer windows give a smoother rate.</li>
     <li><b>New window every</b>: the step between window starts in seconds (default 10 s). It determines how many
@@ -35,8 +36,17 @@ Processing &gt; Rate computation method</a>:</p>
         than the window length. <i>Drop</i> leaves them out, <i>Approximate</i> scales their peak count up to a full
         window, <i>RepeatLast</i> repeats the rate of the last complete window.</li>
 </ul>
-<p>These settings apply to every section, and changing them recomputes the rate of the active section at once (the
-lower plot on the Graph page shows it). Locked sections keep the result they were locked with.</p>
+<p>Every section has its own rate settings. <b>Run</b> gives the section the rate settings of the configuration,
+together with the processing and the detection. <b>Update Rate</b> in the dock gives the active section the rate
+settings of the selected configuration and recomputes its rate, without touching the signal, the peaks or the
+manual edits (the lower plot on the Graph page shows the new rate). Use it to try another window on a section whose
+peaks are already corrected:</p>
+<ol>
+    <li>Open the selected configuration with the edit button, change the inputs on the <b>Rate calculation</b> tab
+        and press <b>OK</b>.</li>
+    <li>Press <b>Update Rate</b> in the dock.</li>
+</ol>
+<p>Locked sections keep the rate settings and the result they were locked with; unlock a section to change them.</p>
 
 <h2 id="tables"><a name="tables"></a>Result tables</h2>
 
@@ -48,8 +58,9 @@ start, <code>peaks_in_window</code>, <code>rows_in_window</code>, the mean, stan
 variance of the info channel within the window (columns named after the info channel, e.g.
 <code>temperature_mean</code>), and <code>rate_bpm</code>.</p>
 
-<p>Right-click either table to <b>Copy to Clipboard</b> (tab-separated, pastes into a spreadsheet), <b>Export to
-CSV</b> (the shown table only) or <b>Export to XLSX</b> (all sections, see below). Floats are shown with the number
+<p>Right-click either table to <b>Copy to Clipboard</b> (tab-separated, pastes into a spreadsheet), <b>Results to
+CSV...</b> (the shown table only) or <b>Results to Excel...</b> (all sections, see below). Both are also in
+<b>File &gt; Export</b>. Floats are shown with the number
 of decimals set in Settings &gt; Data; the exported files hold the full values.</p>
 
 <h2 id="plot"><a name="plot"></a>Result plot</h2>
@@ -76,8 +87,8 @@ skipped.</p>
 
 <h2 id="export"><a name="export"></a>Export to Excel</h2>
 
-<p><b>Save to Excel</b> on the Results page (also <i>Export to XLSX</i> in the table context menu) writes every
-section of every loaded channel. The steps:</p>
+<p><b>Save to Excel</b> on the Results page (also <i>File &gt; Export &gt; Results to Excel...</i> and the table
+context menu) writes every section of every loaded channel. The steps:</p>
 <ol>
     <li>If any section is not locked, a warning lists them; their rows will be missing or incomplete. Lock them
         first or continue.</li>
@@ -100,6 +111,10 @@ section of every loaded channel. The steps:</p>
 
 <p><code>section_id</code> is the position of the section within its channel, starting at 1. A dialog confirms the
 written paths; the folder is remembered for the next export.</p>
+
+<p>The Excel workbook holds results only. To keep the analysis itself, with raw data, sections, peaks, manual edits
+and configurations, <a href="projects.html">save a project</a>. The other entries of <b>File &gt; Export</b> are
+described in <a href="projects.html#export">Export the parts of a project</a>.</p>
 
 <p class="nav">Back to the <a href="../index.html">start page</a></p>
 

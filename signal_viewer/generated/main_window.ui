@@ -80,10 +80,10 @@
               </sizepolicy>
              </property>
              <property name="toolTip">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Make sure to export any existing results first, as they will be lost on reset.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Asks first when there is work that is not saved in a project.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
              <property name="whatsThis">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Make sure to export any existing results first, as they will be lost on reset.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Asks first when there is work that is not saved in a project.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
              <property name="text">
               <string>Close File</string>
@@ -273,7 +273,7 @@
               <item>
                <widget class="QLabel" name="label_3">
                 <property name="text">
-                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:10pt; font-weight:700;&quot;&gt;Recent Data Files&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:10pt; font-weight:700;&quot;&gt;Recent Files&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
                </widget>
               </item>
@@ -353,11 +353,11 @@
             </widget>
            </item>
            <item row="5" column="0" colspan="3">
-            <widget class="QScrollArea" name="scrollArea_import">
+            <widget class="QScrollArea" name="scrollArea_infotext">
              <property name="widgetResizable">
               <bool>true</bool>
              </property>
-             <widget class="QWidget" name="scroll_area_import_contents">
+             <widget class="QWidget" name="container_infotext">
               <property name="geometry">
                <rect>
                 <x>0</x>
@@ -384,7 +384,7 @@
            <item>
             <widget class="QLabel" name="label_showing_data_table">
              <property name="text">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Showing: -&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt;&quot;&gt;Showing: -&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
             </widget>
            </item>
@@ -600,13 +600,8 @@
     </property>
     <addaction name="action_open_file"/>
     <addaction name="action_close_file"/>
-    <addaction name="separator"/>
     <addaction name="action_edit_metadata"/>
-   </widget>
-   <widget class="QMenu" name="menu_settings">
-    <property name="title">
-     <string>Settings</string>
-    </property>
+    <addaction name="separator"/>
     <addaction name="action_show_settings"/>
    </widget>
    <widget class="QMenu" name="menu_view">
@@ -636,13 +631,13 @@
    <addaction name="menu_file"/>
    <addaction name="menu_view"/>
    <addaction name="menu_plot"/>
-   <addaction name="menu_settings"/>
    <addaction name="menu_help"/>
   </widget>
   <widget class="QStatusBar" name="status_bar"/>
   <action name="action_open_file">
    <property name="icon">
-    <iconset theme="QIcon::ThemeIcon::DocumentOpen"/>
+    <iconset theme="FolderOpen" resource="../icon_themes.qrc">
+     <normaloff>:/icon-themes/light/scalable/FolderOpen.svg</normaloff>:/icon-themes/light/scalable/FolderOpen.svg</iconset>
    </property>
    <property name="text">
     <string>Open File...</string>
@@ -656,6 +651,9 @@
    <property name="whatsThis">
     <string>&lt;p&gt;Opens a file dialog. The chosen file is scanned for its columns (channels) and, where possible, its sampling rate; nothing is loaded yet. Numeric columns appear in the Signal Channel and Info Channel lists.&lt;/p&gt;&lt;p&gt;Supported formats: CSV, TXT, TSV, XLS, XLSX, Feather/Arrow and EDF.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::TextHeuristicRole</enum>
    </property>
@@ -665,7 +663,7 @@
   </action>
   <action name="action_show_settings">
    <property name="icon">
-    <iconset resource="../resources.qrc">
+    <iconset theme="Settings" resource="../resources.qrc">
      <normaloff>:/icons/Settings.svg</normaloff>:/icons/Settings.svg</iconset>
    </property>
    <property name="text">
@@ -705,25 +703,23 @@
    <property name="enabled">
     <bool>false</bool>
    </property>
+   <property name="icon">
+    <iconset theme="DocumentDismiss" resource="../icon_themes.qrc">
+     <normaloff>:/icon-themes/light/scalable/DocumentDismiss.svg</normaloff>:/icon-themes/light/scalable/DocumentDismiss.svg</iconset>
+   </property>
    <property name="text">
     <string>Close File</string>
    </property>
    <property name="toolTip">
-    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Make sure to export any existing results first, as they will be lost on reset.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Asks first when there is work that is not saved in a project.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Closes the open file and resets the application. Export your results first; sections and results of every channel are discarded.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
-   </property>
-   <property name="menuRole">
-    <enum>QAction::MenuRole::NoRole</enum>
-   </property>
-   <property name="iconVisibleInMenu">
-    <bool>false</bool>
+    <string>&lt;p&gt;Closes the open file or project and resets the application: sections and results of every channel are discarded. When there is work that is not saved in a project, you are asked first whether to save it, discard it or cancel.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/projects.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
   </action>
   <action name="action_mark_section_done">
    <property name="icon">
-    <iconset>
+    <iconset theme="CheckmarkCircle">
      <normaloff>://icons/CheckmarkCircle.svg</normaloff>://icons/CheckmarkCircle.svg</iconset>
    </property>
    <property name="text">
@@ -744,7 +740,7 @@
     <bool>true</bool>
    </property>
    <property name="icon">
-    <iconset>
+    <iconset theme="AddCircle">
      <normaloff>://icons/AddCircle.svg</normaloff>://icons/AddCircle.svg</iconset>
    </property>
    <property name="text">
@@ -762,7 +758,7 @@
   </action>
   <action name="action_toggle_auto_scaling">
    <property name="icon">
-    <iconset>
+    <iconset theme="AutoFitHeight">
      <normaloff>://icons/AutoFitHeight.svg</normaloff>://icons/AutoFitHeight.svg</iconset>
    </property>
    <property name="text">
@@ -780,7 +776,7 @@
   </action>
   <action name="action_confirm_section">
    <property name="icon">
-    <iconset>
+    <iconset theme="Checkmark">
      <normaloff>://icons/Checkmark.svg</normaloff>://icons/Checkmark.svg</iconset>
    </property>
    <property name="text">
@@ -798,7 +794,7 @@
   </action>
   <action name="action_cancel_section">
    <property name="icon">
-    <iconset>
+    <iconset theme="Dismiss">
      <normaloff>://icons/Dismiss.svg</normaloff>://icons/Dismiss.svg</iconset>
    </property>
    <property name="text">
@@ -870,7 +866,7 @@
   </action>
   <action name="action_show_user_guide">
    <property name="icon">
-    <iconset>
+    <iconset theme="BookQuestionMark">
      <normaloff>://icons/BookQuestionMark.svg</normaloff>://icons/BookQuestionMark.svg</iconset>
    </property>
    <property name="text">
@@ -913,7 +909,7 @@
   </action>
   <action name="action_remove_section">
    <property name="icon">
-    <iconset>
+    <iconset theme="SubtractCircle">
      <normaloff>://icons/SubtractCircle.svg</normaloff>://icons/SubtractCircle.svg</iconset>
    </property>
    <property name="text">
@@ -931,7 +927,7 @@
   </action>
   <action name="action_unlock_section">
    <property name="icon">
-    <iconset>
+    <iconset theme="LockOpen">
      <normaloff>://icons/LockOpen.svg</normaloff>://icons/LockOpen.svg</iconset>
    </property>
    <property name="text">
@@ -970,6 +966,7 @@
  </tabstops>
  <resources>
   <include location="../resources.qrc"/>
+  <include location="../icon_themes.qrc"/>
  </resources>
  <connections>
   <connection>

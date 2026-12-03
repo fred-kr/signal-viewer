@@ -30,7 +30,7 @@ class DocumentedStrEnum(enum.StrEnum):
 
 
 class RateComputationMethod(DocumentedStrEnum):
-    """How the rate is derived from the detected peaks. A setting (Settings > Processing), not a dock input."""
+    """How the rate is derived from the detected peaks. Part of a processing configuration (`RateSettings.method`)."""
 
     Instantaneous = (
         "instantaneous",
@@ -43,8 +43,8 @@ class RateComputationMethod(DocumentedStrEnum):
         "rolling_window",
         """
         Peaks are counted inside a window of fixed length that moves along the section, and the count is scaled to
-        beats per minute. Window length, step and the handling of the last, shorter windows are set on the
-        'Rate Calculation' tab. Smoother than the instantaneous rate; the default.
+        beats per minute. Window length, step and the handling of the last, shorter windows are the inputs below.
+        Smoother than the instantaneous rate; the default.
         """,
     )
 
@@ -96,10 +96,10 @@ class InputFileFormat(DocumentedStrEnum):
 
 class FilterMethod(DocumentedStrEnum):
     """
-    Filters of `neurokit2.signal_filter`, selectable as a custom preprocessing step.
+    Filters of `neurokit2.signal_filter`, selectable as a filter step of a processing configuration.
 
-    Which inputs a method uses is decided in `ParameterInputs._on_filter_method_changed`; the descriptions below
-    name the same inputs so the dock and the user guide agree.
+    Which inputs a method uses is stated in `sv_data.processing_config.FILTER_METHOD_USES`; the descriptions below
+    name the same inputs so the dialog and the user guide agree.
     """
 
     Butterworth = (
@@ -120,8 +120,8 @@ class FilterMethod(DocumentedStrEnum):
         "butterworth_zi",
         """
         Butterworth filter applied in one direction with matched initial conditions (`lfilter_zi`). Introduces a
-        phase delay but no edge artefacts; the ECG pipelines of Pan-Tompkins, Hamilton and Elgendi use it. Uses
-        lower cutoff, upper cutoff and order.
+        phase delay but no edge artefacts; the ECG cleaning steps of Pan-Tompkins, Hamilton and Elgendi use it.
+        Uses lower cutoff, upper cutoff and order.
         """,
     )
     SavGol = (
@@ -155,63 +155,6 @@ class FilterMethod(DocumentedStrEnum):
     )
 
 
-class PreprocessPipeline(DocumentedStrEnum):
-    """
-    Ready-made cleaning pipelines, implemented in `sv_data.signal_processing.apply_cleaning_pipeline`.
-
-    Selecting a pipeline disables the custom filter and standardization inputs. The descriptions state the filters a
-    pipeline applies, so a user can reproduce it with the custom inputs.
-    """
-
-    PPG_Elgendi = (
-        "ppg_elgendi",
-        """
-        PPG: Butterworth band-pass 0.5 to 8 Hz, order 3 (Elgendi et al. 2013). The default; pair it with the
-        'PPG_Elgendi' peak detector.
-        """,
-    )
-    ECG_Emrich_2023 = (
-        "vg",
-        """
-        ECG: Butterworth high-pass 4 Hz, order 2. The preprocessing of the visibility-graph R-peak detector
-        (Emrich et al. 2023); pair it with the 'ECG_Emrich_2023' detector.
-        """,
-    )
-    ECG_NeuroKit = (
-        "ecg_neurokit2",
-        """
-        ECG: Butterworth high-pass 0.5 Hz, order 5, followed by a 50 Hz powerline filter. neurokit2's default ECG
-        cleaning.
-        """,
-    )
-    ECG_BioSPPy = (
-        "biosppy",
-        """
-        ECG: FIR band-pass 0.67 to 45 Hz with 1.5 times the sampling rate as number of taps, then the mean is
-        removed (BioSPPy).
-        """,
-    )
-    ECG_PanTompkins_1985 = (
-        "pantompkins1985",
-        "ECG: Butterworth band-pass 5 to 15 Hz, order 1, one direction (Pan & Tompkins 1985).",
-    )
-    ECG_Hamilton_2002 = (
-        "hamilton2002",
-        "ECG: Butterworth band-pass 8 to 16 Hz, order 1, one direction (Hamilton 2002).",
-    )
-    ECG_Elgendi_2010 = (
-        "elgendi2010",
-        "ECG: Butterworth band-pass 8 to 20 Hz, order 2, one direction (Elgendi et al. 2010).",
-    )
-    ECG_EngzeeMod_2012 = (
-        "engzeemod2012",
-        """
-        ECG: Butterworth band-stop 48 to 52 Hz, order 4, one direction, i.e. only the 50 Hz mains band is removed
-        (Engelse & Zeelenberg 1979, modified by Lourenço et al. 2012).
-        """,
-    )
-
-
 class StandardizationMethod(DocumentedStrEnum):
     """Rescaling applied to the filtered signal (`sv_data.signal_processing.standardize_signal`)."""
 
@@ -233,18 +176,21 @@ class StandardizationMethod(DocumentedStrEnum):
 
 class PeakDetectionAlgorithm(DocumentedStrEnum):
     """
-    Peak detection algorithms, dispatched in `sv_data.peak_detection.find_peaks`.
+    Peak detectors: the first step of a configuration's detection steps, dispatched in
+    `sv_data.peak_detection.find_peaks`. A detector turns the processed signal into candidate peaks; the refinement
+    steps after it (`PeakRefinementMethod`) reduce them.
 
     The two local-extrema methods work on any signal; 'PPG_Elgendi' is for photoplethysmograms; the rest are ECG
-    R-peak detectors from neurokit2 (and XQRS from the WFDB package). Methods without a parameter page in the dock
-    run with their published defaults.
+    R-peak detectors from neurokit2 (and XQRS from the WFDB package). Methods without a parameter page in the
+    parameters dialog run with their published defaults.
     """
 
     LocalMaxima = (
         "local_maxima",
         """
         Local maxima: a sample is a peak when it is the highest value within the search radius on either side.
-        Peaks closer than the radius are merged. Signal-agnostic; works on any periodic signal whose peaks point up.
+        Signal-agnostic; works on any periodic signal whose peaks point up. Every sample of a flat top is a peak;
+        a 'MergeClosePeaks' step after it turns each flat top into one peak.
         """,
     )
     LocalMinima = (
@@ -321,6 +267,142 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         """
         Low-complexity detector of Rodrigues et al. (2021), adapted from Sadhukhan & Mitra (2012) and
         Gutiérrez-Rivas et al. (2015). No parameters.
+        """,
+    )
+
+
+class PeakRefinementMethod(DocumentedStrEnum):
+    """
+    Refinement steps of a configuration's detection steps, dispatched in `sv_data.peak_detection.refine_peaks`.
+
+    A refinement step receives the processed signal and the peaks of the step before it and returns the peaks that
+    remain. Any number of them can follow the detector (`PeakDetectionAlgorithm`), in any order; the same method can
+    appear more than once. The values share one namespace with the detector values, since both are the `method` of
+    a step in a configuration file.
+    """
+
+    AmplitudeThreshold = (
+        "amplitude_threshold",
+        """
+        Drops peaks that are too small: the peak value (or its prominence) has to reach a threshold that is either
+        a fixed value or derived from the signal. Removes the noise a detector picks up during a pause of the
+        heartbeat.
+        """,
+    )
+    SlopeGate = (
+        "slope_gate",
+        """
+        Keeps the peaks that the signal rose to steeply: a peak only counts when it lies at least the minimum rise
+        above the lowest point within the maximum rise time before it, and optionally rises by at least the minimum
+        slope. The trough has to lie after the previous peak, so noise, slow drifts and the second hump of a double
+        beat are dropped; of two humps without a real trough between them the higher one is kept. The optional pair
+        rule (pair distance above 0) also keeps only the higher of two peaks closer together than that distance,
+        unless they are about equally high.
+        """,
+    )
+    MergeClosePeaks = (
+        "merge_close_peaks",
+        """
+        Merges peaks that lie closer together than the minimum distance into one peak at their midpoint, repeatedly
+        until none are left. After a local-extrema detector it turns the samples of a flat top into one peak.
+        """,
+    )
+
+
+class PeakDirection(DocumentedStrEnum):
+    """Which way the peaks of the signal point. A parameter of the refinement steps that compare peak values."""
+
+    Up = ("up", "The peaks are maxima: a larger value is a higher peak. For every detector except 'LocalMinima'.")
+    Down = (
+        "down",
+        """
+        The peaks are minima. Everything is mirrored: a valley has to be deep enough, and the rise before a peak is
+        the fall into the valley. For peaks found with 'LocalMinima'.
+        """,
+    )
+
+
+class PeakThresholdMethod(DocumentedStrEnum):
+    """
+    How the 'AmplitudeThreshold' step decides that a peak is too small to count (noise, a pause of the heartbeat).
+    With the direction 'Down' everything is mirrored: a valley must be low enough.
+    """
+
+    FixedValue = (
+        "fixed",
+        """
+        The peak value must reach the given value, in the units of the processed signal (direction 'Down': must not
+        exceed it). Simple, but has to be set anew for every recording, since the signal level depends on the
+        sensor.
+        """,
+    )
+    PercentOfRange = (
+        "range_percent",
+        """
+        The peak value must lie in the top N % of the signal range, minimum to maximum (direction 'Down': the bottom
+        N %). Sensitive to single artefact spikes, which stretch the range; with a reference window the range is
+        taken locally, which follows a drifting baseline.
+        """,
+    )
+    PercentOfTypicalPeak = (
+        "typical_peak",
+        """
+        Recommended for a band-pass filtered signal, whose baseline is near 0. The peak value must reach N % of a
+        typical beat, taken as the 90th percentile of all incoming peak values: high enough to ignore the many small
+        noise peaks, low enough that a few artefact spikes do not raise it. Adapts to every sensor gain; 35 % is a
+        good start. With a reference window the percentile is taken from the peaks within that many seconds, for a
+        signal that weakens or strengthens over time.
+        """,
+    )
+    PercentOfMedianProminence = (
+        "median_prominence",
+        """
+        For an unfiltered or drifting signal. The prominence of a peak, its height above the lower of the two
+        troughs around it, must reach N % of the median prominence of all incoming peaks. Adapts to every sensor
+        gain and ignores the baseline level and its drift. With a reference window the median is taken from the
+        peaks within that many seconds, which follows a signal that gets weaker or stronger over time; the window
+        should be much longer than any pause, or the noise of a long pause becomes its own reference.
+        """,
+    )
+    MedianPlusMAD = (
+        "mad",
+        """
+        The peak value must exceed the median of the signal by N robust standard deviations (1.4826 times the
+        median absolute deviation); direction 'Down': lie that far below it. A classic noise threshold; uses the
+        whole section, so it does not follow a drifting baseline.
+        """,
+    )
+
+
+class RiseThresholdMethod(DocumentedStrEnum):
+    """
+    How the 'SlopeGate' step decides that the rise from the trough before a peak is too small to be a beat. The
+    rise is the height gained within the maximum rise time; with the direction 'Down' it is the depth of the fall
+    into the valley.
+    """
+
+    Off = (
+        "off",
+        """
+        No minimum rise: every peak that the signal reached from a trough counts, unless the minimum slope rejects
+        it.
+        """,
+    )
+    FixedValue = (
+        "fixed",
+        """
+        The rise must reach the given value, in the units of the processed signal. Has to be set anew for every
+        recording, since the signal level depends on the sensor.
+        """,
+    )
+    PercentOfTypicalRise = (
+        "typical_rise",
+        """
+        Recommended. The rise must reach N % of a typical beat's rise, taken as the 90th percentile of the rises of
+        all incoming peaks: high enough to ignore the many small noise peaks, low enough that a few artefacts do
+        not raise it. Measured from the trough, so it adapts to every sensor gain and ignores baseline and drift;
+        40 % is a good start. With a reference window the percentile is taken from the peaks within that many
+        seconds, for a signal that weakens or strengthens over time.
         """,
     )
 
@@ -572,7 +654,7 @@ class SectionChange(enum.Flag):
     what changed. `ALL` is what an activation sends: every view redraws from the newly active section.
     """
 
-    SIGNAL = enum.auto()  # processed signal column (filter, pipeline, standardization, reset)
+    SIGNAL = enum.auto()  # processed signal column (filter steps, standardization, reset)
     PEAKS = enum.auto()  # `is_peak` column
     RATE = enum.auto()  # `rate_data` frame
     LOCK = enum.auto()  # `is_locked`

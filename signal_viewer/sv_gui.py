@@ -9,7 +9,8 @@ widgets (`SectionsDock`, `InputsDock`, `StatusMessageDock`), toolbars and menus,
 
 import os
 import traceback
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Literal
 
 import pyside_config as qconfig
 from loguru import logger
@@ -19,10 +20,12 @@ from pyside_widgets import OverlayWidget, ResizableMessageBox, SearchableDataTre
 from signal_viewer.enum_defs import LogLevel
 from signal_viewer.generated.ui_main_window import Ui_MainWindow
 from signal_viewer.sv_config import Config
+from signal_viewer.sv_data.data_models import DataFrameModel
+from signal_viewer.sv_data.processing_config import Issue, has_errors
 from signal_viewer.sv_plots.result_plot import SPLINE_K_MAX, SPLINE_K_MIN, ResultFitModel, ResultPlotScope
 from signal_viewer.sv_widgets.dlg_metadata import MetadataDialog
 from signal_viewer.sv_widgets.dock_log_window import StatusMessageDock
-from signal_viewer.sv_widgets.dock_param_inputs import InputsDock
+from signal_viewer.sv_widgets.dock_param_inputs import InputsDock, format_issues
 from signal_viewer.sv_widgets.dock_sections import SectionsDock
 from signal_viewer.type_defs import LogRecordDict, SectionSummaryDict
 from signal_viewer.utils import get_app
@@ -36,8 +39,11 @@ class SVGUI(QtWidgets.QMainWindow):
     Main window of SignalViewer.
 
     Widgets defined in Qt Designer are reachable through `self.ui`; widgets created in code (channel switcher,
-    result plot controls, docks) are attributes of the window. `sig_export_result` is the only signal of its own:
-    it carries the export format chosen through the Export actions or the "Save to Excel" button.
+    result plot controls, docks, the project and export actions of the File menu) are attributes of the window.
+    `sig_export_result` is the only signal of its own: it carries the export format chosen through the result
+    export actions or the "Save to Excel" button.
+
+    Closing the window asks `SVApp.confirm_discard_changes` first, so unsaved work is not lost silently.
     """
 
     sig_export_result = QtCore.Signal(str)  # "csv" | "xlsx"
@@ -68,7 +74,7 @@ class SVGUI(QtWidgets.QMainWindow):
 
     def _setup_window(self) -> None:
         self.setWindowTitle("SignalViewer")
-        self.setWindowIcon(QtGui.QIcon("://icons/app_icon.png"))
+        self.setWindowIcon(QtGui.QIcon("://icons/app_icon.ico"))
 
         desktop = QtWidgets.QApplication.primaryScreen().availableGeometry()
         w, h = desktop.width(), desktop.height()
@@ -218,21 +224,103 @@ class SVGUI(QtWidgets.QMainWindow):
         self.console_window = console_window
 
     def _setup_actions(self) -> None:
-        self.action_show_section_summary = QtGui.QAction(QtGui.QIcon("://icons/Info"), "Show Section Summary", self)
+        self.action_show_section_summary = QtGui.QAction(QtGui.QIcon.fromTheme("Info"), "Show Section Summary", self)
         self.action_show_section_summary.setToolTip(
             "Show size, bounds, peak count and processing history of the active section"
         )
 
         self.action_toggle_whats_this_mode = QtWidgets.QWhatsThis.createAction(self)
-        self.action_toggle_whats_this_mode.setIcon(QtGui.QIcon("://icons/Question"))
+        self.action_toggle_whats_this_mode.setIcon(QtGui.QIcon.fromTheme("Question"))
         self.action_toggle_whats_this_mode.setToolTip(
             "Enter What's This mode (Shift+F1), then click any control to read what it does"
         )
 
-        self.action_export_to_csv = QtGui.QAction(QtGui.QIcon("://icons/ArrowExportLtr"), "Export to CSV")
+        self.action_export_to_csv = QtGui.QAction(QtGui.QIcon.fromTheme("ArrowExportLtr"), "Results to CSV...", self)
         self.action_export_to_csv.setToolTip("Save the result table currently shown (peaks or rate) as a CSV file")
-        self.action_export_to_xlsx = QtGui.QAction(QtGui.QIcon("://icons/ArrowExportLtr"), "Export to XLSX")
+        self.action_export_to_xlsx = QtGui.QAction(
+            QtGui.QIcon.fromTheme("ArrowExportLtr"), "Results to Excel...", self
+        )
         self.action_export_to_xlsx.setToolTip("Save the results of every section of every channel to Excel")
+
+        projects = '<p><a href="help:user_guide/projects.html">Open the user guide</a></p>'
+
+        def action(name: str, text: str, icon: str | None, tool_tip: str, whats_this: str) -> QtGui.QAction:
+            new = QtGui.QAction(text, self)
+            new.setObjectName(name)
+            if icon is not None:
+                new.setIcon(QtGui.QIcon.fromTheme(icon))
+            new.setToolTip(tool_tip)
+            new.setStatusTip(tool_tip)
+            new.setWhatsThis(f"<p>{whats_this}</p>{projects}")
+            return new
+
+        self.action_open_project = action(
+            "action_open_project",
+            "Open Project...",
+            "FolderOpen",
+            "Open a project file (.svproj) with its channels, sections, peaks and results",
+            "Opens a project file. Channels, sections, processed signals, peaks, manual edits and results come back "
+            "as they were saved; nothing is computed again. The recording the project was made from is only needed "
+            "for channels that were not loaded when it was saved.",
+        )
+        self.action_save_project = action(
+            "action_save_project",
+            "Save Project",
+            "Save",
+            "Save the loaded channels, their sections, peaks and results as one project file",
+            "Saves the analysis as one project file (.svproj): the raw data of every loaded channel, every section "
+            "with its processed signal, peaks and manual edits, the configuration each section was processed with, "
+            "and the results of locked sections. The first save asks for a file name.",
+        )
+        self.action_save_project.setShortcut(QtGui.QKeySequence.StandardKey.Save)
+        self.action_save_project_as = action(
+            "action_save_project_as",
+            "Save Project As...",
+            "SaveEdit",
+            "Save the project under a new name and keep working in the new file",
+            "Saves the project under a new name. Later saves go to the new file; the old one stays as it is.",
+        )
+        self.action_save_project_as.setShortcut("Ctrl+Shift+S")
+        self.action_export_configuration = action(
+            "action_export_configuration",
+            "Configuration of Active Section...",
+            None,
+            "Save the configuration the active section was processed with as a JSON file",
+            "Writes the processing configuration of the active section, with the section's current rate settings, "
+            "as a configuration file. Import it in the parameter dock to use it on other recordings.",
+        )
+        self.action_export_session = action(
+            "action_export_session",
+            "Session State...",
+            None,
+            "Save sections, lock state, manual peak edits and configurations of every channel as a JSON file",
+            "Writes what was done, without any data: every loaded channel with its section bounds, lock state, rate "
+            "settings, manual peak edits and the configuration of each section. Meant for reading and for scripts; "
+            "it cannot be opened as a project.",
+        )
+        self.action_export_raw_data = action(
+            "action_export_raw_data",
+            "Raw Data of Active Channel...",
+            None,
+            "Save the unprocessed signal (and info column) of the active channel as an Arrow or CSV file",
+            "Writes the raw data of the active channel as it was read from the recording: the row index, the signal "
+            "and the info column. The file extension chooses the format: .arrow or .csv.",
+        )
+        self.project_actions = [
+            self.action_save_project,
+            self.action_save_project_as,
+            self.action_export_to_xlsx,
+            self.action_export_to_csv,
+            self.action_export_configuration,
+            self.action_export_session,
+            self.action_export_raw_data,
+        ]
+        self.set_project_actions_enabled(False)
+
+    def set_project_actions_enabled(self, enabled: bool) -> None:
+        """Save and the exports need loaded data; `SVApp` switches them with it."""
+        for project_action in self.project_actions:
+            project_action.setEnabled(enabled)
 
     def _setup_toolbars(self) -> None:
         # Channel switcher. Filled by `SVApp` once a file is loaded
@@ -254,7 +342,7 @@ class SVGUI(QtWidgets.QMainWindow):
             "tb_main",
             actions=[
                 self.ui.action_open_file,
-                self.ui.action_show_settings,
+                # self.ui.action_show_settings,
                 self.action_toggle_whats_this_mode,
                 self.ui.action_show_user_guide,
             ],
@@ -324,8 +412,23 @@ class SVGUI(QtWidgets.QMainWindow):
         self.ui.menu_help.addAction(self.dock_status_log.toggleViewAction())
         self.ui.menu_help.addActions([self.action_toggle_whats_this_mode, self.ui.action_show_user_guide])
 
-        self.menu_export = QtWidgets.QMenu()
-        self.menu_export.addActions([self.action_export_to_csv, self.action_export_to_xlsx])
+        # File menu: Open File, Open Project | Save, Save As, Export > | Close File, Edit Metadata | Settings.
+        self.menu_export = QtWidgets.QMenu("Export", self.ui.menu_file)
+        self.menu_export.setObjectName("menu_export")
+        self.menu_export.setIcon(QtGui.QIcon.fromTheme("ArrowExportLtr"))
+        self.menu_export.setToolTipsVisible(True)
+        self.menu_export.addActions([self.action_export_to_xlsx, self.action_export_to_csv])
+        self.menu_export.addSeparator()
+        self.menu_export.addActions(
+            [self.action_export_configuration, self.action_export_session, self.action_export_raw_data]
+        )
+        file_menu = self.ui.menu_file
+        file_menu.setToolTipsVisible(True)
+        file_menu.insertAction(self.ui.action_close_file, self.action_open_project)
+        file_menu.insertSeparator(self.ui.action_close_file)
+        file_menu.insertActions(self.ui.action_close_file, [self.action_save_project, self.action_save_project_as])
+        file_menu.insertMenu(self.ui.action_close_file, self.menu_export)
+        file_menu.insertSeparator(self.ui.action_close_file)
 
     def hide_all_docks(self) -> None:
         """Hides the status log, parameter and section docks."""
@@ -361,11 +464,17 @@ class SVGUI(QtWidgets.QMainWindow):
             return
         menu = QtWidgets.QMenu(parent=table_view)
         action_copy_table = QtGui.QAction(
-            QtGui.QIcon("://icons/Copy"),
+            QtGui.QIcon.fromTheme("Copy"),
             "Copy to Clipboard",
-            triggered=lambda: table_view.model().df.write_clipboard(),
+            menu,
+            toolTip="Copy the whole table as tab-separated text",
         )
-        action_copy_table.setToolTip("Copy the whole table as tab-separated text")
+        model = table_view.model()
+        if isinstance(model, DataFrameModel):
+            action_copy_table.triggered.connect(lambda: model.df.write_clipboard())
+        else:
+            # No model while no file is open (`setModel(None)`).
+            action_copy_table.setEnabled(False)
         menu.addAction(action_copy_table)
         menu.addAction(self.action_export_to_csv)
         menu.addAction(self.action_export_to_xlsx)
@@ -400,16 +509,69 @@ class SVGUI(QtWidgets.QMainWindow):
             self.command_bar_section_list.setEnabled(False)
             self.dock_parameters.hide()
 
+    def confirm_manual_edit(self, config_name: str) -> tuple[bool, bool]:
+        """
+        Warns before the first manual peak edit on a section that was processed with the configuration
+        `config_name`. Returns `(proceed, do_not_show_again)`.
+        """
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setWindowTitle("Edit Peaks Manually?")
+        box.setText(f"This section was processed with the configuration '{config_name}'.")
+        box.setInformativeText(
+            "Manual edits are not part of a configuration: the configuration alone no longer reproduces this "
+            "section, and Run discards the edits. The project file records every manual edit."
+        )
+        btn_edit = box.addButton("Edit Peaks", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QtWidgets.QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(btn_edit)
+        check_box = QtWidgets.QCheckBox("Do not show again in this session")
+        box.setCheckBox(check_box)
+        box.exec()
+        return box.clickedButton() is btn_edit, check_box.isChecked()
+
+    def ask_save_changes(self, name: str) -> Literal["save", "discard", "cancel"]:
+        """Asks what to do with unsaved work before it is discarded (close, open another file, reload)."""
+        buttons = QtWidgets.QMessageBox.StandardButton
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Question)
+        box.setWindowTitle("Unsaved Changes")
+        box.setText(f"Save the changes to '{name}' as a project?")
+        box.setInformativeText(
+            "Sections, peaks, manual edits and results that are not saved in a project file are lost."
+        )
+        box.setStandardButtons(buttons.Save | buttons.Discard | buttons.Cancel)
+        box.setDefaultButton(buttons.Save)
+        answer = box.exec()
+        if answer == buttons.Save:
+            return "save"
+        return "discard" if answer == buttons.Discard else "cancel"
+
+    def show_issue_report(self, title: str, text: str, issues: Sequence[Issue]) -> None:
+        """Shows the findings of opening a project (or another compatibility check), errors first."""
+        box = QtWidgets.QMessageBox(self)
+        if has_errors(list(issues)):
+            box.setIcon(QtWidgets.QMessageBox.Icon.Critical)
+        elif any(issue.severity == "warning" for issue in issues):
+            box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        else:
+            box.setIcon(QtWidgets.QMessageBox.Icon.Information)
+        box.setWindowTitle(title)
+        box.setText(text)
+        box.setInformativeText(format_issues(list(issues)))
+        box.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Ok)
+        box.exec()
+
     def show_section_confirm_cancel(self, show: bool) -> None:
         """Shows or hides the Confirm / Cancel buttons of the section dock used while creating a section."""
         self.dock_sections.btn_container.setVisible(show)
 
     def write_settings(self) -> None:
-        """Stores window geometry and dock/toolbar state in `Config.internal` and saves the settings."""
+        """Stores window geometry and dock/toolbar state in `Config.internal` and flushes the settings to disk."""
         Config.internal.window_geometry = self.saveGeometry()
         Config.internal.window_state = self.saveState()
 
-        qconfig.save()
+        qconfig.sync()
 
     def read_settings(self) -> None:
         """Restores window geometry and dock/toolbar state from `Config.internal`."""
@@ -418,6 +580,9 @@ class SVGUI(QtWidgets.QMainWindow):
 
     @QtCore.Slot(QtGui.QCloseEvent)
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
+        if not self.sv_app.confirm_discard_changes():
+            event.ignore()
+            return
         self.write_settings()
         self.dock_status_log.close()
         self.dock_parameters.close()

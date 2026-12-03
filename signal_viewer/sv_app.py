@@ -3,15 +3,16 @@ Application controller: the glue between the main window and the data layer.
 
 `SVApp` creates the `SVGUI`, the `DataController`, the two plot controllers and the help controller, and connects
 their signals. It is also the place for everything that needs both a widget and data: opening and loading files,
-the metadata widgets, section creation, export dialogs, and the settings dialog. `start.gui` creates exactly one
-instance.
+opening and saving projects, the metadata widgets, section creation, export dialogs, and the settings dialog.
+`start.gui` creates exactly one instance.
 """
 
 import contextlib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+import attrs
 import numpy as np
 import numpy.typing as npt
 import pyside_config as qconfig
@@ -28,21 +29,46 @@ from signal_viewer.sv_data.file_io import (
     write_xlsx,
     write_xlsx_per_channel,
 )
+from signal_viewer.sv_data.processing_config import (
+    current_environment,
+    slugify,
+    write_config_file,
+    write_json_atomic,
+)
+from signal_viewer.sv_data.project_file import (
+    ARROW_COMPRESSION,
+    PROJECT_SUFFIX,
+    read_project,
+    session_to_dict,
+    write_project,
+)
 from signal_viewer.sv_gui import SVGUI
 from signal_viewer.sv_help import HelpController
 from signal_viewer.sv_plots.plot_controller import PlotController
 from signal_viewer.sv_plots.result_plot import ResultPlotController
 from signal_viewer.type_defs import (
     MetadataDict,
-    PeakDetectionRequest,
-    ProcessingRequest,
-    RollingRateKwargs,
+    RateSettings,
     UpdatePeaksAction,
 )
 from signal_viewer.utils import app_version, safe_multi_disconnect
 
+PROJECT_FILE_FILTER = f"Signal Viewer projects (*{PROJECT_SUFFIX})"
+
+
+@contextlib.contextmanager
+def wait_cursor() -> Generator[None]:
+    """Shows the wait cursor while work runs on the GUI thread."""
+    QtWidgets.QApplication.setOverrideCursor(QtGui.QCursor(QtCore.Qt.CursorShape.WaitCursor))
+    try:
+        yield
+    finally:
+        QtWidgets.QApplication.restoreOverrideCursor()
+
+
 if TYPE_CHECKING:
     from signal_viewer.sv_data.data_models import FileMetadata
+    from signal_viewer.sv_data.processing_config import ProcessingConfig
     from signal_viewer.sv_data.section import Section
 
 
@@ -52,6 +78,10 @@ class SVApp(QtCore.QObject):
 
     Nothing here mutates a `Section` directly. Every data change goes through a `DataController` method, and every
     refresh comes back through `_on_section_changed`.
+
+    Unsaved work is tracked here (`_dirty`): every section change, and creating or deleting a section, sets the
+    flag; saving or opening a project clears it. Everything that would discard the loaded state asks
+    `confirm_discard_changes` first.
     """
 
     def __init__(self) -> None:
@@ -61,6 +91,14 @@ class SVApp(QtCore.QObject):
 
         self.gui = SVGUI(self)
         self.thread_pool = QtCore.QThreadPool.globalInstance()
+        # Set by "Do not show again in this session" of the manual-edit warning. Deliberately not a setting: the
+        # warning is back after a restart.
+        self._manual_edit_warning_suppressed = False
+        # The project the loaded state was opened from or last saved to, the name shown in the window title, and
+        # whether something changed since the last save.
+        self._project_path: Path | None = None
+        self._document: str | None = None
+        self._dirty = False
         self.data: DataController
         self._new_data_controller()
         self.plot = PlotController(self, self.gui)
@@ -81,8 +119,16 @@ class SVApp(QtCore.QObject):
         self.gui.ui.action_edit_metadata.triggered.connect(self.show_metadata_dialog)
         self.gui.ui.action_about_qt.triggered.connect(QtWidgets.QApplication.aboutQt)
         self.gui.ui.action_about_app.triggered.connect(self._on_show_about)
-        self.gui.ui.action_close_file.triggered.connect(self.close_file)
+        self.gui.ui.action_close_file.triggered.connect(self._on_close_file)
         self.gui.ui.action_show_user_guide.triggered.connect(self._on_show_user_guide)
+
+        # `triggered` carries the checked state, which must not end up in the optional path argument.
+        self.gui.action_open_project.triggered.connect(self._on_open_project)
+        self.gui.action_save_project.triggered.connect(lambda: self.save_project())
+        self.gui.action_save_project_as.triggered.connect(lambda: self.save_project_as())
+        self.gui.action_export_configuration.triggered.connect(lambda: self.export_configuration())
+        self.gui.action_export_session.triggered.connect(lambda: self.export_session())
+        self.gui.action_export_raw_data.triggered.connect(lambda: self.export_raw_data())
 
         self.gui.dialog_meta.sig_property_has_changed.connect(self.update_metadata)
 
@@ -113,11 +159,10 @@ class SVApp(QtCore.QObject):
 
         # GUI -> controller. These go through thin `SVApp` slots rather than straight to `self.data`, because the
         # controller is replaced on `close_file` and the widgets' connections must survive that.
-        self.gui.dock_parameters.ui.sig_run_processing.connect(self.run_processing)
+        self.gui.dock_parameters.ui.sig_run.connect(self.run_analysis)
         self.gui.dock_parameters.ui.sig_reset_data.connect(self.reset_signal_data)
-        self.gui.dock_parameters.ui.sig_run_peak_detection.connect(self.run_peak_detection)
         self.gui.dock_parameters.ui.sig_clear_peaks.connect(self.clear_peaks)
-        self.gui.dock_parameters.ui.sig_rate_params_changed.connect(self._on_rate_params_changed)
+        self.gui.dock_parameters.ui.sig_update_rate.connect(self.update_rate)
 
         self.gui.ui.action_find_peaks_in_selection.triggered.connect(self._on_find_peaks_in_selection)
         self.gui.ui.action_remove_peaks_in_selection.triggered.connect(self.plot.remove_peaks_in_selection)
@@ -177,19 +222,25 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_show_settings(self) -> None:
-        """Opens the Settings dialog. OK applies the edits (each one reaches `_on_setting_changed`), Cancel drops them."""
-        qconfig.create_editor(self.gui).open()
+        """
+        Opens the Settings dialog. OK and Apply assign the edits (each one reaches `_on_setting_changed`), Cancel
+        drops them.
+        """
+        dialog = qconfig.SettingsDialog(self.gui)
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.resize(800, 600)
+        dialog.open()
 
     @QtCore.Slot()
     def clear_peaks(self) -> None:
-        """Removes every peak of the active section ("Reset Peaks")."""
+        """Removes every peak of the active section ("Clear Peaks")."""
         self.data.clear_peaks()
 
     @QtCore.Slot()
     def _on_find_peaks_in_selection(self) -> None:
         """
-        "Find Peaks in Selection" (Ctrl+F): runs the selected detection method inside the Ctrl+drag rectangle and adds
-        the peaks found to the existing ones. Needs a method selected in the parameter dock.
+        "Find Peaks in Selection" (Ctrl+F): runs the detection steps of the configuration selected in the dock inside
+        the Ctrl+drag rectangle and adds the peaks found to the existing ones. Counts as a manual edit.
         """
         rect = self.plot.get_selection_area()
         if rect is None or self.plot.block_clicks:
@@ -199,20 +250,35 @@ class SVApp(QtCore.QObject):
         left, right = int(rect.left()), int(rect.right())
         self.plot.remove_selection_rect()
 
-        request = self.gui.dock_parameters.ui.get_peak_detection_request()
-        if request is None:
-            logger.warning("Select a peak detection method first.")
+        if not self._confirm_manual_edit(self.data.active_section):
             return
-
-        self.data.detect_peaks_in_range(left, right, request)
+        self.data.detect_peaks_in_range(left, right, self.gui.dock_parameters.ui.get_peak_detection_request())
 
     @QtCore.Slot(str, object)
     def _on_sig_scatter_data_changed(self, action: UpdatePeaksAction, indices: npt.NDArray[np.intp]) -> None:
+        """A click on the plot or "Remove Peaks in Selection" asks to add or remove peaks by hand."""
+        if not self._confirm_manual_edit(self.data.active_section):
+            return
         self.data.update_peaks(action, indices)
 
-    @QtCore.Slot(dict)
-    def _on_rate_params_changed(self, params: RollingRateKwargs) -> None:
-        self.data.set_rate_params(params)
+    def _confirm_manual_edit(self, section: Section) -> bool:
+        """
+        The gate in front of every manual peak edit. Returns whether the edit may go ahead.
+
+        A section that was processed with a configuration and has no manual edit yet is exactly what the
+        configuration produces. The first manual edit ends that, so the user is told once per Run (unless they
+        ticked "Do not show again in this session"). The plot only reports intent, so declining needs no undo.
+        """
+        config = section.applied_config
+        if config is None or self._manual_edit_warning_suppressed:
+            return True
+        edits = section.manual_peak_edits
+        if edits.added or edits.removed:
+            return True
+        proceed, suppress = self.gui.confirm_manual_edit(config.name)
+        if proceed and suppress:
+            self._manual_edit_warning_suppressed = True
+        return proceed
 
     @QtCore.Slot(object, object)
     def _on_section_changed(self, section: Section, flags: SectionChange) -> None:
@@ -227,8 +293,6 @@ class SVApp(QtCore.QObject):
 
         self.plot.refresh_section(section, flags)
 
-        if SectionChange.SIGNAL in flags:
-            self.update_status_indicators()
         if flags & (SectionChange.SIGNAL | SectionChange.PEAKS):
             # `Section` reassigns `data` on every change, so the table model has to be handed the new frame.
             self.data.active_section_model.set_df(section.data)
@@ -248,28 +312,20 @@ class SVApp(QtCore.QObject):
         self.gui.ui.action_unlock_section.setEnabled(not is_base and section.is_locked)
         self.gui.dock_parameters.setEnabled(editable)
 
-    def update_status_indicators(self) -> None:
-        """Syncs the three status check marks of the preprocessing tab with the processing flags of the active section."""
-        self.gui.dock_parameters.ui.ui.status_filter.setChecked(self.data.active_section.is_filtered)
-        self.gui.dock_parameters.ui.ui.status_filter.setToolTip(f"Times filtered: {self.data.active_section.n_filters}")
-
-        self.gui.dock_parameters.ui.ui.status_pipeline.setChecked(self.data.active_section.is_processed)
-        self.gui.dock_parameters.ui.ui.status_standardization.setChecked(self.data.active_section.is_standardized)
+    @QtCore.Slot(object)
+    def run_analysis(self, config: ProcessingConfig) -> None:
+        """Forwards "Run": the controller applies `config` to the signal, then detects peaks on a worker thread."""
+        self.data.run_config(config)
 
     @QtCore.Slot(object)
-    def run_processing(self, request: ProcessingRequest) -> None:
-        """Forwards an "Apply to Signal" request to the controller."""
-        self.data.apply_processing(request)
+    def update_rate(self, rate: RateSettings) -> None:
+        """Forwards "Update Rate": the active section's rate is recomputed with `rate`; signal and peaks stay."""
+        self.data.update_rate(rate)
 
     @QtCore.Slot()
     def reset_signal_data(self) -> None:
         """Forwards "Reset Signal": the raw signal comes back, peaks are dropped."""
         self.data.reset_signal()
-
-    @QtCore.Slot(object)
-    def run_peak_detection(self, request: PeakDetectionRequest) -> None:
-        """Forwards a "Run detection" request; the controller runs it on a worker thread."""
-        self.data.detect_peaks(request)
 
     @QtCore.Slot(object)
     def _on_task_failed(self, exc: Exception) -> None:
@@ -294,12 +350,10 @@ class SVApp(QtCore.QObject):
     def _on_channel_combo_changed(self, file_column: str) -> None:
         if not file_column or not self.data.has_data:
             return
-        # The first activation of a channel reads it from the file on this thread.
-        QtWidgets.QApplication.setOverrideCursor(QtGui.QCursor(QtCore.Qt.CursorShape.WaitCursor))
-        try:
+        # The first activation of a channel reads it from the file on this thread. When that fails, the controller
+        # announces the active channel again and `_on_channel_changed` puts the dropdown back.
+        with wait_cursor():
             self.data.set_active_channel(file_column)
-        finally:
-            QtWidgets.QApplication.restoreOverrideCursor()
 
     @QtCore.Slot(object)
     def _on_channel_changed(self, channel: Channel) -> None:
@@ -317,7 +371,8 @@ class SVApp(QtCore.QObject):
         self.plot.reset()
         self.plot.bind_section_model(channel.sections)
         self.gui.dock_sections.list_view.setModel(channel.sections)
-        self.gui.dock_sections.list_view.setCurrentIndex(self.data.base_section_index)
+        # A channel remembers its active section; an opened project names one as well.
+        self.gui.dock_sections.list_view.setCurrentIndex(channel.sections.index_of(channel.active_section))
         self.result_plot.invalidate()  # its section provider now reads this channel's sections
 
     def _new_data_controller(self) -> None:
@@ -328,8 +383,6 @@ class SVApp(QtCore.QObject):
         """
         self.data = DataController(self, thread_pool=self.thread_pool)
         self._connect_data_controller_signals()
-        # Initial sync; later changes arrive through `sig_rate_params_changed`.
-        self.data.set_rate_params(self.gui.dock_parameters.ui.get_rate_params())
 
     def _connect_data_controller_signals(self) -> None:
         self.data.sig_user_input_required.connect(self.show_metadata_dialog)
@@ -339,6 +392,7 @@ class SVApp(QtCore.QObject):
         self.gui.dock_sections.list_view.pressed.connect(self.data.set_active_section)
         self.data.sig_active_section_changed.connect(self._on_active_section_changed)
         self.data.sig_section_changed.connect(self._on_section_changed)
+        self.data.sig_section_changed.connect(self._on_data_changed)
         self.data.sig_task_started.connect(self.gui.overlay_widget.show_overlay)
         self.data.sig_task_finished.connect(self.gui.overlay_widget.hide_overlay)
         self.data.sig_task_failed.connect(self._on_task_failed)
@@ -352,6 +406,7 @@ class SVApp(QtCore.QObject):
             (sender.sig_channel_changed, self._on_channel_changed),
             (sender.sig_active_section_changed, self._on_active_section_changed),
             (sender.sig_section_changed, self._on_section_changed),
+            (sender.sig_section_changed, self._on_data_changed),
             (sender.sig_task_started, self.gui.overlay_widget.show_overlay),
             (sender.sig_task_finished, self.gui.overlay_widget.hide_overlay),
             (sender.sig_task_failed, self._on_task_failed),
@@ -387,6 +442,7 @@ class SVApp(QtCore.QObject):
             return
         start, stop = self.plot.get_region_bounds()
         self.data.create_section(start, stop)  # the plot draws the region from the model's rowsInserted
+        self._set_dirty(True)
         self.plot.hide_region_selector()
         self.gui.show_section_confirm_cancel(False)
         self.gui.ui.action_create_new_section.setChecked(False)
@@ -406,6 +462,7 @@ class SVApp(QtCore.QObject):
             return
         name = section.section_id.pretty_name()
         self.data.delete_section(index)  # the plot removes the region from the model's rowsAboutToBeRemoved
+        self._set_dirty(True)
         self.result_plot.invalidate()
         self.gui.dock_sections.list_view.setCurrentIndex(self.data.base_section_index)
         logger.info(f"Deleted {name}")
@@ -493,7 +550,8 @@ class SVApp(QtCore.QObject):
 
         dialog = self.gui.dialog_meta
         dialog.line_edit_file_name.setText(metadata.file_name)
-        dialog.line_edit_file_type.setText(metadata.file_format)
+        # Not `metadata.file_format`: the source file of a project is only described, and may carry any extension.
+        dialog.line_edit_file_type.setText(f".{metadata.file_info.suffix().lower()}")
         dialog.validate()  # the combos were filled with signals blocked, so the dialog did not see the change
 
         # The import page reports the metadata's own view of what is missing and blocks loading until it is complete.
@@ -558,22 +616,39 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_open_file(self) -> None:
-        """ "Open File...": asks for a file, closes the open one and opens the chosen file."""
-        default_data_dir = Config.internal.last_input_dir
-        file_path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self.gui,
+        """ "Open File...": asks for a recording or a project, closes the open file and opens the chosen one."""
+        if not self.confirm_discard_changes():
+            return
+        recordings = " ".join(f"*{fmt}" for fmt in InputFileFormat)
+        path = self._ask_open_path(
             "Open File",
-            default_data_dir,
-            filter="Supported Files (" + " ".join(f"*{fmt}" for fmt in InputFileFormat) + ")",
+            f"Supported Files ({recordings} *{PROJECT_SUFFIX});;Recordings ({recordings});;{PROJECT_FILE_FILTER}",
         )
-        if not file_path:
+        if path is None:
             logger.info("File selection cancelled by user.")
             return
+        self.open_path(path)
 
+    @QtCore.Slot()
+    def _on_open_project(self) -> None:
+        """ "Open Project...": asks for a project file and opens it in place of what is loaded."""
+        if not self.confirm_discard_changes():
+            return
+        path = self._ask_open_path("Open Project", PROJECT_FILE_FILTER)
+        if path is not None:
+            self.open_project(path)
+
+    def open_path(self, file_path: Path | str) -> None:
+        """
+        Opens a recording, or a project when the name ends in `.svproj`, in place of what is loaded.
+
+        Does not ask about unsaved work; the callers do that before the user picks a file.
+        """
+        if Path(file_path).suffix.lower() == PROJECT_SUFFIX:
+            self.open_project(file_path)
+            return
         self.close_file()
-
-        Config.internal.last_input_dir = Path(file_path).parent.resolve().as_posix()
-        self._on_file_opened(file_path)
+        self._on_file_opened(str(file_path))
 
     def _on_file_opened(self, file_path: str) -> None:
         """
@@ -582,7 +657,8 @@ class SVApp(QtCore.QObject):
         """
         fname = Path(file_path).name
         self.gui.ui.line_edit_active_file.setText(fname)
-        self.gui.setWindowTitle(f"SignalViewer - {fname}")
+        self._document = fname
+        self._update_window_title()
 
         self.gui.ui.action_close_file.setEnabled(True)
         self.gui.ui.action_edit_metadata.setEnabled(True)
@@ -603,44 +679,64 @@ class SVApp(QtCore.QObject):
     def _open_recent_file(self, index: QtCore.QModelIndex) -> None:
         """Opens the double-clicked entry of the recent-files list."""
         file_path = self.recent_data_files.data(index, QtCore.Qt.ItemDataRole.UserRole)
-        self.close_file()
-        self._on_file_opened(file_path)
+        if not file_path or not self.confirm_discard_changes():
+            return
+        self.open_path(file_path)
 
     @QtCore.Slot()
     def read_data(self) -> None:
         """
         "Load Data": reads the selected channel, sets the local-extrema radius defaults to half the sampling rate and
-        switches to the Graph page. Loading again discards the sections of an earlier load.
+        switches to the Graph page.
+
+        Loading again reads the recording anew and discards every section, so it asks about unsaved work first. It is
+        refused when the recording is gone, which can happen with an opened project: the project's own copy of the
+        data would be dropped with nothing to replace it.
         """
-        if self.data.has_data:
-            # Reloading the same file: the controller discards its sections itself, the plot has to follow.
+        reloading = self.data.has_data
+        if reloading:
+            if not self.data.metadata.file_exists:
+                logger.warning(
+                    f"'{self.data.metadata.file_name}' was not found at {self.data.metadata.file_path}, so the data "
+                    "cannot be loaded again. The channels stored in the project stay loaded."
+                )
+                return
+            if not self.confirm_discard_changes():
+                return
+            # The controller discards its sections itself, the plot has to follow.
             self.plot.reset()
             self.result_plot.clear()
 
         self.data.load_data()
-        self.gui.ui.table_view_import_data.horizontalHeader().setSectionResizeMode(
-            QtWidgets.QHeaderView.ResizeMode.Stretch
-        )
-
-        self.gui.dock_sections.setEnabled(True)
-        self._set_metadata_editable(False)
-
-        _val = self.data.metadata.sampling_rate // 2
-        self.gui.dock_parameters.ui.ui.peak_localmax_radius.setProperty("defaultValue", _val)
-        self.gui.dock_parameters.ui.ui.peak_localmin_radius.setProperty("defaultValue", _val)
-        self.gui.dock_parameters.ui.ui.peak_localmax_radius.setValue(_val)
-        self.gui.dock_parameters.ui.ui.peak_localmin_radius.setValue(_val)
-        self.gui.dock_parameters.ui.refresh_help_texts()  # the tooltips quote the default
+        self._after_data_loaded()
+        # A reload under an open project leaves a state the project file does not hold.
+        self._set_dirty(reloading and self._project_path is not None)
 
         logger.info(f"Read data from file: {self.data.metadata.file_name}")
 
+    def _after_data_loaded(self) -> None:
+        """What follows loading from a recording and from a project alike: unlock the editing views, show the graph."""
+        self.gui.ui.table_view_import_data.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.ResizeMode.Stretch
+        )
+        self.gui.dock_sections.setEnabled(True)
+        self._set_metadata_editable(False)
+        self.gui.set_project_actions_enabled(self.data.has_data)
+        self.gui.dock_parameters.ui.set_default_search_radius(self.data.metadata.sampling_rate // 2)
         self.gui.switch_to(self.gui.ui.tab_edit)
+
+    @QtCore.Slot()
+    def _on_close_file(self) -> None:
+        """ "Close File": asks about unsaved work, then closes."""
+        if self.confirm_discard_changes():
+            self.close_file()
 
     @QtCore.Slot()
     def close_file(self) -> None:
         """
         Closes the file: clears every view, replaces the `DataController` by a fresh one and puts the window back into
-        its start state. Results that were not exported are lost.
+        its start state. Does not ask: whatever was not saved in a project or exported is lost
+        (`confirm_discard_changes` is the question to put first).
         """
         self.gui.ui.table_view_import_data.setModel(None)
         self.gui.ui.table_view_result_peaks.setModel(None)
@@ -668,9 +764,166 @@ class SVApp(QtCore.QObject):
         self.gui.ui.line_edit_active_file.clear()
 
         self._set_metadata_editable(True)
-        self.gui.setWindowTitle("SignalViewer")
+        self.gui.set_project_actions_enabled(False)
+        self._project_path = None
+        self._document = None
+        self._set_dirty(False)
+        self._update_window_title()
 
         logger.info("Closed file")
+
+    # --- Projects ----------------------------------------------------------------------------------------------------
+
+    def _update_window_title(self) -> None:
+        """`SignalViewer - <file>`, with Qt's modified marker while there is unsaved work."""
+        if self._document is None:
+            self.gui.setWindowModified(False)
+            self.gui.setWindowTitle("SignalViewer")
+            return
+        self.gui.setWindowTitle(f"SignalViewer - {self._document}[*]")
+        self.gui.setWindowModified(self._dirty)
+
+    def _set_dirty(self, dirty: bool) -> None:
+        if dirty != self._dirty:
+            self._dirty = dirty
+            self._update_window_title()
+
+    @QtCore.Slot(object, object)
+    def _on_data_changed(self, section: Section, flags: SectionChange) -> None:
+        """Any change to a section is unsaved work."""
+        self._set_dirty(True)
+
+    @property
+    def has_unsaved_changes(self) -> bool:
+        """Whether the loaded state differs from the last saved or opened project."""
+        return self._dirty and self.data.has_data
+
+    def confirm_discard_changes(self) -> bool:
+        """
+        The question in front of everything that discards the loaded state: Close File, opening another file or
+        project, loading the data again, closing the window. Returns whether to go on.
+
+        Nothing is asked while there is no unsaved work. Otherwise the user saves (going on only when the save
+        succeeded), discards, or cancels.
+        """
+        if not self.has_unsaved_changes:
+            return True
+        answer = self.gui.ask_save_changes(self._document or "the analysis")
+        if answer == "save":
+            return self.save_project()
+        return answer == "discard"
+
+    def open_project(self, path: Path | str) -> bool:
+        """
+        Opens the project at `path` in place of what is loaded. Returns whether it was opened.
+
+        A project with errors is not opened and whatever is loaded stays; the findings are shown. Warnings and
+        notes (a section restored without its configuration, a missing source file) are shown after opening. Does
+        not ask about unsaved work; the callers do.
+        """
+        path = Path(path)
+        with wait_cursor():
+            result = read_project(path)
+        contents = result.contents
+        if contents is None:
+            self.gui.show_issue_report("Open Project", f"'{path.name}' cannot be opened.", result.issues)
+            return False
+
+        self.close_file()
+
+        self._document = path.name
+        self.gui.ui.line_edit_active_file.setText(path.name)
+        self.gui.ui.action_close_file.setEnabled(True)
+        self.gui.ui.action_edit_metadata.setEnabled(True)
+        self.gui.ui.btn_close_file.setEnabled(True)
+        self.gui.ui.table_view_result_peaks.setModel(self.data.result_model_peaks)
+        self.gui.ui.table_view_result_rate.setModel(self.data.result_model_rate)
+
+        with wait_cursor():
+            # Emits what opening and loading a recording emit, so the views bind exactly as they do then.
+            self.data.load_project(contents)
+        self._after_data_loaded()
+
+        self._project_path = path
+        self._set_dirty(False)
+        self._update_window_title()
+        self.recent_data_files.add_file(path.as_posix())
+        Config.internal.last_input_dir = path.parent.resolve().as_posix()
+        logger.info(f"Opened project: {path}")
+
+        if result.issues:
+            reduced = any(issue.severity == "warning" for issue in result.issues)
+            self.gui.show_issue_report(
+                "Open Project",
+                f"'{path.name}' was opened"
+                + (", but not everything in it could be restored." if reduced else ". Notes on the file:"),
+                result.issues,
+            )
+        return True
+
+    def save_project(self, path: Path | str | None = None) -> bool:
+        """
+        Saves the loaded state as a project: to `path`, else to the project it was opened from or last saved to,
+        else to a file the user is asked for. Returns whether the project was written.
+
+        Runs on the GUI thread behind the wait cursor. A failed write is logged as an error and leaves the
+        previous file intact.
+        """
+        if not self.data.has_data:
+            return False
+        if path is None:
+            path = self._project_path
+        if path is None:
+            return self.save_project_as()
+        path = Path(path)
+        try:
+            with wait_cursor():
+                write_project(path, self.data.snapshot_project(path))
+        except OSError as e:
+            logger.error(f"The project was not saved to {path}.\n\n{e}\n\nA previous version of the file is unchanged.")
+            return False
+
+        self._project_path = path
+        self._document = path.name
+        self.gui.ui.line_edit_active_file.setText(path.name)
+        self._dirty = False
+        self._update_window_title()
+        self.recent_data_files.add_file(path.as_posix())
+        logger.info(f"Saved project: {path}")
+        return True
+
+    def save_project_as(self) -> bool:
+        """ "Save Project As...": asks for a file name and saves there. Returns whether the project was written."""
+        if not self.data.has_data:
+            return False
+        if self._project_path is not None:
+            default = self._project_path.name
+        else:
+            default = f"{Path(self.data.metadata.file_name).stem}{PROJECT_SUFFIX}"
+        path = self._ask_save_path("Save Project", default, PROJECT_FILE_FILTER)
+        if path is None:
+            return False
+        if path.suffix.lower() != PROJECT_SUFFIX:
+            path = path.with_name(path.name + PROJECT_SUFFIX)
+        self._remember_output_dir(path.parent)
+        return self.save_project(path)
+
+    # One method per kind of prompt, so the tests can answer them without a modal dialog.
+
+    def _ask_open_path(self, title: str, file_filter: str) -> Path | None:
+        file_path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self.gui, title, Config.internal.last_input_dir, filter=file_filter
+        )
+        if not file_path:
+            return None
+        Config.internal.last_input_dir = Path(file_path).parent.resolve().as_posix()
+        return Path(file_path)
+
+    def _ask_save_path(self, title: str, file_name: str, file_filter: str) -> Path | None:
+        file_path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self.gui, title, (self._output_dir / file_name).as_posix(), filter=file_filter
+        )
+        return Path(file_path) if file_path else None
 
     @QtCore.Slot(str, str, object)
     def _on_setting_changed(self, group: str, key: str, value: object) -> None:
@@ -681,13 +934,11 @@ class SVApp(QtCore.QObject):
         Only settings that are read once and cached need handling here; the rest are read from `Config` on use.
         Writes to the hidden "Internal" group (remembered directories, window geometry) are ignored.
         """
-        if type(qconfig.get_config(group)).__hidden__:
+        if qconfig.group_info(group).hidden:
             return
         logger.info(f"Setting changed: {group}.{key} = {value!r}")
 
-        if (group, key) == ("Processing", "rate_computation_method"):
-            self.data.recompute_rate_all()
-        elif (group, key) == ("Data", "float_precision"):
+        if (group, key) == ("Data", "float_precision"):
             self.data.refresh_table_models()
 
     @QtCore.Slot()
@@ -847,6 +1098,92 @@ class SVApp(QtCore.QObject):
         if clicked is btn_per_channel:
             return "per_channel"
         return None
+
+    def export_configuration(self, path: Path | str | None = None) -> Path | None:
+        """
+        Writes the configuration the active section was processed with, carrying the section's current rate
+        settings, as a configuration file. Returns the path written, `None` when nothing was.
+
+        A configuration this version could not read (kept from an opened project) is written back as it was stored.
+        """
+        if not self.data.has_data:
+            return None
+        section = self.data.active_section
+        config, stored = section.applied_config, section.unreadable_config
+        if config is None and stored is None:
+            logger.warning(
+                f"{section.section_id.pretty_name()} has no configuration to export: it was not processed with Run. "
+                "To export a configuration of the library, use Export in the parameter dock."
+            )
+            return None
+        name = config.name if config is not None else str((stored or {}).get("name") or "configuration")
+        if path is None:
+            path = self._ask_save_path("Export Configuration", f"{slugify(name)}.json", "Configuration (*.json)")
+            if path is None:
+                return None
+        path = Path(path)
+        try:
+            if config is not None:
+                if not config.environment:  # a template that was run as is
+                    config = attrs.evolve(config, environment=current_environment())
+                write_config_file(config, path)
+            elif stored is not None:
+                write_json_atomic(stored, path)
+        except OSError as e:
+            logger.error(f"The configuration was not written to {path}.\n\n{e}")
+            return None
+        return self._export_done(path)
+
+    def export_session(self, path: Path | str | None = None) -> Path | None:
+        """
+        Writes the session state as JSON: per loaded channel the sections with bounds, lock state, rate settings,
+        manual peak edits and configuration. No data. Returns the path written, `None` when nothing was.
+        """
+        if not self.data.has_data:
+            return None
+        if path is None:
+            stem = Path(self._document or self.data.metadata.file_name).stem
+            path = self._ask_save_path("Export Session State", f"{stem}_session.json", "Session state (*.json)")
+            if path is None:
+                return None
+        path = Path(path)
+        try:
+            write_json_atomic(session_to_dict(self.data.snapshot_project().session), path)
+        except OSError as e:
+            logger.error(f"The session state was not written to {path}.\n\n{e}")
+            return None
+        return self._export_done(path)
+
+    def export_raw_data(self, path: Path | str | None = None) -> Path | None:
+        """
+        Writes the raw data of the active channel (`index`, signal, info column): as CSV when the name ends in
+        `.csv`, as Arrow IPC otherwise. Returns the path written, `None` when nothing was.
+        """
+        if not self.data.has_data:
+            return None
+        frame = self.data.base_df
+        if path is None:
+            stem = f"{Path(self.data.metadata.file_name).stem}_{self.data.get_base_section().signal_name}"
+            path = self._ask_save_path("Export Raw Data", f"{stem}.arrow", "Arrow IPC (*.arrow);;CSV (*.csv)")
+            if path is None:
+                return None
+        path = Path(path)
+        try:
+            with wait_cursor():
+                if path.suffix.lower() == ".csv":
+                    frame.write_csv(path)
+                else:
+                    frame.write_ipc(path, compression=ARROW_COMPRESSION)
+        except OSError as e:
+            logger.error(f"The raw data was not written to {path}.\n\n{e}")
+            return None
+        return self._export_done(path)
+
+    def _export_done(self, path: Path) -> Path:
+        self._remember_output_dir(path.parent)
+        logger.info(f"Exported {path}")
+        self._show_saved([path])
+        return path
 
     @property
     def _output_dir(self) -> Path:

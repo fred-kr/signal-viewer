@@ -1,5 +1,3 @@
-# pyright: reportOptionalMemberAccess=false
-
 """`PlotController`: the two linked pyqtgraph plots of the Graph page (signal with peaks above, rate below)."""
 
 from collections.abc import Sequence
@@ -233,17 +231,19 @@ class PlotController(QtCore.QObject):
         if plt_data_item.xData is None or plt_data_item.xData.size == 0:
             return
         len_data = plt_data_item.xData.size
-        self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)  # pyrefly: ignore[missing-attribute]
-        self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)  # pyrefly: ignore[missing-attribute]
-        self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)  # pyrefly: ignore[missing-attribute]
-        self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)  # pyrefly: ignore[missing-attribute]
+        self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
+        self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
+        self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
+        self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
 
     def reset(self) -> None:
         """Resets all plot items, regions, and data items to initial state."""
         self.pw_main.clear()
+
         if self.pw_main.plotItem.legend:
             self.pw_main.plotItem.legend.clear()
         self.pw_rate.clear()
+
         if self.pw_rate.plotItem.legend:
             self.pw_rate.plotItem.legend.clear()
 
@@ -403,15 +403,8 @@ class PlotController(QtCore.QObject):
         self.pw_main.addItem(marked_region)
 
     def get_region_bounds(self) -> tuple[int, int]:
-        """
-        Returns the current bounds of the region selector.
-
-        Returns
-        -------
-        tuple[float, float]
-            The min and max boundaries of the region selector.
-        """
-        x1, x2 = int(self.region_selector.getRegion()[0]), int(self.region_selector.getRegion()[1])  # pyright: ignore[reportArgumentType]
+        """Returns the current bounds of the region selector."""
+        x1, x2 = int(self.region_selector.getRegion()[0]), int(self.region_selector.getRegion()[1])
         return x1, x2
 
     def refresh_section(self, section: Section, flags: SectionChange) -> None:
@@ -510,7 +503,7 @@ class PlotController(QtCore.QObject):
 
     def remove_selection_rect(self) -> None:
         """Removes the Ctrl+drag selection rectangle and forgets its bounds."""
-        vb: EditingViewBox = self.pw_main.plotItem.vb  # type: ignore
+        vb: EditingViewBox = self.pw_main.plotItem.vb
         vb.selection_box = None
         vb.mapped_selection_rect = None
 
@@ -658,13 +651,13 @@ class PlotController(QtCore.QObject):
         QtCore.QRectF | None
             The selection rectangle, or `None` if no selection rectangle is currently active.
         """
-        return self.pw_main.plotItem.vb.mapped_selection_rect  # type: ignore
+        return self.pw_main.plotItem.vb.mapped_selection_rect
 
     @QtCore.Slot()
     def fit_y_axis(self) -> None:
         """Rescales both axes of the main plot to the data ("Scale y-axis")."""
         # TODO: Update implementation so that scaling and panning are independent and correctly communicated to the user
         # enable = 0.99
-        # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)  # type: ignore
+        # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)
         self.pw_main.getPlotItem().getViewBox().autoRange()
         # self.pw_main.plotItem.vb.menu.autoRange()

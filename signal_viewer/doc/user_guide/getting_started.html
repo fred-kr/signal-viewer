@@ -21,7 +21,9 @@ application see the README that comes with it.</p>
 files (<code>.csv</code>, <code>.txt</code>, <code>.tsv</code>), Excel workbooks (<code>.xls</code>,
 <code>.xlsx</code>), Apache Arrow files (<code>.feather</code>, <code>.arrow</code>, <code>.ipc</code>) and EDF
 recordings (<code>.edf</code>). Text and Excel files need one column per channel with the column names in the first
-row. Details are in <a href="../reference/file_formats.html">File formats</a>.</p>
+row. Details are in <a href="../reference/file_formats.html">File formats</a>. A project file
+(<code>.svproj</code>) saved earlier opens here as well and brings back the whole analysis; see
+<a href="projects.html">Projects</a>.</p>
 
 <p>Opening does not load the data yet. The file is scanned for its column names and types and, where possible, for
 its sampling rate. The result fills the <b>Required Information</b> form; the data table on the right stays empty
@@ -78,8 +80,8 @@ From here, continue with <a href="sections.html">Working with sections</a>.</p>
 file), <code>section_index</code> (row in the section), the raw signal, its processed copy, <code>is_peak</code>,
 <code>is_manual</code> and the info channel. Hover a header to see the data type, a cell to see its exact value.</p>
 
-<p>Loading the same file again (after changing the sampling rate or the channels, which is possible until the
-first load) discards all sections of the earlier load.</p>
+<p>Loading the same file again discards all sections of the earlier load. When they hold unsaved work, you are
+asked first whether to save it as a project.</p>
 
 <h2 id="metadata"><a name="metadata"></a>The File Metadata dialog</h2>
 
@@ -91,8 +93,10 @@ right after opening a file that lacks a sampling rate or a usable signal column.
 <h2 id="close"><a name="close"></a>Close the file</h2>
 
 <p><b>Close File</b> (button on the Import page, or File menu) discards every channel, section and result and returns
-the application to its start state. Export your results first; see <a href="results.html#export">Export to
-Excel</a>. Opening another file closes the current one in the same way.</p>
+the application to its start state. Opening another file closes the current one in the same way. When there is
+work that is not saved in a <a href="projects.html">project</a>, SignalViewer asks first whether to save it,
+discard it or cancel. Results that you need elsewhere are exported separately; see
+<a href="results.html#export">Export to Excel</a>.</p>
 
 <p class="nav">Next: <a href="sections.html">Working with sections</a></p>
 

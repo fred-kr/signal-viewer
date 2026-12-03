@@ -52,7 +52,7 @@ class LoggingWindow(QtWidgets.QTextEdit):
 
     def append_html(self, message: str) -> None:
         """loguru sink: converts the record's level to `LogLevel` and emits `sig_log_message`. Thread-safe (only emits)."""
-        record_dict: LogRecordDict = message.record  # type: ignore
+        record_dict: LogRecordDict = message.record
         level = LogLevel[record_dict["level"].name]
 
         self.sig_log_message.emit(message, level, record_dict)
@@ -73,8 +73,8 @@ class StatusMessageDock(QtWidgets.QDockWidget):
         self.setObjectName("StatusMessageDock")
         self.setWindowTitle("Status Log")
         self.setVisible(False)
-        self.toggleViewAction().setIcon(QtGui.QIcon("://icons/Status.svg"))
+        self.toggleViewAction().setIcon(QtGui.QIcon.fromTheme("Status"))
 
         self.log_text_box = LoggingWindow(self)
-        self.setWindowIcon(QtGui.QIcon("://icons/History.svg"))
+        self.setWindowIcon(QtGui.QIcon.fromTheme("History"))
         self.setWidget(self.log_text_box)

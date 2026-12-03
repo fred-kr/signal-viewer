@@ -1,11 +1,12 @@
 """
-User-facing help texts of the parameter dock, and the code that puts them on the widgets.
+User-facing help texts of the parameter dock and its configuration editor, and the code that puts them on the widgets.
 
-Every input of `ParameterInputs` has one entry in `HELP_TEXTS`, keyed by the widget's object name in
-`generated/param_inputs.ui` (or the attribute name of a command-bar action). `apply_help_texts` turns an entry into
-the widget's tooltip and What's This text, repeats both on the widget's label, appends the default value and range
-read from the spin box itself (so the numbers cannot drift from the code in `ParameterInputs._setup_widgets`), and
-shows the unit as the spin box suffix.
+Every input of `ParameterInputs` and of its `ParameterDialog` has one entry in `HELP_TEXTS`, keyed by the widget's
+object name in `generated/param_inputs_new.ui` or `generated/dialog_param_inputs.ui` (or the attribute name of a
+command-bar action or dialog button). `apply_help_texts` turns an entry into the widget's tooltip and What's This
+text, repeats both on the widget's label, appends the default value and range read from the spin box itself (so the
+numbers cannot drift from the parameter specs in `sv_data.processing_config`), and shows the unit as the spin box
+suffix.
 
 The reference page `doc/reference/dock_parameters.html` describes the same inputs in the same words. Its row
 anchors are the keys of `HELP_TEXTS` with `-` in place of `_`; the "Open the user guide" link that ends every What's
@@ -70,38 +71,98 @@ class HelpText:
 
 _RADIUS = (
     "Half-width of the search window in samples. A sample is a peak when it is the {extreme} value within this many "
-    "samples on either side; peaks closer together than the radius are merged into one. When a file is loaded the "
-    "default is set to half the sampling rate; values between a quarter and three times the sampling rate are "
-    "worth trying, as is running the detection on the unprocessed signal."
+    "samples on either side. Where several neighbouring samples share that value (a flat or clipped {top}), every "
+    "one of them is returned; a Merge close peaks step below the detector turns them into one peak. When a file is "
+    "loaded the default is set to half the sampling rate; values between a quarter and three times the sampling "
+    "rate are worth trying, as is running the detection on the unprocessed signal."
+)
+
+_DIRECTION = (
+    "Which way the peaks point. Up for maxima, the result of every detector except LocalMinima; Down for the "
+    "valleys LocalMinima finds, which mirrors the step: {mirrored}. A new step starts with the direction of the "
+    "detector; changing the detector later does not change the steps already in the list."
+)
+
+_REFERENCE_WINDOW = (
+    "Time span around each peak from which the {reference} is taken, so the limit follows a signal that gets weaker "
+    "or stronger over the recording. 0 uses all peaks of the section. Should be much longer than the longest pause "
+    "between beats; otherwise the noise of a pause becomes its own reference. {used_by}"
 )
 
 HELP_TEXTS: dict[str, HelpText] = {
-    # --- Preprocessing tab ---------------------------------------------------------------------------------------
-    "action_sf_run": HelpText(
-        "Apply the selected processing steps to the raw signal of the active section. Earlier processing and all "
-        "peaks are discarded first."
+    # --- Dock ----------------------------------------------------------------------------------------------------
+    "action_run": HelpText(
+        "Apply the selected configuration to the active section: reset to the raw signal, run the filter steps and "
+        "the standardization, detect peaks, compute the rate. Earlier processing and all peaks, including manual "
+        "edits, are discarded first."
     ),
-    "action_sf_reset_inputs": HelpText(
-        "Restore the default values of the pipeline, filter and standardization inputs."
+    "action_update_rate": HelpText(
+        "Recompute the rate of the active section with the rate settings of the selected configuration. The "
+        "processed signal, the peaks and the manual edits stay as they are."
     ),
-    "action_sf_reset_data": HelpText(
+    "action_clear_peaks": HelpText("Remove every peak of the active section. The processed signal is kept."),
+    "action_reset_data": HelpText(
         "Restore the raw signal of the active section. Every processing step and every peak is removed."
     ),
-    "status_pipeline": HelpText("Checked while the signal of the active section was cleaned with a pipeline."),
-    "status_filter": HelpText(
-        "Checked while the signal of the active section is filtered. The tooltip counts the filters applied in turn."
+    "combo_configuration": HelpText(
+        "The processing configuration that Run applies: filter steps, standardization, detection steps and "
+        "rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
+        label="label_configuration",
     ),
-    "status_standardization": HelpText("Checked while the signal of the active section is standardized."),
-    "sf_pipeline": HelpText(
-        "Ready-made cleaning pipeline from neurokit2. The tooltip of each entry names the filters it applies. "
-        "Selecting a pipeline disables the custom filter and standardization inputs below; choose the empty entry "
-        "to use them.",
-        label="label",
+    "btn_edit_configuration": HelpText(
+        "Open the selected configuration in the editor. Changes to one of your configurations are saved under its "
+        "name. A changed template is saved as a new configuration; the template itself stays as it is."
     ),
+    "btn_manage_configurations": HelpText(
+        "Duplicate, delete, import or export configurations. Your configurations are stored on this computer and "
+        "are available again the next time the application starts."
+    ),
+    "action_duplicate_configuration": HelpText(
+        "Store a copy of the selected configuration under a new name. The way to start your own configuration "
+        "from a template without changing anything yet."
+    ),
+    "action_delete_configuration": HelpText(
+        "Delete the selected configuration from this computer. Templates cannot be deleted. Sections already "
+        "processed with it are not affected."
+    ),
+    "action_import_configuration": HelpText(
+        "Add a configuration from a JSON file, or the configurations stored in a project file. The file is "
+        "checked against this version of the application first; anything that does not fit is listed before the "
+        "import."
+    ),
+    "action_export_configuration": HelpText(
+        "Write the selected configuration to a JSON file that can be imported on another computer."
+    ),
+    # --- Configuration editor: name and buttons --------------------------------------------------------------------
+    "config_name": HelpText(
+        "Name shown in the configuration dropdown. Must be unique. Read-only for a built-in template: a changed "
+        "template is saved under a new name that you are asked for."
+    ),
+    "config_description": HelpText(
+        "Free text shown in the tooltip of the configuration, e.g. the species, sensor or recording setup the "
+        "configuration was tuned for."
+    ),
+    "btn_run": HelpText(
+        "Save the edits and apply the configuration to the active section right away. The editor stays open, so a "
+        "parameter can be adjusted and tried again. Pressing Enter in an input does the same."
+    ),
+    "btn_restore_defaults": HelpText(
+        "Restore the default values of the inputs on the visible tab: the selected filter step and the "
+        "standardization, the selected detection step, or the rate settings. Does not touch the signal or the "
+        "peaks, and nothing is saved until OK or Run."
+    ),
+    # --- Configuration editor: Preprocessing tab -------------------------------------------------------------------
+    "sf_steps": HelpText(
+        "The filter steps of the configuration. They are applied from top to bottom, each to the outcome of the one "
+        "before. Select a step to edit it on the right. An empty list means the signal is not filtered."
+    ),
+    "sf_add_step": HelpText("Add a Butterworth filter step below the selected one."),
+    "sf_remove_step": HelpText("Remove the selected filter step."),
+    "sf_move_up": HelpText("Move the selected filter step up, so it is applied earlier."),
+    "sf_move_down": HelpText("Move the selected filter step down, so it is applied later."),
     "sf_method": HelpText(
-        "Filter applied to the raw signal when no pipeline is selected. Each method uses a different subset of the "
-        "filter parameters; inputs the method does not use are disabled.",
-        label="label_2",
+        "Filter method of the selected step. Each method uses a different subset of the filter parameters; inputs "
+        "the method does not use are disabled."
     ),
     "sf_lower_cutoff": HelpText(
         "Lower cutoff frequency. Frequencies below it are removed (the high-pass part of a band-pass). 0 means no "
@@ -131,8 +192,7 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "std_method": HelpText(
         "Rescales the filtered signal to zero centre and unit spread, which makes the amplitude thresholds of the "
-        "peak detectors comparable between recordings. Applied after the filter.",
-        label="label_8",
+        "peak detectors comparable between recordings. Applied after the last filter step."
     ),
     "std_rolling_window": HelpText(
         "Compute the mean and standard deviation inside a moving window instead of over the whole section. Removes "
@@ -143,16 +203,27 @@ HELP_TEXTS: dict[str, HelpText] = {
         "samples is a good start.",
         unit="samples",
     ),
-    # --- Peak detection tab --------------------------------------------------------------------------------------
-    "action_peak_run": HelpText(
-        "Run the selected detection method on the processed signal of the active section. Existing peaks, including "
-        "manual edits, are replaced."
+    # --- Configuration editor: Peak detection tab ------------------------------------------------------------------
+    "peak_steps": HelpText(
+        "The detection steps of the configuration. The first step is the peak detector, which finds the candidate "
+        "peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above "
+        "it left, from top to bottom. Select a step to edit it on the right. Find Peaks in Selection (Ctrl+F) runs "
+        "the same steps on the selected stretch of the signal only."
     ),
-    "action_peak_reset_inputs": HelpText("Restore the default parameter values of the selected detection method."),
-    "action_peak_reset_data": HelpText("Remove every peak of the active section. The processed signal is kept."),
+    "peak_add_step": HelpText(
+        "Add an amplitude threshold below the selected step. Choose another refinement with Method on the right."
+    ),
+    "peak_remove_step": HelpText(
+        "Remove the selected refinement step. The detector, the first step, cannot be removed; choose another "
+        "detector with Method instead."
+    ),
+    "peak_move_up": HelpText("Move the selected refinement step up, so it runs earlier. The detector stays first."),
+    "peak_move_down": HelpText("Move the selected refinement step down, so it runs later."),
     "peak_method": HelpText(
-        "Algorithm used to find peaks in the processed signal. The tooltip of each entry describes the method; the "
-        "inputs below change with the selection. The same method is used by Find Peaks in Selection (Ctrl+F).",
+        "Method of the selected detection step. For the first step: the detector that finds the peaks. For every "
+        "other step: the refinement applied to the peaks of the step above. The tooltip of each entry describes the "
+        "method; the inputs below change with the selection. Choosing another method resets the step to the defaults "
+        "of that method.",
         label="detectionMethodLabel",
     ),
     "peak_ppg_elgendi_peakwindow": HelpText(
@@ -174,8 +245,8 @@ HELP_TEXTS: dict[str, HelpText] = {
         "to 200 beats per minute.",
         unit="s",
     ),
-    "peak_localmax_radius": HelpText(_RADIUS.format(extreme="highest"), unit="samples"),
-    "peak_localmin_radius": HelpText(_RADIUS.format(extreme="lowest"), unit="samples"),
+    "peak_localmax_radius": HelpText(_RADIUS.format(extreme="highest", top="top"), unit="samples"),
+    "peak_localmin_radius": HelpText(_RADIUS.format(extreme="lowest", top="bottom"), unit="samples"),
     "peak_xqrs_direction": HelpText(
         "Where each QRS location found by XQRS is moved within the search radius: to the highest sample, the lowest, "
         "the largest absolute value, or whichever of the first two fits the recording better."
@@ -233,10 +304,101 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Wider Gaussians let detectors agree on peaks that lie a little apart.",
         unit="ms",
     ),
-    # --- Rate calculation tab ------------------------------------------------------------------------------------
+    # Refinement step: amplitude threshold
+    "peak_threshold_direction": HelpText(
+        _DIRECTION.format(mirrored="a valley has to be deep enough instead of a peak high enough")
+    ),
+    "peak_threshold_method": HelpText(
+        "How the step decides that a peak is too small to count. The tooltip of each entry describes the method. "
+        "Inputs the method does not use are disabled. Choosing a method sets Threshold Value to a starting point for that "
+        "method, because the number means something else for each of them."
+    ),
+    "peak_threshold_value": HelpText(
+        "The N of the chosen method: a signal value for the fixed method, a percentage for the range, typical peak "
+        "and median prominence methods, the number of robust standard deviations for the median + MAD method. The "
+        "unit shown in the input follows the method. The threshold that results is written to the status log on "
+        "every run, in signal units, so the methods can be compared."
+    ),
+    "peak_threshold_fixed_minimum": HelpText(
+        "A second, fixed limit on top of a relative method: a peak has to pass both. In signal units (direction "
+        "Down: the valley must not lie above it); for the median prominence method a prominence. Keeps a relative "
+        "threshold from sinking into the noise during a long pause. 0 switches it off. Not used by the fixed method."
+    ),
+    "peak_threshold_reference_window": HelpText(
+        _REFERENCE_WINDOW.format(
+            reference="range, the typical peak or the median prominence",
+            used_by="Used by the range, typical peak and median prominence methods.",
+        ),
+        unit="s",
+    ),
+    "peak_threshold_prominence_window": HelpText(
+        "How far on either side of a peak the troughs that define its prominence are searched. Should reach the "
+        "troughs next to a beat: about one beat interval. Used by the median prominence method only.",
+        unit="s",
+    ),
+    # Refinement step: slope gate
+    "peak_slope_direction": HelpText(
+        _DIRECTION.format(mirrored="the rise before a peak becomes the fall into a valley")
+    ),
+    "peak_slope_max_rise_time": HelpText(
+        "How far back before a peak the trough it rose from is searched: the lowest point within this time, but "
+        "after the previous accepted peak. About the duration of the upstroke of the slowest beat; longer values "
+        "let slow drifts count as a rise.",
+        unit="s",
+    ),
+    "peak_slope_rise_method": HelpText(
+        "How the step decides that the rise from the trough to a peak is too small to be a beat. The tooltip of each "
+        "entry describes the method. Inputs the method does not use are disabled."
+    ),
+    "peak_slope_rise_value": HelpText(
+        "The N of the chosen rise method: a rise in signal units for the fixed method, a percentage of a typical "
+        "beat's rise for the typical rise method. The minimum rise that results is written to the status log on "
+        "every run."
+    ),
+    "peak_slope_rise_fixed": HelpText(
+        "A fixed floor under the percentage of the typical rise method, in signal units: the minimum rise never "
+        "falls below it. Keeps the limit from sinking into the noise of a pause when a reference window is used. "
+        "0 switches it off."
+    ),
+    "peak_slope_rise_window": HelpText(
+        _REFERENCE_WINDOW.format(reference="typical rise", used_by="Used by the typical rise method only."),
+        unit="s",
+    ),
+    "peak_slope_min_slope": HelpText(
+        "Minimum steepness of the ascent in signal units per second, measured between 10 % and 90 % of the rise. "
+        "Rejects peaks that are high enough but were reached slowly, such as a drifting baseline. 0 switches it "
+        "off. Applies with every rise method."
+    ),
+    "peak_slope_pair_distance": HelpText(
+        "Switches on the pair rule for double beats. A peak closer than this to the previous one is taken for the "
+        "second hump of the same beat: the lower of the two is dropped, unless both are about equally high (Pair "
+        "ratio). Set it a little above the distance between the two humps and well below the shortest beat "
+        "interval. 0 switches the rule off.",
+        unit="s",
+    ),
+    "peak_slope_pair_ratio": HelpText(
+        "How much lower one of two close peaks has to be for the pair rule to drop it. With 0.8 a peak below 80 % of "
+        "its neighbour's height is dropped; two peaks within that margin are both kept, so a run of fast, evenly "
+        "high beats is not halved. Heights are measured from the lowest point of the beat. Used only while Pair "
+        "distance is above 0."
+    ),
+    # Refinement step: merge close peaks
+    "peak_merge_min_distance": HelpText(
+        "Peaks closer together than this many samples are merged into one peak at their midpoint. After LocalMaxima "
+        "or LocalMinima, use the search radius of the detector: every flat top then becomes one peak. When a file "
+        "is loaded the default is set to half the sampling rate.",
+        unit="samples",
+    ),
+    # --- Configuration editor: Rate calculation tab ----------------------------------------------------------------
+    "rate_method": HelpText(
+        "How the rate is derived from the peaks: one value per window of the rolling-window inputs below, or one "
+        "value per sample from the distance between neighbouring peaks.",
+        label="label_rate_method",
+    ),
     "rate_handle_incomplete": HelpText(
         "What to do with the windows at the end of a section that are shorter than the window length: drop them, "
-        "scale their peak count up to a full window, or repeat the rate of the last complete window.",
+        "scale their peak count up to a full window, or repeat the rate of the last complete window. Rolling-window "
+        "method only.",
         label="label_35",
     ),
     "rate_every": HelpText(
@@ -302,9 +464,23 @@ def whats_this_html(text: HelpText, trailer: str, anchor: str) -> str:
     return html
 
 
+def find_help_target(inputs: ParameterInputs, name: str) -> object | None:
+    """
+    The widget, action or button `name` refers to, or `None`.
+
+    Looked up on the dialog form, the dock form, the dialog and the dock, in that order: the forms hold the widgets by
+    object name, the two classes hold the actions and buttons created in code.
+    """
+    for owner in (inputs.dialog.ui, inputs.ui, inputs.dialog, inputs):
+        target = getattr(owner, name, None)
+        if target is not None:
+            return target
+    return None
+
+
 def _label_for(inputs: ParameterInputs, widget: QtWidgets.QWidget, label_name: str) -> QtWidgets.QLabel | None:
     if label_name:
-        label = getattr(inputs.ui, label_name, None)
+        label = find_help_target(inputs, label_name)
         return label if isinstance(label, QtWidgets.QLabel) else None
     parent = widget.parentWidget()
     layout = parent.layout() if parent is not None else None
@@ -336,24 +512,25 @@ def _bind_enum_tooltip(combo: EnumComboBox, base_html: str) -> None:
 
 def apply_help_texts(inputs: ParameterInputs) -> None:
     """
-    Sets tooltip, What's This and unit suffix on every input of `inputs` from `HELP_TEXTS`.
+    Sets tooltip, What's This and unit suffix on every input of `inputs` and its editor from `HELP_TEXTS`.
 
     Call after the spin box ranges and `defaultValue` properties are set, and again whenever a default changes
-    (`SVApp.read_data` does, for the local-extrema radius). Idempotent.
+    (`ParameterInputs.set_default_search_radius` does, for the local-extrema radius and the merge distance).
+    Idempotent.
 
     Raises
     ------
     AttributeError
-        If a key of `HELP_TEXTS` names nothing on `inputs.ui` or `inputs`.
+        If a key of `HELP_TEXTS` names nothing `find_help_target` can find.
     TypeError
         If it names something that is neither a `QWidget` nor a `QAction`.
     """
     for name, text in HELP_TEXTS.items():
-        target = getattr(inputs.ui, name, None)
+        target = find_help_target(inputs, name)
         if target is None:
-            target = getattr(inputs, name, None)
-        if target is None:
-            raise AttributeError(f"HELP_TEXTS names '{name}', which is not a widget or action of ParameterInputs")
+            raise AttributeError(
+                f"HELP_TEXTS names '{name}', which is not a widget, action or button of ParameterInputs or its dialog"
+            )
         anchor = anchor_for(name)
 
         if isinstance(target, QtGui.QAction):

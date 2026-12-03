@@ -16,8 +16,7 @@ import numpy.typing as npt
 import polars as pl
 from PySide6 import QtCore
 
-from signal_viewer.sv_config import Config
-from signal_viewer.sv_data.peak_detection import find_peaks
+from signal_viewer.sv_data.peak_detection import run_peak_steps
 from signal_viewer.sv_data.section import compute_peak_data, compute_rate_data
 
 if TYPE_CHECKING:
@@ -80,7 +79,7 @@ class PeakDetectionResult:
 
 
 class PeakDetectionWorker(Worker):
-    """Runs `find_peaks` on a copy of the section's processed signal."""
+    """Runs the detection steps of `request` on a copy of the section's processed signal."""
 
     def __init__(self, section: Section, request: PeakDetectionRequest) -> None:
         super().__init__()
@@ -91,8 +90,8 @@ class PeakDetectionWorker(Worker):
         self._sampling_rate = section.sampling_rate
 
     def compute(self) -> PeakDetectionResult:
-        """Runs `find_peaks` on the copied signal."""
-        peaks = find_peaks(self._signal, self._sampling_rate, self.request.method, self.request.params)
+        """Runs `run_peak_steps` on the copied signal."""
+        peaks = run_peak_steps(self._signal, self._sampling_rate, self.request.steps)
         return PeakDetectionResult(self.section, self.request, peaks)
 
 
@@ -120,8 +119,7 @@ class SectionResultWorker(Worker):
         self._processed_signal_name = section.processed_signal_name
         self._sampling_rate = section.sampling_rate
         self._info_name = section.info_name
-        self._rate_params = section.rate_params.copy()
-        self._rate_method = Config.editing.rate_computation_method  # read on the GUI thread
+        self._rate = section.rate  # immutable, so safe to share with the worker thread
 
     def compute(self) -> SectionResultData:
         """Computes the peak frame (with global index and info values) and the rate frame with full info statistics."""
@@ -133,12 +131,5 @@ class SectionResultWorker(Worker):
             include_global=True,
             include_info=True,
         )
-        rate_df = compute_rate_data(
-            self._data,
-            self._sampling_rate,
-            self._info_name,
-            self._rate_params,
-            self._rate_method,
-            full_info=True,
-        )
+        rate_df = compute_rate_data(self._data, self._sampling_rate, self._info_name, self._rate, full_info=True)
         return SectionResultData(self.section, peak_df, rate_df)

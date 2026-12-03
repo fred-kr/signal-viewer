@@ -160,9 +160,9 @@ def read_edf(
     if info_channel is None:
         info_channel = COMBO_BOX_NO_SELECTION
     raw_edf = mne.io.read_raw_edf(file_path, include=[data_channel, info_channel])
-    channel_names: list[str] = raw_edf.ch_names  # type: ignore
-    data = raw_edf.get_data(start=start, stop=stop).squeeze()  # type: ignore
-    out = pl.from_numpy(data, channel_names)  # type: ignore
+    channel_names: list[str] = raw_edf.ch_names
+    data = raw_edf.get_data(start=start, stop=stop).squeeze()
+    out = pl.from_numpy(data, channel_names)
     if info_channel != COMBO_BOX_NO_SELECTION:
         out = out.select(pl.col(data_channel), pl.col(info_channel))
         if filter_all_zeros:
@@ -201,7 +201,7 @@ def write_xlsx(
 
     Every sheet starts with a `channel` column (the key of `sections_by_channel`, i.e. the file's column name).
     The `section_id` column in the first three sheets is the 1-based position of the section within its channel.
-    The window step of `r_data` is each section's own `rate_params`. Sections without a result (not locked)
+    The window step of `r_data` is each section's own rate settings (`Section.rate`). Sections without a result (not locked)
     contribute no rows; their missing columns are filled with nulls so one unlocked section does not break the export.
 
     Raises

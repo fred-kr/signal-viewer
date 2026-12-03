@@ -27,20 +27,18 @@ from neurokit2.signal import signal_rate
 from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, SECTION_INDEX_COL
 from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
-    PeakDetectionAlgorithm,
-    PreprocessPipeline,
     RateComputationMethod,
 )
-from signal_viewer.sv_config import Config
-from signal_viewer.sv_data.peak_detection import find_peaks
-from signal_viewer.sv_data.signal_processing import apply_cleaning_pipeline, filter_signal, standardize_signal
+from signal_viewer.sv_data.peak_detection import run_peak_steps
+from signal_viewer.sv_data.processing_config import ProcessingConfig
+from signal_viewer.sv_data.signal_processing import filter_signal, standardize_signal
 from signal_viewer.type_defs import (
     DetailedSectionResultDict,
     ManualPeakEditsDict,
-    PeakDetectionAlgorithmParameters,
+    PeakStep,
     ProcessingParametersDict,
     ProcessingRequest,
-    RollingRateKwargs,
+    RateSettings,
     SectionMetadataDict,
     SectionResultDict,
     SectionSummaryDict,
@@ -202,14 +200,21 @@ def compute_rate_data(
     data: pl.DataFrame,
     sampling_rate: int,
     info_name: str | None,
-    rate_params: RollingRateKwargs,
-    method: RateComputationMethod,
+    rate: RateSettings,
     *,
     full_info: bool = False,
 ) -> pl.DataFrame:
-    """Dispatches to the rolling or instantaneous rate according to `method`."""
-    if method == RateComputationMethod.RollingWindow:
-        return compute_rate_rolling(data, sampling_rate, info_name, full_info=full_info, **rate_params)
+    """Dispatches to the rolling or instantaneous rate according to `rate.method`."""
+    if rate.method == RateComputationMethod.RollingWindow:
+        return compute_rate_rolling(
+            data,
+            sampling_rate,
+            info_name,
+            full_info=full_info,
+            sec_new_window_every=rate.step,
+            sec_window_length=rate.window_length,
+            incomplete_window_method=rate.incomplete_windows,
+        )
     return compute_rate_instant(data, sampling_rate)
 
 
@@ -218,42 +223,46 @@ class ProcessingParameters:
     """
     Everything that was done to a section's signal and peaks, kept for the section summary and the export metadata.
 
-    `filter_parameters` grows by one entry per filter run (two for pipelines with a powerline step), so the summary
-    shows the full history when filter stacking is enabled.
+    `configuration` names the processing configuration of the last Run. `filter_parameters` holds one entry per
+    filter step, with the parameters as they were passed to the filter. `peak_steps` are the detection steps of the
+    last detection, empty while the peaks come from manual edits only. `rate` are the section's rate settings.
     """
 
     sampling_rate: int = attrs.field()
-    processing_pipeline: PreprocessPipeline | None = attrs.field(default=None)
+    configuration: str | None = attrs.field(default=None)
+    configuration_id: str | None = attrs.field(default=None)
     filter_parameters: list[SignalFilterKwargs] = attrs.field(factory=list)
     standardization_parameters: SignalStandardizeKwargs | None = attrs.field(default=None)
-    peak_detection_method: PeakDetectionAlgorithm | None = attrs.field(default=None)
-    peak_detection_method_parameters: PeakDetectionAlgorithmParameters | None = attrs.field(default=None)
-    rate_computation_method: RateComputationMethod = attrs.field(default=Config.editing.rate_computation_method)
+    peak_steps: tuple[PeakStep, ...] = attrs.field(default=())
+    rate: RateSettings = attrs.field(factory=RateSettings)
 
     def to_dict(self) -> ProcessingParametersDict:
         """Plain-dictionary form for the summary tree and the result metadata; enums become their string values."""
         return {
             "sampling_rate": self.sampling_rate,
-            "processing_pipeline": str(self.processing_pipeline),
+            "configuration": self.configuration,
+            "configuration_id": self.configuration_id,
             "filter_parameters": self.filter_parameters,
             "standardization_parameters": self.standardization_parameters,
-            "peak_detection_method": str(self.peak_detection_method),
-            "peak_detection_method_parameters": self.peak_detection_method_parameters,
-            "rate_computation_method": str(self.rate_computation_method),
+            "peak_detection_steps": [step.to_dict() for step in self.peak_steps],
+            "rate_computation_method": str(self.rate.method),
+            "rate_parameters": self.rate.to_dict(),
         }
 
     def reset(self, peaks_only: bool = False) -> None:
-        """Forgets the recorded history: only the peak detection part with `peaks_only`, everything otherwise."""
+        """
+        Forgets the recorded history: only the peak detection part with `peaks_only`, everything otherwise.
+
+        The rate settings are not history but state of the section, so they stay.
+        """
         if peaks_only:
-            self.peak_detection_method = None
-            self.peak_detection_method_parameters = None
+            self.peak_steps = ()
             return
-        self.processing_pipeline = None
+        self.configuration = None
+        self.configuration_id = None
         self.filter_parameters = []
         self.standardization_parameters = None
-        self.peak_detection_method = None
-        self.peak_detection_method_parameters = None
-        self.rate_computation_method = Config.editing.rate_computation_method
+        self.peak_steps = ()
 
     def __repr__(self) -> str:
         return pprint.pformat(self.to_dict(), indent=2, width=120, underscore_numbers=True)
@@ -434,13 +443,6 @@ class DetailedSectionResult:
         )
 
 
-DEFAULT_RATE_PARAMS: RollingRateKwargs = {
-    "sec_new_window_every": 10,
-    "sec_window_length": 60,
-    "incomplete_window_method": IncompleteWindowMethod.Drop,
-}
-
-
 class Section:
     """
     A contiguous stretch of one channel: raw and processed signal, peaks, manual edits and the resulting rate.
@@ -450,13 +452,18 @@ class Section:
     present, the info column. Processing and peak edits replace `data` with a new frame (polars frames are immutable),
     which is why views are handed the frame again after every change.
 
+    `applied_config` is the processing configuration of the last Run, with the section's current rate settings; it
+    is `None` for a section that was never processed or was reset. `peaks_detected` says whether the peaks came from
+    that configuration's detector (as opposed to manual edits only). Together with `manual_peak_edits` they describe
+    how the section got into its state, which is what a project file records.
+
     Only `DataController` calls the mutating methods. A locked section refuses changes to its result frames
     (`rate_data` / `peak_data` setters log a warning and do nothing).
     """
 
     __slots__ = (
+        "_applied_config",
         "_is_filtered",
-        "_is_processed",
         "_is_standardized",
         "_manual_peak_edits",
         "_peaks_local",
@@ -466,11 +473,12 @@ class Section:
         "data",
         "global_bounds",
         "info_name",
+        "peaks_detected",
         "processed_signal_name",
-        "rate_params",
         "sampling_rate",
         "section_id",
         "signal_name",
+        "unreadable_config",
     )
 
     def __init__(
@@ -479,7 +487,7 @@ class Section:
         signal_name: str,
         sampling_rate: int,
         info_column: str | None = None,
-        rate_params: RollingRateKwargs | None = None,
+        rate: RateSettings | None = None,
     ) -> None:
         if signal_name not in data.columns:
             raise ValueError(f"Signal column '{signal_name}' not found in data. Available: {data.columns}")
@@ -494,7 +502,11 @@ class Section:
         self.section_id = SectionID.default()
         self._is_filtered: bool = False
         self._is_standardized: bool = False
-        self._is_processed: bool = False  # flag to indicate if the section has been processed using a pipeline
+        self._applied_config: ProcessingConfig | None = None
+        # A configuration stored in a project file that this version cannot read. Kept so that saving the project
+        # again does not lose it; dropped as soon as the section is processed or reset.
+        self.unreadable_config: dict[str, Any] | None = None
+        self.peaks_detected: bool = False
 
         if SECTION_INDEX_COL in data.columns:
             data.drop_in_place(SECTION_INDEX_COL)
@@ -521,13 +533,22 @@ class Section:
 
         self._rate_is_synced = False
         self._peaks_local: pl.Series | None = None  # cache, see `peaks_local`
-        # Parameters for the rolling-window rate. Owned by the section so rate computation never has to ask the GUI.
-        self.rate_params: RollingRateKwargs = rate_params.copy() if rate_params else DEFAULT_RATE_PARAMS.copy()
 
         self._result_data = SectionResult()
 
-        self._processing_parameters = ProcessingParameters(self.sampling_rate)
+        # The rate settings live in here (see `rate`), so rate computation never has to ask the GUI or the settings.
+        self._processing_parameters = ProcessingParameters(self.sampling_rate, rate=rate or RateSettings())
         self._manual_peak_edits = ManualPeakEdits()
+
+    @property
+    def rate(self) -> RateSettings:
+        """How this section's rate is computed. Set by Run from the configuration, or by `set_rate_settings`."""
+        return self._processing_parameters.rate
+
+    @property
+    def applied_config(self) -> ProcessingConfig | None:
+        """The configuration of the last Run, carrying the section's current rate settings; `None` if never run."""
+        return self._applied_config
 
     @property
     def rate_data(self) -> pl.DataFrame:
@@ -548,11 +569,11 @@ class Section:
         """
         Rate per window with a global `index` column, for the flat export table.
 
-        `step_size` (seconds between windows) defaults to the section's own rolling-rate parameters, which is what
-        produced `rate_data` in the first place.
+        `step_size` (seconds between windows) defaults to the section's own rate settings, which is what produced
+        `rate_data` in the first place.
         """
         if step_size is None:
-            step_size = self.rate_params.get("sec_new_window_every", 10)
+            step_size = self.rate.step
         r_data = self._result_data.rate_data
         if "rate_bpm" not in r_data.columns:
             # No rate yet (section not locked): an empty frame with the export schema, so it concatenates cleanly.
@@ -632,8 +653,8 @@ class Section:
 
     @property
     def is_processed(self) -> bool:
-        """Flag indicating if the section values were processed using a pipeline."""
-        return self._is_processed
+        """Whether a processing configuration was applied to the section (and not reset since)."""
+        return self._applied_config is not None
 
     @property
     def peaks_local(self) -> pl.Series:
@@ -667,22 +688,15 @@ class Section:
         self._manual_peak_edits.sort_and_deduplicate()
         return self._manual_peak_edits
 
-    @logger.catch(message="Signal filtering failed. Please check the parameters and try again.")
-    def filter_signal(
-        self,
-        pipeline: PreprocessPipeline | None = None,
-        **kwargs: Unpack[SignalFilterKwargs],
-    ) -> None:
+    def filter_signal(self, **kwargs: Unpack[SignalFilterKwargs]) -> None:
         """
-        Filter this section's signal using the specified pipeline / custom filter parameters.
+        Applies one filter step to the processed signal and records its parameters in the processing history.
+
+        Steps stack: each one filters the outcome of the previous one. `apply_processing` resets the signal first, so
+        the first step of a configuration sees the raw signal. Without a `method` nothing happens.
 
         Parameters
         ----------
-        pipeline : PreprocessPipeline | None, optional
-            The filter pipeline to apply, by default None
-
-        The keyword arguments are used to apply a custom filter to the signal if pipeline is None:
-
         lowcut : float | None
             The lower cutoff frequency for the filter, by default None
         highcut : float | None
@@ -692,41 +706,22 @@ class Section:
         order : int
             The filter order to use
         window_size : int | "default"
-            The window size to use for FIR filters
+            The window size to use for FIR and Savitzky-Golay filters
         powerline : int | float
             The powerline frequency to use, only used with method="powerline"
+
+        Raises
+        ------
+        Exception
+            Whatever `neurokit2.signal_filter` raises for parameters it cannot use (e.g. a cutoff above the Nyquist
+            frequency). The signal is unchanged then.
         """
-        allow_stacking = Config.editing.filter_stacking
-        if self.is_filtered and not allow_stacking:
-            logger.warning(
-                "Applying filter to raw signal. To apply to already processed signal, enable\n\n'Settings > Preferences > Editing > FilterStacking'."
-            )
-            sig_data = self.raw_signal.to_numpy(allow_copy=True)
-        else:
-            sig_data = self.processed_signal.to_numpy(allow_copy=True)
-        method = kwargs.get("method", None)
-        filter_params: SignalFilterKwargs = {}
-        additional_params: SignalFilterKwargs | None = None
-
-        if pipeline is None:
-            self._processing_parameters.processing_pipeline = pipeline
-            if method is None:
-                filtered = sig_data
-            else:
-                filtered, filter_params = filter_signal(sig_data, self.sampling_rate, **kwargs)
-                self._is_filtered = True
-        else:
-            result = apply_cleaning_pipeline(sig_data, self.sampling_rate, pipeline)
-            filtered = result.cleaned
-            filter_params = result.parameters
-            additional_params = result.additional_parameters
-            self._is_processed = True
-
-        self._processing_parameters.processing_pipeline = pipeline
+        if kwargs.get("method") is None:
+            return
+        sig_data = self.processed_signal.to_numpy(allow_copy=True)
+        filtered, filter_params = filter_signal(sig_data, self.sampling_rate, **kwargs)
+        self._is_filtered = True
         self._processing_parameters.filter_parameters.append(filter_params)
-        if additional_params is not None:
-            self._processing_parameters.filter_parameters.append(additional_params)
-
         self.data = self.data.with_columns(pl.Series(self.processed_signal_name, filtered))
 
     def standardize_signal(self, **kwargs: Unpack[SignalStandardizeKwargs]) -> None:
@@ -762,69 +757,70 @@ class Section:
 
     def apply_processing(self, request: ProcessingRequest) -> None:
         """
-        Resets the signal and peaks, then applies the requested processing steps in one call.
+        Resets the signal and peaks, then applies the filter steps in order and the standardization.
 
-        See `ProcessingRequest` for the precedence between pipeline and custom steps.
+        An empty request leaves the section reset. A step that fails raises; the caller decides what to do with the
+        partly processed signal (`apply_config` resets it).
         """
         self.reset_signal()
-        if request.pipeline is not None:
-            self.filter_signal(request.pipeline)
-            return
-        if request.filter is not None:
-            self.filter_signal(pipeline=None, **request.filter)
+        for step in request.filters:
+            self.filter_signal(**step)
         if request.standardize is not None:
             self.standardize_signal(**request.standardize)
 
+    def apply_config(self, config: ProcessingConfig) -> None:
+        """
+        The processing half of a Run: resets the section, applies the filter steps and standardization of `config`,
+        takes over its rate settings and records it as `applied_config`. Peak detection is run separately on the
+        result (`DataController.run_config` does that on a worker thread).
+
+        Raises
+        ------
+        Exception
+            When a processing step fails. The section is reset to the raw signal first, so it is never left
+            half processed.
+        """
+        try:
+            self.apply_processing(ProcessingRequest(filters=config.filters, standardize=config.standardization))
+        except Exception:
+            self.reset_signal()
+            raise
+        self._processing_parameters.rate = config.rate
+        self._processing_parameters.configuration = config.name
+        self._processing_parameters.configuration_id = config.id
+        self._applied_config = config
+
     @logger.catch(message="Peak detection failed. Please check the parameters and try again.")
-    def detect_peaks(
-        self,
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
-    ) -> None:
+    def detect_peaks(self, steps: Sequence[PeakStep]) -> None:
         """
-        Find peaks in the processed signal using the specified method and parameters.
-
-        Parameters
-        ----------
-        method : PeakDetectionMethod
-            The method to use for peak detection
-        method_parameters : PeakDetectionAlgorithmParameters
-            The parameters to use for the peak detection method
+        Finds peaks in the processed signal by running the detection `steps` in order (`run_peak_steps`) and
+        replaces the existing peaks with the result.
         """
-        peaks = find_peaks(
-            self.processed_signal.to_numpy(allow_copy=True),
-            self.sampling_rate,
-            method,
-            method_parameters,
-        )
-        self.set_detected_peaks(peaks, method, method_parameters)
+        peaks = run_peak_steps(self.processed_signal.to_numpy(allow_copy=True), self.sampling_rate, steps)
+        self.set_detected_peaks(peaks, steps)
 
-    def set_detected_peaks(
-        self,
-        peaks: npt.NDArray[np.intp],
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
-    ) -> None:
-        """Replaces the peaks with the result of a detection run and records which method produced them."""
-        self._processing_parameters.peak_detection_method = method
-        self._processing_parameters.peak_detection_method_parameters = method_parameters
+    def set_detected_peaks(self, peaks: npt.NDArray[np.intp], steps: Sequence[PeakStep]) -> None:
+        """Replaces the peaks with the result of a detection run and records which steps produced them."""
+        self._processing_parameters.peak_steps = tuple(steps)
         self.set_peaks(peaks)
+        self.peaks_detected = True
 
     @logger.catch(message="Peak detection in selection failed. Please check the parameters and try again.")
     def detect_peaks_in_range(
         self,
         start: int,
         stop: int,
-        method: PeakDetectionAlgorithm,
-        method_parameters: PeakDetectionAlgorithmParameters | None,
+        steps: Sequence[PeakStep],
         *,
         edge_buffer: int = 10,
     ) -> None:
         """
-        Runs peak detection on the section indices `[start, stop]` only and adds the result to the existing peaks.
+        Runs the detection `steps` on the section indices `[start, stop]` only and adds the result to the existing
+        peaks.
 
-        `edge_buffer` samples are trimmed from both ends of the selection so that boundary effects do not produce
-        spurious peaks at the selection borders.
+        Every step sees the selected samples only, so a threshold derived from the signal (a percentile, a range) is
+        the one of the selection. `edge_buffer` samples are trimmed from both ends of the selection so that boundary
+        effects do not produce spurious peaks at the selection borders.
         """
         b_left = max(start + edge_buffer, 0)
         b_right = min(stop - edge_buffer, self.processed_signal.len())
@@ -833,18 +829,29 @@ class Section:
             return
 
         data = self.processed_signal.slice(b_left, b_right - b_left).to_numpy(allow_copy=True)
-        peaks = find_peaks(data, self.sampling_rate, method, method_parameters) + b_left
+        peaks = run_peak_steps(data, self.sampling_rate, steps) + b_left
 
-        self._processing_parameters.peak_detection_method = method
-        self._processing_parameters.peak_detection_method_parameters = method_parameters
+        self._processing_parameters.peak_steps = tuple(steps)
 
         self.update_peaks("add", peaks)
 
-    def set_rate_params(self, params: RollingRateKwargs) -> None:
-        """Stores new rolling-rate parameters. The rate is recomputed on the next `update_rate_data` call."""
-        if params == self.rate_params:
+    def set_rate_settings(self, rate: RateSettings) -> None:
+        """
+        Stores new rate settings, also in `applied_config`. The rate is recomputed on the next `update_rate_data`.
+
+        A locked section keeps the settings its result was computed with: the call logs a warning and does nothing.
+        """
+        if rate == self.rate:
             return
-        self.rate_params = params.copy()
+        if self.is_locked:
+            logger.warning(
+                "Unable to change the rate settings because the section is locked. Please unlock the section and "
+                "try again."
+            )
+            return
+        self._processing_parameters.rate = rate
+        if self._applied_config is not None:
+            self._applied_config = attrs.evolve(self._applied_config, rate=rate)
         self._rate_is_synced = False
 
     def set_peaks(self, peaks: npt.NDArray[np.intp], update_rate: bool = True) -> None:
@@ -932,7 +939,7 @@ class Section:
 
     def update_rate_data(self, full_info: bool = False, force: bool = False) -> None:
         """
-        Recalculates the signal rate based on the current peaks, using `rate_params` for the rolling method.
+        Recalculates the signal rate based on the current peaks, using the section's rate settings (`rate`).
 
         Parameters
         ----------
@@ -945,39 +952,8 @@ class Section:
             logger.debug("Rate data is already up to date.")
             return
 
-        self.rate_data = compute_rate_data(
-            self.data,
-            self.sampling_rate,
-            self.info_name,
-            self.rate_params,
-            Config.editing.rate_computation_method,
-            full_info=full_info,
-        )
+        self.rate_data = compute_rate_data(self.data, self.sampling_rate, self.info_name, self.rate, full_info=full_info)
         self._rate_is_synced = True
-
-    def _calc_rate_rolling(
-        self,
-        grp_col: str = SECTION_INDEX_COL,
-        sec_new_window_every: int = 10,
-        sec_window_length: int = 60,
-        sec_start_at: int = 0,
-        full_info: bool = False,
-        label: Literal["left", "right", "datapoint"] = "datapoint",
-        incomplete_window_method: IncompleteWindowMethod = IncompleteWindowMethod.Drop,
-    ) -> None:
-        """Assigns `compute_rate_rolling` of the section's own frame to `rate_data`."""
-        self.rate_data = compute_rate_rolling(
-            self.data,
-            self.sampling_rate,
-            self.info_name,
-            grp_col=grp_col,
-            sec_new_window_every=sec_new_window_every,
-            sec_window_length=sec_window_length,
-            sec_start_at=sec_start_at,
-            full_info=full_info,
-            label=label,
-            incomplete_window_method=incomplete_window_method,
-        )
 
     def get_mean_rate_per_temperature(self) -> pl.DataFrame:
         """
@@ -1008,11 +984,11 @@ class Section:
             .sort(f"{info_col}_mean")
         )
 
-    def _add_manual_peak_edits_column(self) -> None:
+    def _manual_edits_expr(self) -> pl.Expr:
+        """The `is_manual` column of the current manual edits: 1 for an added peak, -1 for a removed one, else 0."""
         pl_added = pl.Series("added", self.manual_peak_edits.added, pl.Int32)
         pl_removed = pl.Series("removed", self.manual_peak_edits.removed, pl.Int32)
-
-        self.data = self.data.with_columns(
+        return (
             pl.when(pl.col(SECTION_INDEX_COL).is_in(pl_added.implode()))
             .then(pl.lit(1))
             .when(pl.col(SECTION_INDEX_COL).is_in(pl_removed.implode()))
@@ -1022,6 +998,103 @@ class Section:
             .alias(IS_MANUAL_COL)
         )
 
+    def _add_manual_peak_edits_column(self) -> None:
+        self.data = self.data.with_columns(self._manual_edits_expr())
+
+    # --- Project file ------------------------------------------------------------------------------------------------
+
+    @property
+    def is_pristine(self) -> bool:
+        """Whether nothing was done to the section yet: raw signal, no peaks, no configuration."""
+        return (
+            self._applied_config is None
+            and self.unreadable_config is None
+            and not self._is_filtered
+            and not self._is_standardized
+            and self.peaks_local.is_empty()
+        )
+
+    def derived_frame(self) -> pl.DataFrame:
+        """
+        What a project file stores of the section besides the raw data: the processed signal, `is_peak` and an
+        up-to-date `is_manual`, one row per sample. Reads only; `data` is not replaced.
+        """
+        return self.data.select(pl.col(self.processed_signal_name), pl.col(IS_PEAK_COL), self._manual_edits_expr())
+
+    def restore_state(
+        self,
+        *,
+        derived: pl.DataFrame,
+        applied_config: ProcessingConfig | None = None,
+        unreadable_config: dict[str, Any] | None = None,
+        peaks_detected: bool = False,
+        manual_added: Sequence[int] = (),
+        manual_removed: Sequence[int] = (),
+        peak_data: pl.DataFrame | None = None,
+        rate_data: pl.DataFrame | None = None,
+    ) -> None:
+        """
+        Puts a freshly created section into a state that was stored in a project file. The counterpart of
+        `derived_frame`, the state attributes and the result frames.
+
+        Nothing is processed or detected again: signal and peaks are taken from `derived`, the processing history
+        from `applied_config`. With both `peak_data` and `rate_data` the section is locked on these result frames.
+        Without them it stays unlocked, and its rate is computed from the stored peaks with the section's rate
+        settings, as after any peak change. The rate settings themselves are given to the constructor.
+
+        Raises
+        ------
+        ValueError
+            When `derived` lacks a column or does not have one row per sample of the section.
+        """
+        missing = [c for c in (self.processed_signal_name, IS_PEAK_COL, IS_MANUAL_COL) if c not in derived.columns]
+        if missing:
+            raise ValueError(f"The stored section data lacks the column(s) {', '.join(missing)}.")
+        if derived.height != self.data.height:
+            raise ValueError(f"The stored section data has {derived.height} rows, the section {self.data.height}.")
+
+        self.data = self.data.with_columns(
+            derived.get_column(self.processed_signal_name),
+            derived.get_column(IS_PEAK_COL).cast(pl.Int8),
+            derived.get_column(IS_MANUAL_COL).cast(pl.Int8),
+        )
+        self._invalidate_peaks()
+
+        history = self._processing_parameters
+        history.reset()
+        if applied_config is not None:
+            # The section's rate settings are the ones that count; a configuration always carries them.
+            applied_config = attrs.evolve(applied_config, rate=self.rate)
+            history.configuration = applied_config.name
+            history.configuration_id = applied_config.id
+            history.filter_parameters = list(applied_config.filters)
+            history.standardization_parameters = applied_config.standardization
+            if peaks_detected:
+                history.peak_steps = applied_config.detection.steps
+            self._is_filtered = bool(applied_config.filters)
+            self._is_standardized = applied_config.standardization is not None
+        else:
+            # Without a readable configuration the steps are unknown; whether the signal differs from the raw one
+            # is not.
+            self._is_filtered = not self.processed_signal.equals(self.raw_signal, check_names=False)
+            self._is_standardized = False
+        self._applied_config = applied_config
+        self.unreadable_config = unreadable_config
+        self.peaks_detected = peaks_detected
+        self._manual_peak_edits = ManualPeakEdits(added=list(manual_added), removed=list(manual_removed))
+
+        if peak_data is not None and rate_data is not None:
+            self._result_data.peak_data = peak_data
+            self._result_data.rate_data = rate_data
+            self._rate_is_synced = True
+            self.set_locked(True)
+            return
+        self._rate_is_synced = False
+        # The instantaneous rate needs two peaks; below that `compute_rate_instant` only logs a warning.
+        needed = 1 if self.rate.method == RateComputationMethod.RollingWindow else 2
+        if self.peaks_local.len() >= needed:
+            self.update_rate_data()
+
     def get_metadata(self) -> SectionMetadata:
         """The section's metadata snapshot (shares the processing history object)."""
         return SectionMetadata(
@@ -1030,7 +1103,7 @@ class Section:
             sampling_rate=self.sampling_rate,
             global_bounds=self.global_bounds,
             processing_parameters=self._processing_parameters,
-            rate_computation_method=Config.editing.rate_computation_method,
+            rate_computation_method=self.rate.method,
         )
 
     def get_peak_pos(self) -> pl.DataFrame:
@@ -1116,8 +1189,8 @@ class Section:
         """
         Resets the signal data and processing parameters to their initial state.
 
-        This function clears any manual peak edits, resets various flags related to the signal processing, and updates
-        the signal data to its default values. It ensures that the signal is in a clean state for further processing.
+        This function clears any manual peak edits, forgets the applied configuration, resets the flags related to
+        the signal processing, and restores the raw signal. The rate settings are kept.
         """
         self.data = (
             self.data.lazy()
@@ -1134,7 +1207,9 @@ class Section:
         self._rate_is_synced = False
         self._is_filtered = False
         self._is_standardized = False
-        self._is_processed = False
+        self._applied_config = None
+        self.unreadable_config = None
+        self.peaks_detected = False
         self._processing_parameters.reset()
 
     def reset_peaks(self) -> None:
@@ -1156,6 +1231,7 @@ class Section:
         self._clear_result_frames()
         self.manual_peak_edits.clear()
         self._rate_is_synced = False
+        self.peaks_detected = False
         self._processing_parameters.reset(peaks_only=True)
 
     def _clear_result_frames(self) -> None:

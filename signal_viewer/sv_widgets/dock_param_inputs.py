@@ -1,262 +1,214 @@
 """
-The "Parameter Inputs" dock: preprocessing, peak detection and rate calculation settings.
+The "Parameter Inputs" dock: a command bar, the configuration dropdown and the way into the configuration editor.
 
-`ParameterInputs` owns the widgets compiled from `generated/param_inputs.ui`, sets their ranges and defaults, and
-translates button presses into one request object per action (`ProcessingRequest`, `PeakDetectionRequest`,
-`RollingRateKwargs`) that it emits for `SVApp` to forward to the `DataController`. It never touches data itself.
+`ParameterInputs` owns the widgets compiled from `generated/param_inputs_new.ui`, the user's configuration library
+(`ConfigStore`) and one `ParameterDialog`, the editor. It is the only object that changes the library: it saves what
+the editor returns, duplicates, deletes, imports and exports, and reloads the dropdown after each change. Button
+presses become one signal per action carrying everything the action needs (`sig_run` the selected
+`ProcessingConfig`, `sig_update_rate` its `RateSettings`), which `SVApp` forwards to the `DataController`. The widget
+never touches data itself.
 
 Help texts of every input live in `signal_viewer.help_texts` and are applied at the end of `_setup_widgets`.
 """
 
-import decimal
+from pathlib import Path
 
+import attrs
+from loguru import logger
 from PySide6 import QtCore, QtGui, QtWidgets
-from pyside_widgets import AnimatedToggleSwitch, DecimalSpinBox, ToggleSwitch
 
-from signal_viewer.enum_defs import (
-    FilterMethod,
-    IncompleteWindowMethod,
-    PeakDetectionAlgorithm,
-    PreprocessPipeline,
-    StandardizationMethod,
-    WFDBPeakDirection,
+from signal_viewer.generated.ui_param_inputs_new import Ui_processingInputs
+from signal_viewer.help_texts import apply_help_texts
+from signal_viewer.sv_config import Config
+from signal_viewer.sv_data.config_store import ConfigStore
+from signal_viewer.sv_data.processing_config import (
+    DEFAULT_CONFIG_ID,
+    ConfigReadResult,
+    Issue,
+    ProcessingConfig,
+    describe_config,
+    has_errors,
+    slugify,
 )
-from signal_viewer.generated.ui_param_inputs import Ui_containerParamInputs
-from signal_viewer.help_texts import apply_help_texts, enum_doc
-from signal_viewer.type_defs import (
-    PeakDetectionAlgorithmParameters,
-    PeakDetectionRequest,
-    PeaksECGEmrich,
-    PeaksECGGamboa,
-    PeaksECGNeuroKit,
-    PeaksECGPromac,
-    PeaksECGXQRS,
-    PeaksLocalMaxima,
-    PeaksLocalMinima,
-    PeaksPPGElgendi,
-    ProcessingRequest,
-    RollingRateKwargs,
-    SignalFilterKwargs,
-    SignalStandardizeKwargs,
-)
+from signal_viewer.sv_data.project_file import PROJECT_SUFFIX, read_project_configurations
+from signal_viewer.sv_widgets.dlg_param_inputs import ParameterDialog
+from signal_viewer.type_defs import PeakDetectionRequest
 
-D = decimal.Decimal
-type SupportsDecimal = int | float | D
+IMPORT_FILE_FILTER = f"Configurations and projects (*.json *{PROJECT_SUFFIX});;All files (*)"
+EXPORT_FILE_FILTER = "Configuration (*.json)"
+CUSTOM_NAME_SUFFIX = " (custom)"
+"""Appended to a template's name to propose a name for the configuration a changed template is saved as."""
 
 
-def _restore_default(w: QtWidgets.QWidget | QtCore.QObject) -> None:
-    """Sets the widget back to its `defaultValue` property: an index for combo boxes, a value or checked state else."""
-    if isinstance(w, QtWidgets.QComboBox):
-        if default_idx := w.property("defaultValue"):
-            w.setCurrentIndex(default_idx)
-        else:
-            w.setCurrentIndex(0)
-        return
-
-    if default_value := w.property("defaultValue"):
-        if isinstance(w, (DecimalSpinBox, QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
-            w.setValue(default_value)
-            return
-        elif isinstance(w, (ToggleSwitch, AnimatedToggleSwitch, QtWidgets.QCheckBox)):
-            w.setChecked(default_value)
-            return
-
-
-def _setup_spinbox(
-    dec_sb: DecimalSpinBox,
-    min: SupportsDecimal,
-    max: SupportsDecimal,
-    step: SupportsDecimal,
-    default: SupportsDecimal,
-    precision: int,
-    correction_mode: DecimalSpinBox.CorrectionMode = DecimalSpinBox.CorrectionMode.CorrectToNearestValue,
-    keyboard_tracking: bool = True,
-) -> None:
-    """
-    Configures a spin box in one call and stores `default` as its `defaultValue` property.
-
-    The property is what `_restore_default` and the help texts (`help_texts.default_and_range`) read, so the value
-    shown in the tooltip is always the one "Restore Defaults" sets.
-    """
-    dec_sb.setRange(min, max)
-    dec_sb.setSingleStep(step)
-    dec_sb.setDecimals(precision)
-    dec_sb.setProperty("defaultValue", default)
-    dec_sb.setCorrectionMode(correction_mode)
-    dec_sb.setKeyboardTracking(keyboard_tracking)
-    _restore_default(dec_sb)
+def format_issues(issues: tuple[Issue, ...] | list[Issue]) -> str:
+    """The findings of a compatibility check as one line each, errors first, for a message box."""
+    order = {"error": 0, "warning": 1, "info": 2}
+    return "\n".join(str(issue) for issue in sorted(issues, key=lambda issue: order[issue.severity]))
 
 
 class ParameterInputs(QtWidgets.QWidget):
     """
-    The widget inside `InputsDock`: three tabs (Preprocessing, Peak Detection, Rate Calculation) and their inputs.
+    The widget inside `InputsDock`: Run, Update Rate, Clear Peaks and Reset Signal above the configuration dropdown.
 
-    Reading the inputs happens in the `get_*` methods; each returns the typed dictionary the data layer expects.
-    The widget emits one signal per user action with everything the action needs, so `SVApp` never reads widgets.
+    The dropdown lists the built-in templates (lock icon) and below them the user's configurations. Run applies the
+    selected one as a whole. The edit button opens it in the editor; the button next to it holds the library actions
+    (duplicate, delete, import, export).
+
+    Saving from the editor follows three rules (`_save_dialog_config`): a user configuration is overwritten, an
+    unchanged template is left alone, and a changed template is saved as a new configuration under a name the user is
+    asked for.
+
+    `store` is the configuration library; the default is the one in the application data directory.
     """
 
     # Each user action maps to exactly one signal carrying everything the action needs.
-    sig_run_processing = QtCore.Signal(object)  # ProcessingRequest
+    sig_run = QtCore.Signal(object)  # ProcessingConfig
+    sig_update_rate = QtCore.Signal(object)  # RateSettings
     sig_reset_data = QtCore.Signal()
-
-    sig_run_peak_detection = QtCore.Signal(object)  # PeakDetectionRequest
     sig_clear_peaks = QtCore.Signal()
 
-    sig_rate_params_changed = QtCore.Signal(dict)  # RollingRateKwargs, emitted whenever a rate input changes
-
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None, store: ConfigStore | None = None) -> None:
         super().__init__(parent)
-        self.ui = Ui_containerParamInputs()
+        self.ui = Ui_processingInputs()
         self.ui.setupUi(self)
 
+        self.store = store if store is not None else ConfigStore()
+        self.store.log_load_issues()
+
+        # A child, so it is disabled together with the dock and found by `findChildren` (help text tests).
+        self.dialog = ParameterDialog(self)
+        self.dialog.sig_commit_requested.connect(self._on_commit_requested)
+
+        self._configuration_tooltip = ""
         self._setup_actions()
         self._setup_widgets()
-        self._on_peak_method_changed(0)
-
-    @property
-    def sf_widgets(self) -> list[QtWidgets.QWidget]:
-        """The custom filter parameter inputs, in the order they appear."""
-        return [
-            self.ui.sf_lower_cutoff,
-            self.ui.sf_upper_cutoff,
-            self.ui.sf_order,
-            self.ui.sf_window_size,
-            self.ui.sf_powerline,
-        ]
-
-    @property
-    def std_widgets(self) -> list[QtWidgets.QWidget]:
-        """The standardization parameter inputs."""
-        return [
-            self.ui.std_rolling_window,
-            self.ui.std_window_size,
-        ]
 
     def _setup_actions(self) -> None:
         # The tooltips of these actions come from `help_texts.HELP_TEXTS`, keyed by attribute name.
-        self.action_sf_run = QtGui.QAction(QtGui.QIcon("://icons/Play.svg"), "Apply to Signal", self)
-        self.action_sf_run.triggered.connect(self.run_processing)
+        icon = QtGui.QIcon.fromTheme
+        self.action_run = QtGui.QAction(icon("Play"), "Run", self)
+        self.action_run.triggered.connect(self.run)
 
-        self.action_sf_reset_inputs = QtGui.QAction(QtGui.QIcon("://icons/ArrowReset.svg"), "Restore Defaults", self)
-        self.action_sf_reset_inputs.triggered.connect(self.reset_inputs)
-        self.action_sf_reset_data = QtGui.QAction(QtGui.QIcon("://icons/Broom.svg"), "Reset Signal", self)
-        self.action_sf_reset_data.triggered.connect(self.reset_data)
+        self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update Rate", self)
+        self.action_update_rate.triggered.connect(self.update_rate)
 
-        self.action_peak_run = QtGui.QAction(QtGui.QIcon("://icons/Play.svg"), "Run detection", self)
-        self.action_peak_run.triggered.connect(self.run_peak_detection)
-        self.action_peak_reset_inputs = QtGui.QAction(QtGui.QIcon("://icons/ArrowReset.svg"), "Restore Defaults", self)
-        self.action_peak_reset_inputs.triggered.connect(self.reset_inputs)
-        self.action_peak_reset_data = QtGui.QAction(QtGui.QIcon("://icons/Broom.svg"), "Reset Peaks", self)
-        self.action_peak_reset_data.triggered.connect(self.clear_peaks)
+        self.action_clear_peaks = QtGui.QAction(icon("Eraser"), "Clear Peaks", self)
+        self.action_clear_peaks.triggered.connect(self.clear_peaks)
 
-    def _setup_widgets(self) -> None:
-        # Signal Filter
-        self.ui.sf_pipeline.setAllowNone(True)
-        self.ui.sf_pipeline.set_enum_class(PreprocessPipeline, doc_data=enum_doc)
-        self.ui.sf_pipeline.currentIndexChanged.connect(self._on_pipeline_changed)
-        self.ui.sf_pipeline.setProperty("defaultValue", 1)
-        self.ui.sf_pipeline.set_current_enum(PreprocessPipeline.PPG_Elgendi)
+        self.action_reset_data = QtGui.QAction(icon("Broom"), "Reset Signal", self)
+        self.action_reset_data.triggered.connect(self.reset_data)
 
-        self.ui.sf_method.setAllowNone(True)
-        self.ui.sf_method.set_enum_class(FilterMethod, doc_data=enum_doc)
-        self.ui.sf_method.currentIndexChanged.connect(self._on_filter_method_changed)
-
-        _setup_spinbox(self.ui.sf_lower_cutoff, 0, 100_000, 0.1, 0.5, 1)
-        _setup_spinbox(self.ui.sf_upper_cutoff, 0, 100_000, 0.1, 8.0, 1)
-        _setup_spinbox(self.ui.sf_order, 1, 10, 1, 3, 0)
-        _setup_spinbox(self.ui.sf_window_size, 5, 1_000_000, 10, 100, 0)
-        _setup_spinbox(self.ui.sf_powerline, 0, 100_000, 0.1, 50.0, 1)
-
-        sf_tb = QtWidgets.QToolBar("sf_command_bar")
-        sf_tb.setIconSize(QtCore.QSize(16, 16))
-        sf_tb.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        sf_tb.addActions([self.action_sf_run, self.action_sf_reset_inputs, self.action_sf_reset_data])
-
-        sf_tb_l = QtWidgets.QVBoxLayout()
-        sf_tb_l.setContentsMargins(0, 0, 0, 0)
-        sf_tb_l.setSpacing(0)
-        sf_tb_l.addWidget(sf_tb)
-        self.ui.sf_command_bar.setLayout(sf_tb_l)
-
-        # Standardization
-        self.ui.std_method.setAllowNone(True)
-        self.ui.std_method.set_enum_class(StandardizationMethod, doc_data=enum_doc)
-        self.ui.std_method.currentIndexChanged.connect(self._on_std_method_changed)
-
-        self.ui.std_rolling_window.setChecked(False)
-        self.ui.std_rolling_window.setProperty("defaultValue", False)
-        self.ui.std_rolling_window.toggled.connect(self._on_rolling_window_toggled)
-        _setup_spinbox(self.ui.std_window_size, 5, 999_999, 2, 100, 0)
-
-        # Peak Detection
-        self.ui.peak_method.set_enum_class(PeakDetectionAlgorithm, doc_data=enum_doc)
-        self.ui.peak_method.currentIndexChanged.connect(self._on_peak_method_changed)
-
-        self.ui.peak_xqrs_direction.set_enum_class(WFDBPeakDirection, doc_data=enum_doc)
-        _setup_spinbox(self.ui.peak_xqrs_radius, 5, 99_999, 1, 90, 0)
-        _setup_spinbox(self.ui.peak_xqrs_min_dist, 0, 100_000, 1, 10, 0)
-
-        _setup_spinbox(self.ui.peak_ppg_elgendi_peakwindow, 0.05, 5.0, 0.001, 0.111, 3)
-        _setup_spinbox(self.ui.peak_ppg_elgendi_beatwindow, 0.1, 5.0, 0.001, 0.667, 3)
-        _setup_spinbox(self.ui.peak_ppg_elgendi_beatoffset, 0.0, 1.0, 0.01, 0.02, 2)
-        _setup_spinbox(self.ui.peak_ppg_elgendi_mindelay, 0.0, 10.0, 0.01, 0.3, 2)
-
-        # The radius defaults are replaced with half the sampling rate once a file is loaded (`SVApp.read_data`).
-        _setup_spinbox(self.ui.peak_localmax_radius, 1, 10_000, 10, 111, 0)
-        _setup_spinbox(self.ui.peak_localmin_radius, 1, 10_000, 10, 111, 0)
-
-        _setup_spinbox(self.ui.peak_ecg_nk_smoothwindow, 0.01, 10.0, 0.01, 0.01, 2)
-        _setup_spinbox(self.ui.peak_ecg_nk_avgwindow, 0.01, 10.0, 0.01, 0.75, 2)
-        _setup_spinbox(self.ui.peak_ecg_nk_gradthreshweight, 0.1, 10.0, 0.1, 1.5, 1)
-        _setup_spinbox(self.ui.peak_ecg_nk_minlenweight, 0.01, 10.0, 0.01, 0.3, 2)
-        _setup_spinbox(self.ui.peak_ecg_nk_mindelay, 0.01, 10.0, 0.01, 0.3, 2)
-
-        _setup_spinbox(self.ui.peak_ecg_gamboa_tol, 0.001, 0.01, 0.001, 0.002, 3)
-
-        _setup_spinbox(self.ui.peak_ecg_emrich_window_seconds, 1.0, 100.0, 0.1, 2.0, 1)
-        _setup_spinbox(self.ui.peak_ecg_emrich_window_overlap, 0.01, 1.0, 0.01, 0.5, 2)
-        self.ui.peak_ecg_emrich_accelerated.setChecked(True)
-        self.ui.peak_ecg_emrich_accelerated.setProperty("defaultValue", True)
-
-        _setup_spinbox(self.ui.peak_ecg_promac_threshold, 0.0, 1.0, 0.01, 0.33, 2)
-        _setup_spinbox(self.ui.peak_ecg_promac_gaussian_sd, 0.0, 100_000, 1, 100, 0)
-
-        peak_tb = QtWidgets.QToolBar("peak_command_bar")
-        peak_tb.setIconSize(QtCore.QSize(16, 16))
-        peak_tb.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        peak_tb.addActions(
-            [
-                self.action_peak_run,
-                self.action_peak_reset_inputs,
-                self.action_peak_reset_data,
-            ]
+        self.ui.cb_processing.addActions(
+            [self.action_run, self.action_update_rate, self.action_clear_peaks, self.action_reset_data]
         )
 
-        peak_tb_l = QtWidgets.QVBoxLayout()
-        peak_tb_l.setContentsMargins(0, 0, 0, 0)
-        peak_tb_l.setSpacing(0)
-        peak_tb_l.addWidget(peak_tb)
-        self.ui.peak_command_bar.setLayout(peak_tb_l)
+        self.action_duplicate_configuration = QtGui.QAction(icon("Copy"), "Duplicate", self)
+        self.action_duplicate_configuration.triggered.connect(self.duplicate_configuration)
 
-        # Rate Calculation
-        self.ui.rate_handle_incomplete.set_enum_class(IncompleteWindowMethod, doc_data=enum_doc)
-        _setup_spinbox(self.ui.rate_period, 1, 10_000, 1, 60, 0)
-        _setup_spinbox(self.ui.rate_every, 1, 600, 1, 10, 0)
-        self.ui.rate_period.valueChanged.connect(self._emit_rate_params)
-        self.ui.rate_every.valueChanged.connect(self._emit_rate_params)
-        self.ui.rate_handle_incomplete.sig_current_enum_changed.connect(self._emit_rate_params)
+        self.action_delete_configuration = QtGui.QAction(icon("Delete"), "Delete...", self)
+        self.action_delete_configuration.triggered.connect(self.delete_configuration)
 
-        # Last: the help texts read the ranges and defaults set above.
+        self.action_import_configuration = QtGui.QAction(icon("ArrowImport"), "Import...", self)
+        self.action_import_configuration.triggered.connect(lambda: self.import_configuration())
+
+        self.action_export_configuration = QtGui.QAction(icon("ArrowExportUp"), "Export...", self)
+        self.action_export_configuration.triggered.connect(lambda: self.export_configuration())
+
+        menu = QtWidgets.QMenu(self.ui.btn_manage_configurations)
+        menu.setToolTipsVisible(True)
+        menu.addActions([self.action_duplicate_configuration, self.action_delete_configuration])
+        menu.addSeparator()
+        menu.addActions([self.action_import_configuration, self.action_export_configuration])
+        self.ui.btn_manage_configurations.setMenu(menu)
+
+    def _setup_widgets(self) -> None:
+        self.ui.btn_edit_configuration.clicked.connect(self.edit_configuration)
+        self.ui.combo_configuration.currentIndexChanged.connect(self._on_configuration_changed)
+
+        # Before the dropdown is filled: the help texts read the ranges and defaults the dialog set, and filling the
+        # dropdown appends the summary of the selected configuration to the tooltip set here.
         self.refresh_help_texts()
+        self._reload_configurations(select=Config.internal.last_configuration_id)
 
     def refresh_help_texts(self) -> None:
         """Re-applies tooltips and What's This texts. Call after a `defaultValue` property was changed."""
         apply_help_texts(self)
+        self._configuration_tooltip = self.ui.combo_configuration.toolTip()
+        self._refresh_configuration_tooltip()
 
-    @QtCore.Slot()
-    @QtCore.Slot(object)
-    def _emit_rate_params(self, _value: object = None) -> None:
-        self.sig_rate_params_changed.emit(self.get_rate_params())
+    def set_default_search_radius(self, samples: int) -> None:
+        """
+        Makes `samples` the default of the local-extrema radius inputs and the merge distance and updates their
+        tooltips.
+        """
+        self.dialog.set_default_search_radius(samples)
+        self.refresh_help_texts()  # the tooltips quote the default
+
+    # --- The dropdown ------------------------------------------------------------------------------------------------
+
+    def _reload_configurations(self, select: str | None = None) -> None:
+        """
+        Fills the dropdown from the store: templates, a separator, the user's configurations.
+
+        Selects the configuration with id `select`, else keeps the current selection, else falls back to the first
+        template.
+        """
+        combo = self.ui.combo_configuration
+        wanted = select or combo.currentData()
+        tooltip_role = QtCore.Qt.ItemDataRole.ToolTipRole
+
+        combo.blockSignals(True)
+        combo.clear()
+        lock = QtGui.QIcon.fromTheme("LockClosed")
+        for template in self.store.templates:
+            combo.addItem(lock, template.name, template.id)
+            combo.setItemData(combo.count() - 1, self._describe(template), tooltip_role)
+        user_configs = self.store.user_configs
+        if user_configs:
+            combo.insertSeparator(combo.count())
+        for config in user_configs:
+            combo.addItem(config.name, config.id)
+            combo.setItemData(combo.count() - 1, self._describe(config), tooltip_role)
+
+        index = combo.findData(wanted) if wanted else -1
+        if index < 0:
+            index = max(combo.findData(DEFAULT_CONFIG_ID), 0)
+        combo.setCurrentIndex(index)
+        combo.blockSignals(False)
+        self._on_configuration_changed(index)
+
+    @staticmethod
+    def _describe(config: ProcessingConfig) -> str:
+        kind = "Built-in template." if config.is_template else ""
+        return " ".join(part for part in (kind, config.description, describe_config(config)) if part)
+
+    @QtCore.Slot(int)
+    def _on_configuration_changed(self, index: int) -> None:
+        config = self.current_config()
+        if Config.internal.last_configuration_id != config.id:
+            Config.internal.last_configuration_id = config.id
+        self.action_delete_configuration.setEnabled(not config.is_template)
+        self._refresh_configuration_tooltip()
+
+    def _refresh_configuration_tooltip(self) -> None:
+        summary = f"<p><b>Selected:</b> {self._describe(self.current_config())}</p>"
+        self.ui.combo_configuration.setToolTip(self._configuration_tooltip + summary)
+
+    def current_config(self) -> ProcessingConfig:
+        """The configuration selected in the dropdown."""
+        config_id = self.ui.combo_configuration.currentData()
+        config = self.store.get(config_id) if isinstance(config_id, str) else None
+        return config if config is not None else self.store.templates[0]
+
+    def select_configuration(self, config_id: str) -> bool:
+        """Selects the configuration with `config_id` in the dropdown. Returns whether the library holds it."""
+        index = self.ui.combo_configuration.findData(config_id)
+        if index < 0:
+            return False
+        self.ui.combo_configuration.setCurrentIndex(index)
+        return True
+
+    # --- Commands ----------------------------------------------------------------------------------------------------
 
     @QtCore.Slot()
     def reset_data(self) -> None:
@@ -265,246 +217,216 @@ class ParameterInputs(QtWidgets.QWidget):
 
     @QtCore.Slot()
     def clear_peaks(self) -> None:
-        """Asks for all peaks to be removed ("Reset Peaks")."""
+        """Asks for all peaks to be removed ("Clear Peaks")."""
         self.sig_clear_peaks.emit()
 
     @QtCore.Slot()
-    def reset_inputs(self) -> None:
-        """
-        Restores the defaults of the tab whose "Restore Defaults" action sent the signal.
+    def run(self) -> None:
+        """ "Run": emits the selected configuration."""
+        self.sig_run.emit(self.current_config())
 
-        For the peak tab only the inputs of the currently shown method page are reset.
-        """
-        sender = self.sender()
-        if sender is self.action_peak_reset_inputs:
-            current_page = self.ui.stacked_widget_peak.currentWidget()
-            if current_page is not None:
-                for c in current_page.children():
-                    _restore_default(c)
-        elif sender is self.action_sf_reset_inputs:
-            for c in self.sf_widgets + self.std_widgets + [self.ui.sf_pipeline, self.ui.sf_method, self.ui.std_method]:
-                _restore_default(c)
+    @QtCore.Slot()
+    def update_rate(self) -> None:
+        """ "Update Rate": emits the rate settings of the selected configuration."""
+        self.sig_update_rate.emit(self.current_config().rate)
+
+    def get_peak_detection_request(self) -> PeakDetectionRequest:
+        """The detection steps of the selected configuration (used by Find Peaks in Selection)."""
+        return self.current_config().detection
+
+    # --- Editing -----------------------------------------------------------------------------------------------------
+
+    @QtCore.Slot()
+    def edit_configuration(self) -> None:
+        """The edit button: opens the selected configuration in the editor."""
+        self.dialog.open_config(self.current_config())
 
     @QtCore.Slot(bool)
-    def _on_rolling_window_toggled(self, checked: bool) -> None:
-        self.ui.std_window_size.setEnabled(checked)
-
-    @QtCore.Slot(int)
-    def _on_pipeline_changed(self, index: int) -> None:
-        # A pipeline replaces the custom steps (see `ProcessingRequest`), so their inputs are disabled meanwhile.
-        pipeline: PreprocessPipeline | None = self.ui.sf_pipeline.current_enum()
-        if pipeline is None:
-            self.ui.sf_method.setEnabled(True)
-            self.ui.std_method.setEnabled(True)
+    def _on_commit_requested(self, run: bool) -> None:
+        """OK (`run=False`) or Run (`run=True`) in the editor: save, then close the editor or run and keep it open."""
+        saved = self._save_dialog_config()
+        if saved is None:
+            return  # nothing was saved and the editor stays open with the user's edits
+        self._reload_configurations(select=saved.id)
+        if run:
+            # The saved state is the new baseline of the editor, so Cancel only takes back what is edited after it.
+            self.dialog.set_config(saved)
+            self.sig_run.emit(saved)
         else:
-            self.ui.sf_method.setCurrentIndex(0)
-            self.ui.std_method.setCurrentIndex(0)
-            self.ui.sf_method.setEnabled(False)
-            self.ui.std_method.setEnabled(False)
+            self.dialog.close_committed()
 
-    @QtCore.Slot(int)
-    def _on_filter_method_changed(self, index: int) -> None:
+    def _save_dialog_config(self) -> ProcessingConfig | None:
         """
-        Enables the filter parameters the selected method uses, mirroring `neurokit2.signal_filter`.
+        Stores what the editor shows and returns the stored configuration, or `None` when nothing could be stored.
 
-        The `FilterMethod` member descriptions and the user guide state the same mapping; change all three together.
+        - Nothing was changed: nothing is written and the configuration the editor was opened with is returned.
+        - A user configuration: overwritten under its id.
+        - A template: the user is asked for a name and a new configuration with that name is created; the template
+          itself never changes. Cancelling the prompt returns `None`.
+
+        An empty or taken name is reported in a message box and returns `None`.
         """
-        filter_method: FilterMethod | None = self.ui.sf_method.current_enum()
-        if filter_method is None:
-            for widget in self.sf_widgets:
-                widget.setEnabled(False)
-                _restore_default(widget)
-            return
-
-        uses_cutoffs = filter_method in {
-            FilterMethod.Butterworth,
-            FilterMethod.ButterworthLegacy,
-            FilterMethod.ButterworthZI,
-            FilterMethod.Bessel,
-            FilterMethod.FIR,
-        }
-        uses_order = filter_method in {
-            FilterMethod.Butterworth,
-            FilterMethod.ButterworthLegacy,
-            FilterMethod.ButterworthZI,
-            FilterMethod.Bessel,
-            FilterMethod.SavGol,
-        }
-        uses_window = filter_method in {FilterMethod.SavGol, FilterMethod.FIR}
-        uses_powerline = filter_method == FilterMethod.Powerline
-
-        self.ui.sf_lower_cutoff.setEnabled(uses_cutoffs)
-        self.ui.sf_upper_cutoff.setEnabled(uses_cutoffs)
-        self.ui.sf_order.setEnabled(uses_order)
-        self.ui.sf_window_size.setEnabled(uses_window)
-        self.ui.sf_powerline.setEnabled(uses_powerline)
-
-    @QtCore.Slot(int)
-    def _on_std_method_changed(self, index: int) -> None:
-        std_method: StandardizationMethod | None = self.ui.std_method.current_enum()
-        if std_method is None:
-            for widget in self.std_widgets:
-                widget.setEnabled(False)
-                _restore_default(widget)
-        elif std_method == StandardizationMethod.ZScore:
-            self.ui.std_rolling_window.setEnabled(True)
-        else:
-            # Windowed MAD scaling is not supported (`signal_processing.standardize_signal`).
-            self.ui.std_rolling_window.setChecked(False)
-            self.ui.std_rolling_window.setEnabled(False)
-
-    @QtCore.Slot()
-    def run_processing(self) -> None:
-        """Collects the selected processing steps into one `ProcessingRequest` and emits it."""
-        pipeline: PreprocessPipeline | None = self.ui.sf_pipeline.current_enum()
-        if pipeline is not None:
-            self.sig_run_processing.emit(ProcessingRequest(pipeline=pipeline))
-            return
-
-        sf_method: FilterMethod | None = self.ui.sf_method.current_enum()
-        std_method: StandardizationMethod | None = self.ui.std_method.current_enum()
-        self.sig_run_processing.emit(
-            ProcessingRequest(
-                filter=self.get_filter_params(sf_method) if sf_method is not None else None,
-                standardize=self.get_std_params(std_method) if std_method is not None else None,
+        base = self.dialog.base_config
+        if not self.dialog.is_modified():
+            return base
+        edited = self.dialog.get_config()
+        if base.is_template:
+            name = self._ask_new_name(self.store.unique_name(f"{base.name}{CUSTOM_NAME_SUFFIX}"))
+            if name is None:
+                return None
+            # The template's description says what the template does, which no longer holds for the changed copy.
+            edited = attrs.evolve(
+                base.derive(name),
+                description="",
+                filters=edited.filters,
+                standardization=edited.standardization,
+                detection=edited.detection,
+                rate=edited.rate,
             )
-        )
-
-    def get_filter_params(self, sf_method: FilterMethod) -> SignalFilterKwargs:
-        """
-        The custom filter inputs as keyword arguments for `signal_processing.filter_signal`.
-
-        A window size at the spin box minimum is sent as `"default"`, which lets neurokit2 pick its own window.
-        Cutoffs of 0 are sent as given; `filter_signal` turns them into `None` (no cutoff on that side).
-        """
-        window = self.ui.sf_window_size
-        if window.value() == window.minimum():
-            window_size = "default"
-        else:
-            window_size = window.intValue()
-        return {
-            "lowcut": self.ui.sf_lower_cutoff.floatValue(),
-            "highcut": self.ui.sf_upper_cutoff.floatValue(),
-            "method": sf_method,
-            "order": self.ui.sf_order.intValue(),
-            "window_size": window_size,
-            "powerline": self.ui.sf_powerline.floatValue(),
-        }
-
-    def get_std_params(self, std_method: StandardizationMethod) -> SignalStandardizeKwargs:
-        """The standardization inputs as keyword arguments for `Section.standardize_signal`."""
-        return {
-            "method": std_method,
-            "robust": std_method == StandardizationMethod.ZScoreRobust,
-            "window_size": self.ui.std_window_size.intValue() if self.ui.std_rolling_window.isChecked() else None,
-        }
-
-    @QtCore.Slot()
-    def run_peak_detection(self) -> None:
-        """Emits a `PeakDetectionRequest` for the selected method; nothing happens when no method is selected."""
-        request = self.get_peak_detection_request()
-        if request is not None:
-            self.sig_run_peak_detection.emit(request)
-
-    def get_peak_detection_request(self) -> PeakDetectionRequest | None:
-        """The currently selected peak detection method and its parameters, or `None` if no method is selected."""
-        peak_method: PeakDetectionAlgorithm | None = self.ui.peak_method.current_enum()
-        if peak_method is None:
+        try:
+            return self.store.save(edited)
+        except (ValueError, OSError) as e:
+            self._show_message("Save Configuration", f"The configuration was not saved.\n\n{e}")
             return None
-        return PeakDetectionRequest(method=peak_method, params=self.get_peak_detection_params(peak_method))
 
-    @QtCore.Slot(int)
-    def _on_peak_method_changed(self, index: int) -> None:
-        """Shows the parameter page of the selected method; methods without parameters share a placeholder page."""
-        peak_method: PeakDetectionAlgorithm | None = self.ui.peak_method.current_enum()
-        if peak_method == PeakDetectionAlgorithm.PPG_Elgendi:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_ppg_elgendi)
-        elif peak_method == PeakDetectionAlgorithm.ECG_NeuroKit:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_ecg_nk)
-        elif peak_method == PeakDetectionAlgorithm.ECG_Promac:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_ecg_promac)
-        elif peak_method == PeakDetectionAlgorithm.ECG_Emrich_2023:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_ecg_emrich)
-        elif peak_method == PeakDetectionAlgorithm.ECG_Gamboa_2008:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_ecg_gamboa)
-        elif peak_method == PeakDetectionAlgorithm.LocalMaxima:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_localmax)
-        elif peak_method == PeakDetectionAlgorithm.LocalMinima:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_localmin)
-        elif peak_method == PeakDetectionAlgorithm.ECG_XQRS:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_xqrs)
-        else:
-            self.ui.stacked_widget_peak.setCurrentWidget(self.ui.page_peak_no_params)
+    # --- Library actions ---------------------------------------------------------------------------------------------
 
-    def get_peak_detection_params(self, method: PeakDetectionAlgorithm) -> PeakDetectionAlgorithmParameters | None:
+    @QtCore.Slot()
+    def duplicate_configuration(self) -> None:
+        """Stores a copy of the selected configuration (template or not) and selects it."""
+        try:
+            copy = self.store.duplicate(self.current_config().id)
+        except OSError as e:
+            self._show_message("Duplicate Configuration", f"The copy was not saved.\n\n{e}")
+            return
+        self._reload_configurations(select=copy.id)
+
+    @QtCore.Slot()
+    def delete_configuration(self) -> None:
+        """Deletes the selected user configuration after a confirmation. Templates cannot be deleted."""
+        config = self.current_config()
+        if config.is_template:
+            return
+        if not self._confirm(
+            "Delete Configuration",
+            f"Delete the configuration '{config.name}'?\n\n"
+            "Sections that were processed with it keep their signal, peaks and their own record of it.",
+        ):
+            return
+        self.store.delete(config.id)
+        self._reload_configurations(select=config.based_on or DEFAULT_CONFIG_ID)
+
+    def import_configuration(self, path: Path | str | None = None) -> list[ProcessingConfig]:
         """
-        The parameter inputs of `method` as the typed dictionary `peak_detection.find_peaks` expects.
+        Adds the configuration in the file at `path` (asked for when `None`) to the library and selects it. From a
+        project file (`.svproj`) every distinct configuration of its sections is taken.
 
-        `None` for methods without adjustable parameters. The local-extrema methods use the radius both as search
-        radius and as minimum peak distance.
+        Each configuration goes through the compatibility check first. Errors are shown and nothing is imported. Warnings are
+        shown with the question whether to import the adjusted configuration. An import never replaces an existing
+        configuration: a taken name gets a counter. Returns what was imported.
         """
-        peak_params = None
-        if method == PeakDetectionAlgorithm.PPG_Elgendi:
-            peak_params = PeaksPPGElgendi(
-                peakwindow=self.ui.peak_ppg_elgendi_peakwindow.floatValue(),
-                beatwindow=self.ui.peak_ppg_elgendi_beatwindow.floatValue(),
-                beatoffset=self.ui.peak_ppg_elgendi_beatoffset.floatValue(),
-                mindelay=self.ui.peak_ppg_elgendi_mindelay.floatValue(),
-            )
-        elif method == PeakDetectionAlgorithm.ECG_NeuroKit:
-            peak_params = PeaksECGNeuroKit(
-                smoothwindow=self.ui.peak_ecg_nk_smoothwindow.floatValue(),
-                avgwindow=self.ui.peak_ecg_nk_avgwindow.floatValue(),
-                gradthreshweight=self.ui.peak_ecg_nk_gradthreshweight.floatValue(),
-                minlenweight=self.ui.peak_ecg_nk_minlenweight.floatValue(),
-                mindelay=self.ui.peak_ecg_nk_mindelay.floatValue(),
-            )
-        elif method == PeakDetectionAlgorithm.ECG_Promac:
-            peak_params = PeaksECGPromac(
-                threshold=self.ui.peak_ecg_promac_threshold.floatValue(),
-                gaussian_sd=self.ui.peak_ecg_promac_gaussian_sd.intValue(),
-            )
-        elif method == PeakDetectionAlgorithm.ECG_Gamboa_2008:
-            peak_params = PeaksECGGamboa(tol=self.ui.peak_ecg_gamboa_tol.floatValue())
-        elif method == PeakDetectionAlgorithm.ECG_Emrich_2023:
-            peak_params = PeaksECGEmrich(
-                window_seconds=self.ui.peak_ecg_emrich_window_seconds.floatValue(),
-                window_overlap=self.ui.peak_ecg_emrich_window_overlap.floatValue(),
-                accelerated=self.ui.peak_ecg_emrich_accelerated.isChecked(),
-            )
-        elif method == PeakDetectionAlgorithm.LocalMaxima:
-            radius = min_distance = self.ui.peak_localmax_radius.intValue()
-            peak_params = PeaksLocalMaxima(
-                search_radius=radius,
-                min_distance=min_distance,
-            )
+        if path is None:
+            path = self._ask_import_path()
+            if path is None:
+                return []
+        path = Path(path)
 
-        elif method == PeakDetectionAlgorithm.LocalMinima:
-            radius = min_distance = self.ui.peak_localmin_radius.intValue()
-            peak_params = PeaksLocalMinima(
-                search_radius=radius,
-                min_distance=min_distance,
-            )
+        imported: list[ProcessingConfig] = []
+        for label, result in self._read_import_file(path):
+            config = result.config
+            if config is None or has_errors(result.issues):
+                self._show_report(
+                    "Import Configuration",
+                    f"'{label}' cannot be used by this version of Signal Viewer and was not imported.",
+                    result.issues,
+                    ask=False,
+                )
+                continue
+            notable = [issue for issue in result.issues if issue.severity != "info"]
+            if notable and not self._show_report(
+                "Import Configuration",
+                f"'{label}' does not match this version of Signal Viewer exactly and was adjusted as listed below. "
+                "Import the adjusted configuration?",
+                result.issues,
+                ask=True,
+            ):
+                continue
+            imported.append(self.store.add_imported(config))
 
-        elif method == PeakDetectionAlgorithm.ECG_XQRS:
-            peak_dir: WFDBPeakDirection | None = self.ui.peak_xqrs_direction.current_enum()
-            if peak_dir is None:
-                peak_dir = WFDBPeakDirection.Up
-            peak_params = PeaksECGXQRS(
-                search_radius=self.ui.peak_xqrs_radius.intValue(),
-                peak_dir=peak_dir,
-                min_peak_distance=self.ui.peak_xqrs_min_dist.intValue(),
-            )
+        if imported:
+            self._reload_configurations(select=imported[-1].id)
+            logger.info("Imported configuration(s): " + ", ".join(f"'{config.name}'" for config in imported))
+        return imported
 
-        return peak_params
+    def _read_import_file(self, path: Path) -> list[tuple[str, ConfigReadResult]]:
+        """The configurations a file holds, each with the name to report it under."""
+        if path.suffix.lower() == PROJECT_SUFFIX:
+            return read_project_configurations(path)
+        return [(path.name, self.store.read_file(path))]
 
-    def get_rate_params(self) -> RollingRateKwargs:
-        """The rate tab inputs as keyword arguments for `section.compute_rate_rolling`."""
-        return RollingRateKwargs(
-            sec_new_window_every=self.ui.rate_every.intValue(),
-            sec_window_length=self.ui.rate_period.intValue(),
-            incomplete_window_method=IncompleteWindowMethod(self.ui.rate_handle_incomplete.currentData()),
+    def export_configuration(self, path: Path | str | None = None) -> Path | None:
+        """Writes the selected configuration to `path` (asked for when `None`). Returns the path written."""
+        config = self.current_config()
+        if path is None:
+            path = self._ask_export_path(f"{slugify(config.name)}.json")
+            if path is None:
+                return None
+        path = Path(path)
+        try:
+            self.store.export(config.id, path)
+        except OSError as e:
+            self._show_message("Export Configuration", f"The configuration was not written.\n\n{e}")
+            return None
+        logger.info(f"Exported configuration '{config.name}' to {path}")
+        return path
+
+    # --- Prompts -----------------------------------------------------------------------------------------------------
+    # One method per kind of prompt, so the tests can answer them without a modal dialog.
+
+    def _ask_new_name(self, proposal: str) -> str | None:
+        name, accepted = QtWidgets.QInputDialog.getText(
+            self.dialog,
+            "Save as New Configuration",
+            "Templates cannot be changed. Name of the new configuration:",
+            text=proposal,
         )
+        name = name.strip()
+        return name if accepted and name else None
+
+    def _ask_import_path(self) -> Path | None:
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Import Configuration", Config.internal.last_input_dir, IMPORT_FILE_FILTER
+        )
+        return Path(path) if path else None
+
+    def _ask_export_path(self, file_name: str) -> Path | None:
+        start = str(Path(Config.internal.last_output_dir) / file_name)
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export Configuration", start, EXPORT_FILE_FILTER)
+        return Path(path) if path else None
+
+    def _confirm(self, title: str, text: str) -> bool:
+        buttons = QtWidgets.QMessageBox.StandardButton
+        answer = QtWidgets.QMessageBox.question(self, title, text, buttons.Yes | buttons.Cancel, buttons.Cancel)
+        return answer == buttons.Yes
+
+    def _show_message(self, title: str, text: str) -> None:
+        parent = self.dialog if self.dialog.isVisible() else self
+        QtWidgets.QMessageBox.warning(parent, title, text)
+
+    def _show_report(self, title: str, text: str, issues: tuple[Issue, ...], *, ask: bool) -> bool:
+        """Shows the findings of a compatibility check. With `ask`, returns whether the user chose to go on."""
+        buttons = QtWidgets.QMessageBox.StandardButton
+        box = QtWidgets.QMessageBox(self)
+        box.setWindowTitle(title)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Question if ask else QtWidgets.QMessageBox.Icon.Critical)
+        box.setText(text)
+        box.setInformativeText(format_issues(issues))
+        if ask:
+            box.setStandardButtons(buttons.Yes | buttons.Cancel)
+            box.setDefaultButton(buttons.Cancel)
+        else:
+            box.setStandardButtons(buttons.Ok)
+        return box.exec() == buttons.Yes
 
 
 class InputsDock(QtWidgets.QDockWidget):
@@ -517,8 +439,8 @@ class InputsDock(QtWidgets.QDockWidget):
         super().__init__("Parameter Inputs", parent=parent)
         self.setObjectName("DockWidgetParameterInputs")
         self.setAllowedAreas(QtCore.Qt.DockWidgetArea.AllDockWidgetAreas)
-        self.setWindowIcon(QtGui.QIcon("://icons/Options.svg"))
-        self.toggleViewAction().setIcon(QtGui.QIcon("://icons/Options.svg"))
+        self.setWindowIcon(QtGui.QIcon.fromTheme("Options"))
+        self.toggleViewAction().setIcon(QtGui.QIcon.fromTheme("Options"))
         self.toggleViewAction().setToolTip("Show or hide the Parameter Inputs dock")
 
         self.ui = ParameterInputs()

@@ -21,12 +21,15 @@ of all sections are exported to one Excel workbook for analysis elsewhere.</p>
         the signal column; optionally pick an info column such as temperature.</li>
     <li><a href="user_guide/sections.html">Create a section</a> covering the stretch of the recording you want to
         analyse. The whole file is the base section; sections are slices of it.</li>
-    <li><a href="user_guide/preprocessing.html">Preprocess the signal</a> of the section with a ready-made pipeline or
-        your own filter.</li>
-    <li><a href="user_guide/peak_detection.html">Detect the peaks</a> with one of the detection methods and fix single
+    <li><a href="user_guide/configurations.html">Choose a configuration and press Run.</a> The signal of the
+        section is preprocessed and its peaks are detected in one step. Three templates are built in; change one
+        to make a configuration of your own.</li>
+    <li><a href="user_guide/peak_detection.html">Adjust the detection</a> until the peaks fit, and fix single
         peaks by clicking on the plot.</li>
     <li><a href="user_guide/results.html">Lock the section and export the results.</a> Locking computes the rate per
         window; the export writes every locked section of every channel.</li>
+    <li><a href="user_guide/projects.html">Save the project.</a> One file keeps the data, the sections, the peaks
+        with your manual edits, the configurations and the results, to continue later or to pass on.</li>
 </ol>
 
 <h2>Help inside the application</h2>
@@ -46,9 +49,12 @@ of all sections are exported to one Excel workbook for analysis elsewhere.</p>
 <ul>
     <li><a href="user_guide/getting_started.html">Getting started</a>: open, configure and load a file.</li>
     <li><a href="user_guide/sections.html">Working with sections</a>: create, switch, lock, remove; channels.</li>
-    <li><a href="user_guide/preprocessing.html">Preprocessing the signal</a>: pipelines, filters, standardization.</li>
+    <li><a href="user_guide/configurations.html">Configurations</a>: templates, your own configurations, export and
+        import.</li>
+    <li><a href="user_guide/preprocessing.html">Preprocessing the signal</a>: filter steps, standardization.</li>
     <li><a href="user_guide/peak_detection.html">Detecting and editing peaks</a>: methods, plot navigation, manual edits.</li>
     <li><a href="user_guide/results.html">Results and export</a>: rate calculation, tables, plot, Excel export.</li>
+    <li><a href="user_guide/projects.html">Projects</a>: save and open an analysis, export its parts.</li>
 </ul>
 
 <h3>Reference</h3>
@@ -63,6 +69,8 @@ of all sections are exported to one Excel workbook for analysis elsewhere.</p>
         <a href="reference/dialog_metadata.html">File Metadata dialog</a></li>
     <li><a href="reference/settings.html">Settings</a></li>
     <li><a href="reference/file_formats.html">File formats</a>: what can be read, what is written</li>
+    <li><a href="reference/configuration_file.html">Configuration file</a> and
+        <a href="reference/project_file.html">Project file</a>: every field, the compatibility check</li>
     <li><a href="reference/command_line.html">Command line flags</a></li>
 </ul>
 
