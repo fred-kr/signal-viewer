@@ -22,7 +22,7 @@ dependencies = [
     "pywavelets>=1.10.0",
     "scipy>=1.18.1",
     "tables>=3.11.1",
-    "wfdb>=5.15.0",
+    "wfdb>=5.17.0",
     "scikit-learn>=1.9.1",
     "neurokit2>=0.3.0",
     "pyqtgraph",
@@ -40,7 +40,7 @@ dev = [
     "pytest>=9.2.0",
     "qtconsole>=5.7.2",  # Jupyter console in the View menu when DEV=1
     "scipy-stubs>=1.18.1.1",
-    "ty>=1.0.0",
+    "ty>=1.1.0",
 ]
 
 [project.scripts]
