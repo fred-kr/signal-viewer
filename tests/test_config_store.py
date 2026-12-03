@@ -150,7 +150,7 @@ def test_a_broken_file_is_skipped_reported_and_left_on_disk(store: ConfigStore) 
     broken = store.directory / "broken.json"
     broken.write_text("{ not json", encoding="utf-8")
     outdated = config_to_dict(user_config("Outdated"))
-    outdated["peak_detection"]["method"] = "removed_detector"
+    outdated["peak_detection"]["steps"][0]["method"] = "removed_detector"
     (store.directory / "outdated.json").write_text(json.dumps(outdated), encoding="utf-8")
 
     restarted = ConfigStore(store.directory)

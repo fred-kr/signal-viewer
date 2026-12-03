@@ -710,13 +710,13 @@ class DataController(QtCore.QObject):
         if section.is_locked:
             logger.warning(f"{section.section_id.pretty_name()} was locked while detection ran; result discarded.")
             return
-        section.set_detected_peaks(result.peaks, result.request.method, result.request.params)
+        section.set_detected_peaks(result.peaks, result.request.steps)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
 
     def detect_peaks_in_range(self, start: int, stop: int, request: PeakDetectionRequest) -> None:
-        """Runs peak detection on section indices `[start, stop]` and adds the result to the existing peaks."""
+        """Runs the detection steps on section indices `[start, stop]` and adds the result to the existing peaks."""
         section = self.active_section
-        section.detect_peaks_in_range(start, stop, request.method, request.params)
+        section.detect_peaks_in_range(start, stop, request.steps)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
 
     @QtCore.Slot(str, object)

@@ -13,7 +13,7 @@ from PySide6 import QtWidgets
 from pyside_widgets import DecimalSpinBox, EnumComboBox
 
 from signal_viewer import enum_defs
-from signal_viewer.enum_defs import DocumentedStrEnum, PeakDetectionAlgorithm
+from signal_viewer.enum_defs import DocumentedStrEnum, PeakDetectionAlgorithm, PeakRefinementMethod
 from signal_viewer.help_texts import HELP_TEXTS, PARAMETER_REFERENCE_PAGE, anchor_for, enum_doc, find_help_target
 from signal_viewer.sv_site import DOCDIR
 from signal_viewer.sv_widgets.dock_param_inputs import ParameterInputs
@@ -99,6 +99,28 @@ def test_combo_box_tooltip_follows_selection(inputs: ParameterInputs) -> None:
     assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) in combo.toolTip()
     combo.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
     assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.toolTip()
+
+
+def test_step_method_tooltip_describes_the_selected_refinement(inputs: ParameterInputs) -> None:
+    """The same dropdown offers detectors for the first step and refinements for the others."""
+    dialog = inputs.dialog
+    combo = dialog.ui.peak_method
+    dialog.ui.peak_steps.setCurrentRow(0)
+
+    dialog.add_peak_step()
+    assert enum_doc(PeakRefinementMethod.AmplitudeThreshold) in combo.toolTip()
+    combo.set_current_enum(PeakRefinementMethod.SlopeGate)
+    assert enum_doc(PeakRefinementMethod.SlopeGate) in combo.toolTip()
+
+    dialog.ui.peak_steps.setCurrentRow(0)
+    assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.toolTip()
+    assert enum_doc(PeakRefinementMethod.SlopeGate) not in combo.toolTip()
+
+
+def test_value_inputs_whose_unit_follows_the_method_have_no_fixed_unit() -> None:
+    """The dialog sets their suffix (%, x MAD, none); a unit in the help text would overwrite it."""
+    assert HELP_TEXTS["peak_threshold_value"].unit == ""
+    assert HELP_TEXTS["peak_slope_rise_value"].unit == ""
 
 
 def test_refresh_is_idempotent(inputs: ParameterInputs) -> None:

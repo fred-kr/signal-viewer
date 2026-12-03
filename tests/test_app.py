@@ -29,7 +29,7 @@ from signal_viewer.sv_data.processing_config import TEMPLATE_PPG_ELGENDI, Issue,
 from signal_viewer.sv_data.project_file import read_project
 from signal_viewer.sv_data.section import Section
 from signal_viewer.sv_gui import SVGUI
-from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, RateSettings, UpdatePeaksAction
+from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, PeakStep, RateSettings, UpdatePeaksAction
 
 FS = 100
 N = FS * 20
@@ -78,7 +78,9 @@ def sine_config() -> ProcessingConfig:
     """The PPG band-pass with a detector whose result on the 1 Hz sine is known, and a rate that fits 20 s."""
     return attrs.evolve(
         TEMPLATE_PPG_ELGENDI.derive("Sine"),
-        detection=PeakDetectionRequest(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40)),
+        detection=PeakDetectionRequest.of(
+            PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
+        ),
         rate=RateSettings(window_length=10, step=2),
     )
 

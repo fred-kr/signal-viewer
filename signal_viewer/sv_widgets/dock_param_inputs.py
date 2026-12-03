@@ -137,7 +137,10 @@ class ParameterInputs(QtWidgets.QWidget):
         self._refresh_configuration_tooltip()
 
     def set_default_search_radius(self, samples: int) -> None:
-        """Makes `samples` the value and default of the local-extrema radius inputs and updates their tooltips."""
+        """
+        Makes `samples` the default of the local-extrema radius inputs and the merge distance and updates their
+        tooltips.
+        """
         self.dialog.set_default_search_radius(samples)
         self.refresh_help_texts()  # the tooltips quote the default
 
@@ -228,7 +231,7 @@ class ParameterInputs(QtWidgets.QWidget):
         self.sig_update_rate.emit(self.current_config().rate)
 
     def get_peak_detection_request(self) -> PeakDetectionRequest:
-        """The detection method and parameters of the selected configuration (used by Find Peaks in Selection)."""
+        """The detection steps of the selected configuration (used by Find Peaks in Selection)."""
         return self.current_config().detection
 
     # --- Editing -----------------------------------------------------------------------------------------------------

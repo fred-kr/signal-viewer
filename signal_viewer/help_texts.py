@@ -71,9 +71,22 @@ class HelpText:
 
 _RADIUS = (
     "Half-width of the search window in samples. A sample is a peak when it is the {extreme} value within this many "
-    "samples on either side; peaks closer together than the radius are merged into one. When a file is loaded the "
-    "default is set to half the sampling rate; values between a quarter and three times the sampling rate are "
-    "worth trying, as is running the detection on the unprocessed signal."
+    "samples on either side. Where several neighbouring samples share that value (a flat or clipped {top}), every "
+    "one of them is returned; a Merge close peaks step below the detector turns them into one peak. When a file is "
+    "loaded the default is set to half the sampling rate; values between a quarter and three times the sampling "
+    "rate are worth trying, as is running the detection on the unprocessed signal."
+)
+
+_DIRECTION = (
+    "Which way the peaks point. Up for maxima, the result of every detector except LocalMinima; Down for the "
+    "valleys LocalMinima finds, which mirrors the step: {mirrored}. A new step starts with the direction of the "
+    "detector; changing the detector later does not change the steps already in the list."
+)
+
+_REFERENCE_WINDOW = (
+    "Time span around each peak from which the {reference} is taken, so the limit follows a signal that gets weaker "
+    "or stronger over the recording. 0 uses all peaks of the section. Should be much longer than the longest pause "
+    "between beats; otherwise the noise of a pause becomes its own reference. {used_by}"
 )
 
 HELP_TEXTS: dict[str, HelpText] = {
@@ -92,7 +105,7 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Restore the raw signal of the active section. Every processing step and every peak is removed."
     ),
     "combo_configuration": HelpText(
-        "The processing configuration that Run applies: filter steps, standardization, peak detection method and "
+        "The processing configuration that Run applies: filter steps, standardization, detection steps and "
         "rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
         label="label_configuration",
     ),
@@ -135,7 +148,7 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "btn_restore_defaults": HelpText(
         "Restore the default values of the inputs on the visible tab: the selected filter step and the "
-        "standardization, the shown detection method, or the rate settings. Does not touch the signal or the "
+        "standardization, the selected detection step, or the rate settings. Does not touch the signal or the "
         "peaks, and nothing is saved until OK or Run."
     ),
     # --- Configuration editor: Preprocessing tab -------------------------------------------------------------------
@@ -191,10 +204,26 @@ HELP_TEXTS: dict[str, HelpText] = {
         unit="samples",
     ),
     # --- Configuration editor: Peak detection tab ------------------------------------------------------------------
+    "peak_steps": HelpText(
+        "The detection steps of the configuration. The first step is the peak detector, which finds the candidate "
+        "peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above "
+        "it left, from top to bottom. Select a step to edit it on the right. Find Peaks in Selection (Ctrl+F) runs "
+        "the same steps on the selected stretch of the signal only."
+    ),
+    "peak_add_step": HelpText(
+        "Add an amplitude threshold below the selected step. Choose another refinement with Method on the right."
+    ),
+    "peak_remove_step": HelpText(
+        "Remove the selected refinement step. The detector, the first step, cannot be removed; choose another "
+        "detector with Method instead."
+    ),
+    "peak_move_up": HelpText("Move the selected refinement step up, so it runs earlier. The detector stays first."),
+    "peak_move_down": HelpText("Move the selected refinement step down, so it runs later."),
     "peak_method": HelpText(
-        "Algorithm used to find peaks in the processed signal. The tooltip of each entry describes the method; the "
-        "inputs below change with the selection. Find Peaks in Selection (Ctrl+F) uses the method of the "
-        "configuration selected in the dock.",
+        "Method of the selected detection step. For the first step: the detector that finds the peaks. For every "
+        "other step: the refinement applied to the peaks of the step above. The tooltip of each entry describes the "
+        "method; the inputs below change with the selection. Choosing another method resets the step to the defaults "
+        "of that method.",
         label="detectionMethodLabel",
     ),
     "peak_ppg_elgendi_peakwindow": HelpText(
@@ -216,8 +245,8 @@ HELP_TEXTS: dict[str, HelpText] = {
         "to 200 beats per minute.",
         unit="s",
     ),
-    "peak_localmax_radius": HelpText(_RADIUS.format(extreme="highest"), unit="samples"),
-    "peak_localmin_radius": HelpText(_RADIUS.format(extreme="lowest"), unit="samples"),
+    "peak_localmax_radius": HelpText(_RADIUS.format(extreme="highest", top="top"), unit="samples"),
+    "peak_localmin_radius": HelpText(_RADIUS.format(extreme="lowest", top="bottom"), unit="samples"),
     "peak_xqrs_direction": HelpText(
         "Where each QRS location found by XQRS is moved within the search radius: to the highest sample, the lowest, "
         "the largest absolute value, or whichever of the first two fits the recording better."
@@ -274,6 +303,91 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Standard deviation of the Gaussian placed on every peak of every detector before the curves are summed. "
         "Wider Gaussians let detectors agree on peaks that lie a little apart.",
         unit="ms",
+    ),
+    # Refinement step: amplitude threshold
+    "peak_threshold_direction": HelpText(
+        _DIRECTION.format(mirrored="a valley has to be deep enough instead of a peak high enough")
+    ),
+    "peak_threshold_method": HelpText(
+        "How the step decides that a peak is too small to count. The tooltip of each entry describes the method. "
+        "Inputs the method does not use are disabled. Choosing a method sets Threshold Value to a starting point for that "
+        "method, because the number means something else for each of them."
+    ),
+    "peak_threshold_value": HelpText(
+        "The N of the chosen method: a signal value for the fixed method, a percentage for the range, typical peak "
+        "and median prominence methods, the number of robust standard deviations for the median + MAD method. The "
+        "unit shown in the input follows the method. The threshold that results is written to the status log on "
+        "every run, in signal units, so the methods can be compared."
+    ),
+    "peak_threshold_fixed_minimum": HelpText(
+        "A second, fixed limit on top of a relative method: a peak has to pass both. In signal units (direction "
+        "Down: the valley must not lie above it); for the median prominence method a prominence. Keeps a relative "
+        "threshold from sinking into the noise during a long pause. 0 switches it off. Not used by the fixed method."
+    ),
+    "peak_threshold_reference_window": HelpText(
+        _REFERENCE_WINDOW.format(
+            reference="range, the typical peak or the median prominence",
+            used_by="Used by the range, typical peak and median prominence methods.",
+        ),
+        unit="s",
+    ),
+    "peak_threshold_prominence_window": HelpText(
+        "How far on either side of a peak the troughs that define its prominence are searched. Should reach the "
+        "troughs next to a beat: about one beat interval. Used by the median prominence method only.",
+        unit="s",
+    ),
+    # Refinement step: slope gate
+    "peak_slope_direction": HelpText(
+        _DIRECTION.format(mirrored="the rise before a peak becomes the fall into a valley")
+    ),
+    "peak_slope_max_rise_time": HelpText(
+        "How far back before a peak the trough it rose from is searched: the lowest point within this time, but "
+        "after the previous accepted peak. About the duration of the upstroke of the slowest beat; longer values "
+        "let slow drifts count as a rise.",
+        unit="s",
+    ),
+    "peak_slope_rise_method": HelpText(
+        "How the step decides that the rise from the trough to a peak is too small to be a beat. The tooltip of each "
+        "entry describes the method. Inputs the method does not use are disabled."
+    ),
+    "peak_slope_rise_value": HelpText(
+        "The N of the chosen rise method: a rise in signal units for the fixed method, a percentage of a typical "
+        "beat's rise for the typical rise method. The minimum rise that results is written to the status log on "
+        "every run."
+    ),
+    "peak_slope_rise_fixed": HelpText(
+        "A fixed floor under the percentage of the typical rise method, in signal units: the minimum rise never "
+        "falls below it. Keeps the limit from sinking into the noise of a pause when a reference window is used. "
+        "0 switches it off."
+    ),
+    "peak_slope_rise_window": HelpText(
+        _REFERENCE_WINDOW.format(reference="typical rise", used_by="Used by the typical rise method only."),
+        unit="s",
+    ),
+    "peak_slope_min_slope": HelpText(
+        "Minimum steepness of the ascent in signal units per second, measured between 10 % and 90 % of the rise. "
+        "Rejects peaks that are high enough but were reached slowly, such as a drifting baseline. 0 switches it "
+        "off. Applies with every rise method."
+    ),
+    "peak_slope_pair_distance": HelpText(
+        "Switches on the pair rule for double beats. A peak closer than this to the previous one is taken for the "
+        "second hump of the same beat: the lower of the two is dropped, unless both are about equally high (Pair "
+        "ratio). Set it a little above the distance between the two humps and well below the shortest beat "
+        "interval. 0 switches the rule off.",
+        unit="s",
+    ),
+    "peak_slope_pair_ratio": HelpText(
+        "How much lower one of two close peaks has to be for the pair rule to drop it. With 0.8 a peak below 80 % of "
+        "its neighbour's height is dropped; two peaks within that margin are both kept, so a run of fast, evenly "
+        "high beats is not halved. Heights are measured from the lowest point of the beat. Used only while Pair "
+        "distance is above 0."
+    ),
+    # Refinement step: merge close peaks
+    "peak_merge_min_distance": HelpText(
+        "Peaks closer together than this many samples are merged into one peak at their midpoint. After LocalMaxima "
+        "or LocalMinima, use the search radius of the detector: every flat top then becomes one peak. When a file "
+        "is loaded the default is set to half the sampling rate.",
+        unit="samples",
     ),
     # --- Configuration editor: Rate calculation tab ----------------------------------------------------------------
     "rate_method": HelpText(
@@ -401,7 +515,8 @@ def apply_help_texts(inputs: ParameterInputs) -> None:
     Sets tooltip, What's This and unit suffix on every input of `inputs` and its editor from `HELP_TEXTS`.
 
     Call after the spin box ranges and `defaultValue` properties are set, and again whenever a default changes
-    (`ParameterInputs.set_default_search_radius` does, for the local-extrema radius). Idempotent.
+    (`ParameterInputs.set_default_search_radius` does, for the local-extrema radius and the merge distance).
+    Idempotent.
 
     Raises
     ------

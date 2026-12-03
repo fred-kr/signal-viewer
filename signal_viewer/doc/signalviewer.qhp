@@ -36,7 +36,13 @@
                     <section title="Pipelines of earlier versions" ref="user_guide/preprocessing.html#former"/>
                 </section>
                 <section title="Detecting and editing peaks" ref="user_guide/peak_detection.html">
-                    <section title="Detection methods" ref="user_guide/peak_detection.html#methods"/>
+                    <section title="Detection steps" ref="user_guide/peak_detection.html#steps"/>
+                    <section title="Edit the steps" ref="user_guide/peak_detection.html#settings"/>
+                    <section title="Detectors" ref="user_guide/peak_detection.html#methods"/>
+                    <section title="Amplitude threshold" ref="user_guide/peak_detection.html#threshold"/>
+                    <section title="Slope gate" ref="user_guide/peak_detection.html#slope-gate"/>
+                    <section title="Merge close peaks" ref="user_guide/peak_detection.html#merge"/>
+                    <section title="Starting points" ref="user_guide/peak_detection.html#recipes"/>
                     <section title="Navigate the plot" ref="user_guide/peak_detection.html#navigate"/>
                     <section title="Edit peaks by hand" ref="user_guide/peak_detection.html#edit"/>
                 </section>
@@ -108,6 +114,14 @@
             <keyword name="Reset signal" ref="user_guide/preprocessing.html#apply"/>
             <keyword name="Peak detection" ref="user_guide/peak_detection.html"/>
             <keyword name="Detection method" ref="user_guide/peak_detection.html#methods"/>
+            <keyword name="Detection steps" ref="user_guide/peak_detection.html#steps"/>
+            <keyword name="Detector" ref="user_guide/peak_detection.html#methods"/>
+            <keyword name="Refinement step" ref="user_guide/peak_detection.html#steps"/>
+            <keyword name="Amplitude threshold" ref="user_guide/peak_detection.html#threshold"/>
+            <keyword name="Slope gate" ref="user_guide/peak_detection.html#slope-gate"/>
+            <keyword name="Double beat" ref="user_guide/peak_detection.html#slope-gate"/>
+            <keyword name="Merge close peaks" ref="user_guide/peak_detection.html#merge"/>
+            <keyword name="Format version" ref="reference/configuration_file.html#versions"/>
             <keyword name="Local maxima" ref="user_guide/peak_detection.html#methods"/>
             <keyword name="PPG" ref="user_guide/peak_detection.html#methods"/>
             <keyword name="ECG" ref="user_guide/peak_detection.html#methods"/>

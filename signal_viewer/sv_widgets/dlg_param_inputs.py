@@ -1,5 +1,5 @@
 """
-The configuration editor: name, filter steps, standardization, peak detection and rate settings of one configuration.
+The configuration editor: name, filter steps, standardization, detection steps and rate settings of one configuration.
 
 `ParameterDialog` owns the widgets compiled from `generated/dialog_param_inputs.ui`. It shows one `ProcessingConfig`
 (`set_config`) and returns the edited one (`get_config`); it never stores a configuration and never touches data.
@@ -12,6 +12,7 @@ compatibility check of imported files uses as well. Help texts live in `signal_v
 """
 
 import decimal
+from collections.abc import Mapping
 from typing import Any, cast
 
 import attrs
@@ -22,7 +23,10 @@ from signal_viewer.enum_defs import (
     FilterMethod,
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
+    PeakRefinementMethod,
+    PeakThresholdMethod,
     RateComputationMethod,
+    RiseThresholdMethod,
     StandardizationMethod,
 )
 from signal_viewer.generated.ui_dialog_param_inputs import Ui_paramDialog
@@ -30,19 +34,29 @@ from signal_viewer.help_texts import enum_doc
 from signal_viewer.sv_data.processing_config import (
     FILTER_METHOD_USES,
     FILTER_PARAMS,
+    LOCAL_EXTREMA_DETECTORS,
     PEAK_PARAMS,
     RATE_STEP,
     RATE_WINDOW_LENGTH,
+    REFINEMENT_PARAMS,
+    RISE_START_VALUES,
     STANDARDIZATION_WINDOW,
     TEMPLATE_PPG_ELGENDI,
+    THRESHOLD_START_VALUES,
     ParamSpec,
     ProcessingConfig,
     default_filter_step,
     describe_filter_step,
+    describe_peak_step,
+    direction_of,
+    merge_step_for,
+    peak_step_specs,
+    peak_step_uses,
 )
 from signal_viewer.type_defs import (
-    PeakDetectionAlgorithmParameters,
     PeakDetectionRequest,
+    PeakStep,
+    PeakStepMethod,
     RateSettings,
     SignalFilterKwargs,
     SignalStandardizeKwargs,
@@ -53,6 +67,17 @@ _SPIN_TYPES = (DecimalSpinBox, QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)
 
 NEW_STEP_METHOD = FilterMethod.Butterworth
 """Method of a filter step created with the Add button."""
+
+NEW_PEAK_STEP_METHOD = PeakRefinementMethod.AmplitudeThreshold
+"""Method of a detection step created with the Add button. Always a refinement: the detector is the first step."""
+
+_THRESHOLD_VALUE_SUFFIX = {
+    PeakThresholdMethod.PercentOfRange: " %",
+    PeakThresholdMethod.PercentOfTypicalPeak: " %",
+    PeakThresholdMethod.PercentOfMedianProminence: " %",
+    PeakThresholdMethod.MedianPlusMAD: " × MAD",
+}
+_RISE_VALUE_SUFFIX = {RiseThresholdMethod.PercentOfTypicalRise: " %"}
 
 
 def _restore_default(w: QtWidgets.QWidget | QtCore.QObject) -> None:
@@ -114,12 +139,16 @@ class ParameterDialog(QtWidgets.QDialog):
     The editor of one processing configuration: name and description above three tabs (Preprocessing, Peak
     detection, Rate calculation) and four buttons.
 
+    Preprocessing and Peak detection each show a list of steps that run from top to bottom, with the inputs of the
+    selected step next to it. The first detection step is the peak detector and stays in place; the steps below it
+    are refinements, which can be added, removed and reordered.
+
     - **Run** and **OK** emit `sig_commit_requested(True)` / `(False)`. The dialog does not close itself: the owner
       saves the configuration and then calls `set_config` (Run: stay open on the saved state) or `close_committed`
       (OK). That keeps the dialog open when saving fails or the user cancels the name prompt.
     - **Cancel** (and closing the window) discards the edits made since the last `set_config`.
     - **Restore Defaults** resets the inputs of the visible tab: the selected filter step and the standardization,
-      the shown detection method, or the rate settings.
+      the selected detection step, or the rate settings.
 
     A template is shown with a read-only name and description; its other inputs can be changed, and the owner saves
     the result as a new configuration.
@@ -141,7 +170,8 @@ class ParameterDialog(QtWidgets.QDialog):
             "powerline": ui.sf_powerline,
         }
         algo = PeakDetectionAlgorithm
-        self._peak_inputs: dict[tuple[PeakDetectionAlgorithm, str], QtWidgets.QWidget] = {
+        refine = PeakRefinementMethod
+        self._peak_inputs: dict[tuple[PeakStepMethod, str], QtWidgets.QWidget] = {
             (algo.PPG_Elgendi, "peakwindow"): ui.peak_ppg_elgendi_peakwindow,
             (algo.PPG_Elgendi, "beatwindow"): ui.peak_ppg_elgendi_beatwindow,
             (algo.PPG_Elgendi, "beatoffset"): ui.peak_ppg_elgendi_beatoffset,
@@ -162,8 +192,24 @@ class ParameterDialog(QtWidgets.QDialog):
             (algo.ECG_Emrich_2023, "accelerated"): ui.peak_ecg_emrich_accelerated,
             (algo.ECG_Promac, "threshold"): ui.peak_ecg_promac_threshold,
             (algo.ECG_Promac, "gaussian_sd"): ui.peak_ecg_promac_gaussian_sd,
+            (refine.AmplitudeThreshold, "direction"): ui.peak_threshold_direction,
+            (refine.AmplitudeThreshold, "method"): ui.peak_threshold_method,
+            (refine.AmplitudeThreshold, "value"): ui.peak_threshold_value,
+            (refine.AmplitudeThreshold, "fixed_minimum"): ui.peak_threshold_fixed_minimum,
+            (refine.AmplitudeThreshold, "reference_window"): ui.peak_threshold_reference_window,
+            (refine.AmplitudeThreshold, "prominence_window"): ui.peak_threshold_prominence_window,
+            (refine.SlopeGate, "direction"): ui.peak_slope_direction,
+            (refine.SlopeGate, "max_rise_time"): ui.peak_slope_max_rise_time,
+            (refine.SlopeGate, "rise_method"): ui.peak_slope_rise_method,
+            (refine.SlopeGate, "rise_value"): ui.peak_slope_rise_value,
+            (refine.SlopeGate, "rise_fixed"): ui.peak_slope_rise_fixed,
+            (refine.SlopeGate, "rise_window"): ui.peak_slope_rise_window,
+            (refine.SlopeGate, "min_slope"): ui.peak_slope_min_slope,
+            (refine.SlopeGate, "pair_distance"): ui.peak_slope_pair_distance,
+            (refine.SlopeGate, "pair_ratio"): ui.peak_slope_pair_ratio,
+            (refine.MergeClosePeaks, "min_distance"): ui.peak_merge_min_distance,
         }
-        self._peak_pages: dict[PeakDetectionAlgorithm, QtWidgets.QWidget] = {
+        self._peak_pages: dict[PeakStepMethod, QtWidgets.QWidget] = {
             algo.PPG_Elgendi: ui.page_peak_ppg_elgendi,
             algo.LocalMaxima: ui.page_peak_localmax,
             algo.LocalMinima: ui.page_peak_localmin,
@@ -172,13 +218,18 @@ class ParameterDialog(QtWidgets.QDialog):
             algo.ECG_Gamboa_2008: ui.page_peak_ecg_gamboa,
             algo.ECG_Emrich_2023: ui.page_peak_ecg_emrich,
             algo.ECG_Promac: ui.page_peak_ecg_promac,
+            refine.AmplitudeThreshold: ui.page_peak_threshold,
+            refine.SlopeGate: ui.page_peak_slope,
+            refine.MergeClosePeaks: ui.page_peak_merge,
         }
 
         self._base: ProcessingConfig = TEMPLATE_PPG_ELGENDI
         self._opened: ProcessingConfig = TEMPLATE_PPG_ELGENDI
         self._steps: list[SignalFilterKwargs] = []
+        self._peak_steps: list[PeakStep] = list(TEMPLATE_PPG_ELGENDI.detection.steps)
         # True while the code fills the step inputs, so that filling them is not taken for an edit of the step.
         self._loading_step = False
+        self._loading_peak_step = False
 
         self._setup_buttons()
         self._setup_widgets()
@@ -226,13 +277,25 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.std_rolling_window.toggled.connect(self._on_rolling_window_toggled)
         _setup_input(ui.std_window_size, STANDARDIZATION_WINDOW)
 
-        # Peak detection. The radius defaults of the local-extrema methods are replaced with half the sampling rate
-        # once a file is loaded (`set_default_search_radius`).
+        # Detection steps. The radius defaults of the local-extrema detectors and the distance default of the merge
+        # step are replaced with half the sampling rate once a file is loaded (`set_default_search_radius`).
         ui.peak_method.set_enum_class(PeakDetectionAlgorithm, doc_data=enum_doc)
         ui.peak_method.currentIndexChanged.connect(self._on_peak_method_changed)
-        for method, specs in PEAK_PARAMS.items():
+        for method, specs in (*PEAK_PARAMS.items(), *REFINEMENT_PARAMS.items()):
             for spec in specs:
-                _setup_input(self._peak_inputs[method, spec.name], spec)
+                widget = self._peak_inputs[method, spec.name]
+                _setup_input(widget, spec)
+                if isinstance(widget, DecimalSpinBox):
+                    widget.valueChanged.connect(self._on_peak_step_edited)
+                elif isinstance(widget, EnumComboBox):
+                    widget.currentIndexChanged.connect(self._on_peak_step_edited)
+                else:
+                    cast(QtWidgets.QCheckBox, widget).toggled.connect(self._on_peak_step_edited)
+        ui.peak_steps.currentRowChanged.connect(self._on_peak_step_selected)
+        ui.peak_add_step.clicked.connect(self.add_peak_step)
+        ui.peak_remove_step.clicked.connect(self.remove_peak_step)
+        ui.peak_move_up.clicked.connect(lambda: self.move_peak_step(-1))
+        ui.peak_move_down.clicked.connect(lambda: self.move_peak_step(1))
 
         # Rate calculation
         ui.rate_method.set_enum_class(RateComputationMethod, doc_data=enum_doc)
@@ -256,8 +319,8 @@ class ParameterDialog(QtWidgets.QDialog):
         """
         Fills every input from `config` and makes it the state that `is_modified` compares against.
 
-        Inputs of detection methods other than the one `config` uses go back to their defaults. Values outside an
-        input's range or precision are clamped and rounded by the spin box.
+        Values outside an input's range or precision are clamped and rounded by the spin box when the step they
+        belong to is selected.
         """
         ui = self.ui
         self._base = config
@@ -276,15 +339,9 @@ class ParameterDialog(QtWidgets.QDialog):
 
         self._write_standardization(config.standardization)
 
-        for widget in self._peak_inputs.values():
-            _restore_default(widget)
-        method = config.detection.method
-        ui.peak_method.set_current_enum(method)
-        params = cast(dict[str, Any], config.detection.params or {})
-        for spec in PEAK_PARAMS[method]:
-            if spec.name in params:
-                _write_input(self._peak_inputs[method, spec.name], params[spec.name])
-        self._on_peak_method_changed(ui.peak_method.currentIndex())
+        previous_peak_row = ui.peak_steps.currentRow()
+        self._peak_steps = [self._normalized_peak_step(step) for step in config.detection.steps]
+        self._refresh_peak_step_list(previous_peak_row if 0 <= previous_peak_row < len(self._peak_steps) else 0)
 
         ui.rate_method.set_current_enum(config.rate.method)
         ui.rate_handle_incomplete.set_current_enum(config.rate.incomplete_windows)
@@ -337,7 +394,8 @@ class ParameterDialog(QtWidgets.QDialog):
         "Restore Defaults": resets the inputs of the visible tab. Does not touch the signal or the peaks.
 
         Preprocessing: the selected filter step gets the defaults of its method and the standardization is switched
-        off; the list of steps stays. Peak detection: the inputs of the shown method. Rate calculation: all inputs.
+        off; the list of steps stays. Peak detection: the selected detection step gets the defaults of its method;
+        the list of steps stays. Rate calculation: all inputs.
         """
         current = self.ui.tab_widget_params.currentWidget()
         if current is self.ui.tab_processing:
@@ -348,24 +406,25 @@ class ParameterDialog(QtWidgets.QDialog):
                 self._refresh_step_list(row)
             self._write_standardization(None)
         elif current is self.ui.tab_peak:
-            peak_method = self.ui.peak_method.get_current_enum()
-            if peak_method is not None:
-                for spec in PEAK_PARAMS[peak_method]:
-                    _restore_default(self._peak_inputs[peak_method, spec.name])
+            row = self.ui.peak_steps.currentRow()
+            if 0 <= row < len(self._peak_steps):
+                self._peak_steps[row] = self._default_peak_step(self._peak_steps[row].method)
+                self._refresh_peak_step_list(row)
         else:
             for widget in self.rate_widgets:
                 _restore_default(widget)
 
     def set_default_search_radius(self, samples: int) -> None:
         """
-        Makes `samples` the value and the default of both local-extrema radius inputs.
+        Makes `samples` the default of both local-extrema radius inputs and of the merge distance: the value a new
+        step of these methods starts with and "Restore Defaults" sets. The steps of the shown configuration keep
+        their values.
 
         The tooltips quote the default, so the caller re-applies the help texts afterwards
         (`ParameterInputs.set_default_search_radius` does).
         """
-        for spin in (self.ui.peak_localmax_radius, self.ui.peak_localmin_radius):
+        for spin in (self.ui.peak_localmax_radius, self.ui.peak_localmin_radius, self.ui.peak_merge_min_distance):
             spin.setProperty("defaultValue", samples)
-            spin.setValue(samples)
 
     # --- Filter steps ------------------------------------------------------------------------------------------------
 
@@ -534,31 +593,203 @@ class ParameterDialog(QtWidgets.QDialog):
             ui.std_rolling_window.setEnabled(False)
             ui.std_window_size.setEnabled(False)
 
-    # --- Peak detection ----------------------------------------------------------------------------------------------
+    # --- Detection steps ---------------------------------------------------------------------------------------------
+
+    def _refresh_peak_step_list(self, select_row: int) -> None:
+        """Rebuilds the list from `_peak_steps` and selects `select_row` (clamped)."""
+        steps = self.ui.peak_steps
+        steps.blockSignals(True)
+        steps.clear()
+        for number, step in enumerate(self._peak_steps, start=1):
+            steps.addItem(f"{number}. {describe_peak_step(step)}")
+        row = min(max(select_row, 0), len(self._peak_steps) - 1)
+        steps.setCurrentRow(row)
+        steps.blockSignals(False)
+        self._on_peak_step_selected(row)
+
+    @QtCore.Slot(int)
+    def _on_peak_step_selected(self, row: int) -> None:
+        selected = 0 <= row < len(self._peak_steps)
+        ui = self.ui
+        ui.groupBox_2.setEnabled(selected)
+        # The detector is the first step and stays there: it cannot be removed, and nothing moves above it.
+        ui.peak_remove_step.setEnabled(selected and row > 0)
+        ui.peak_move_up.setEnabled(selected and row > 1)
+        ui.peak_move_down.setEnabled(selected and 0 < row < len(self._peak_steps) - 1)
+        if selected:
+            self._show_peak_step(row)
+
+    def _show_peak_step(self, row: int) -> None:
+        """
+        Shows the step at `row`: the method dropdown offers the detectors for the first step and the refinements for
+        every other one, and the parameter page of the step's method is filled from the step.
+        """
+        step = self._peak_steps[row]
+        ui = self.ui
+        self._loading_peak_step = True
+        try:
+            enum_class = PeakDetectionAlgorithm if row == 0 else PeakRefinementMethod
+            if not isinstance(step.method, enum_class):
+                raise TypeError(f"Detection step {row + 1} cannot be {step.method!r}")
+            ui.peak_method.set_enum_class(enum_class, doc_data=enum_doc)
+            ui.peak_method.set_current_enum(step.method)
+            ui.stacked_widget_peak.setCurrentWidget(self._peak_pages.get(step.method, ui.page_peak_no_params))
+            params = step.params or {}
+            for spec in peak_step_specs(step.method):
+                widget = self._peak_inputs[step.method, spec.name]
+                if spec.name in params:
+                    _write_input(widget, params[spec.name])
+                else:
+                    _restore_default(widget)
+            self._update_peak_input_states(step)
+        finally:
+            self._loading_peak_step = False
+
+    def _update_peak_input_states(self, step: PeakStep) -> None:
+        """Enables the inputs the sub-method of `step` reads and shows the unit of its value input."""
+        uses = peak_step_uses(step)
+        for spec in peak_step_specs(step.method):
+            self._peak_inputs[step.method, spec.name].setEnabled(spec.name in uses)
+        params = step.params or {}
+        if step.method == PeakRefinementMethod.AmplitudeThreshold:
+            self.ui.peak_threshold_value.setSuffix(_THRESHOLD_VALUE_SUFFIX.get(params.get("method"), ""))
+        elif step.method == PeakRefinementMethod.SlopeGate:
+            self.ui.peak_slope_rise_value.setSuffix(_RISE_VALUE_SUFFIX.get(params.get("rise_method"), ""))
+
+    def _read_peak_inputs(self, method: PeakStepMethod) -> PeakStep:
+        """The step the inputs of `method`'s parameter page describe."""
+        specs = peak_step_specs(method)
+        if not specs:
+            return PeakStep(method, None)
+        return PeakStep(method, {spec.name: _read_input(self._peak_inputs[method, spec.name], spec) for spec in specs})
+
+    def _normalized_peak_step(self, step: PeakStep) -> PeakStep:
+        """`step` with exactly the parameters of its method: missing ones get their default, others are dropped."""
+        specs = peak_step_specs(step.method)
+        if not specs:
+            return PeakStep(step.method, None)
+        params = step.params or {}
+        return PeakStep(step.method, {spec.name: params.get(spec.name, spec.default) for spec in specs})
+
+    def _default_peak_step(self, method: PeakStepMethod) -> PeakStep:
+        """
+        A step of `method` with the default of every input (for the radius and the merge distance that is half the
+        sampling rate once a file is loaded). A refinement gets the direction of the current detector.
+        """
+        was_loading = self._loading_peak_step
+        self._loading_peak_step = True
+        try:
+            for spec in peak_step_specs(method):
+                _restore_default(self._peak_inputs[method, spec.name])
+            step = self._read_peak_inputs(method)
+        finally:
+            self._loading_peak_step = was_loading
+        if step.params is not None and "direction" in step.params and self._peak_steps:
+            step = PeakStep(method, {**step.params, "direction": direction_of(self._peak_steps[0].method)})
+        return step
 
     @QtCore.Slot(int)
     def _on_peak_method_changed(self, index: int) -> None:
-        """Shows the parameter page of the selected method; methods without parameters share a placeholder page."""
+        """
+        The method of the selected step was changed: the step starts over with the defaults of the new method.
+
+        A local-extrema detector returns every sample of a flat top. When one is chosen and the list has no other
+        step yet, the merge step that turns each flat top into one peak is added below it.
+        """
+        if self._loading_peak_step:
+            return
+        row = self.ui.peak_steps.currentRow()
         method = self.ui.peak_method.get_current_enum()
-        page = self._peak_pages.get(method, self.ui.page_peak_no_params) if method is not None else None
-        self.ui.stacked_widget_peak.setCurrentWidget(page or self.ui.page_peak_no_params)
+        if method is None or not 0 <= row < len(self._peak_steps) or method == self._peak_steps[row].method:
+            return
+        self._peak_steps[row] = self._default_peak_step(method)
+        if row == 0 and len(self._peak_steps) == 1 and method in LOCAL_EXTREMA_DETECTORS:
+            merge = merge_step_for(self._peak_steps[0])
+            if merge is not None:
+                self._peak_steps.append(merge)
+        self._refresh_peak_step_list(row)
+
+    @QtCore.Slot()
+    @QtCore.Slot(int)
+    @QtCore.Slot(bool)
+    @QtCore.Slot(decimal.Decimal)
+    def _on_peak_step_edited(self, _value: object = None) -> None:
+        """An input of the selected step changed: store the step and update its line in the list."""
+        if self._loading_peak_step:
+            return
+        row = self.ui.peak_steps.currentRow()
+        if not 0 <= row < len(self._peak_steps):
+            return
+        previous = self._peak_steps[row]
+        step = self._read_peak_inputs(previous.method)
+        step = self._with_start_value(previous, step)
+        self._peak_steps[row] = step
+        self._update_peak_input_states(step)
+        item = self.ui.peak_steps.item(row)
+        if item is not None:
+            item.setText(f"{row + 1}. {describe_peak_step(step)}")
+
+    def _with_start_value(self, previous: PeakStep, step: PeakStep) -> PeakStep:
+        """
+        `step`, with the value replaced by the starting value of its sub-method when the sub-method was just
+        changed: the number means something else for every sub-method (a percentage, a factor, signal units).
+        """
+        old, new = previous.params or {}, step.params or {}
+        start_values: Mapping[Any, float]
+        if step.method == PeakRefinementMethod.AmplitudeThreshold:
+            key, value_key, start_values = "method", "value", THRESHOLD_START_VALUES
+            widget = self.ui.peak_threshold_value
+        elif step.method == PeakRefinementMethod.SlopeGate:
+            key, value_key, start_values = "rise_method", "rise_value", RISE_START_VALUES
+            widget = self.ui.peak_slope_rise_value
+        else:
+            return step
+        if old.get(key) == new.get(key) or new.get(key) not in start_values:
+            return step
+        start = start_values[new[key]]
+        self._loading_peak_step = True
+        try:
+            widget.setValue(start)
+        finally:
+            self._loading_peak_step = False
+        return PeakStep(step.method, {**new, value_key: start})
+
+    @QtCore.Slot()
+    def add_peak_step(self) -> None:
+        """Adds an amplitude threshold with default parameters below the selected step and selects it."""
+        row = self.ui.peak_steps.currentRow()
+        insert_at = row + 1 if 0 <= row < len(self._peak_steps) else len(self._peak_steps)
+        self._peak_steps.insert(insert_at, self._default_peak_step(NEW_PEAK_STEP_METHOD))
+        self._refresh_peak_step_list(insert_at)
+
+    @QtCore.Slot()
+    def remove_peak_step(self) -> None:
+        """Removes the selected refinement step. The detector (the first step) stays."""
+        row = self.ui.peak_steps.currentRow()
+        if not 0 < row < len(self._peak_steps):
+            return
+        del self._peak_steps[row]
+        self._refresh_peak_step_list(row)
+
+    def move_peak_step(self, offset: int) -> None:
+        """
+        Moves the selected refinement step up (`offset=-1`) or down (`offset=1`). Steps run from top to bottom; the
+        detector stays first.
+        """
+        row = self.ui.peak_steps.currentRow()
+        target = row + offset
+        if not (0 < row < len(self._peak_steps) and 0 < target < len(self._peak_steps)):
+            return
+        self._peak_steps[row], self._peak_steps[target] = self._peak_steps[target], self._peak_steps[row]
+        self._refresh_peak_step_list(target)
+
+    def get_peak_steps(self) -> tuple[PeakStep, ...]:
+        """The detection steps in the order they run."""
+        return tuple(self._peak_steps)
 
     def get_peak_detection_request(self) -> PeakDetectionRequest:
-        """The selected detection method with the values of its parameter inputs."""
-        method = self.ui.peak_method.get_current_enum() or self._base.detection.method
-        return PeakDetectionRequest(method=method, params=self.get_peak_detection_params(method))
-
-    def get_peak_detection_params(self, method: PeakDetectionAlgorithm) -> PeakDetectionAlgorithmParameters | None:
-        """
-        The parameter inputs of `method` as the typed dictionary `peak_detection.find_peaks` expects.
-
-        `None` for methods without adjustable parameters.
-        """
-        specs = PEAK_PARAMS[method]
-        if not specs:
-            return None
-        params = {spec.name: _read_input(self._peak_inputs[method, spec.name], spec) for spec in specs}
-        return cast(PeakDetectionAlgorithmParameters, params)
+        """The detection steps as the request a Run starts."""
+        return PeakDetectionRequest(self.get_peak_steps())
 
     # --- Rate --------------------------------------------------------------------------------------------------------
 

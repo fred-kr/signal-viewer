@@ -176,7 +176,9 @@ class StandardizationMethod(DocumentedStrEnum):
 
 class PeakDetectionAlgorithm(DocumentedStrEnum):
     """
-    Peak detection algorithms, dispatched in `sv_data.peak_detection.find_peaks`.
+    Peak detectors: the first step of a configuration's detection steps, dispatched in
+    `sv_data.peak_detection.find_peaks`. A detector turns the processed signal into candidate peaks; the refinement
+    steps after it (`PeakRefinementMethod`) reduce them.
 
     The two local-extrema methods work on any signal; 'PPG_Elgendi' is for photoplethysmograms; the rest are ECG
     R-peak detectors from neurokit2 (and XQRS from the WFDB package). Methods without a parameter page in the
@@ -187,7 +189,8 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         "local_maxima",
         """
         Local maxima: a sample is a peak when it is the highest value within the search radius on either side.
-        Peaks closer than the radius are merged. Signal-agnostic; works on any periodic signal whose peaks point up.
+        Signal-agnostic; works on any periodic signal whose peaks point up. Every sample of a flat top is a peak;
+        a 'MergeClosePeaks' step after it turns each flat top into one peak.
         """,
     )
     LocalMinima = (
@@ -264,6 +267,142 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         """
         Low-complexity detector of Rodrigues et al. (2021), adapted from Sadhukhan & Mitra (2012) and
         Gutiérrez-Rivas et al. (2015). No parameters.
+        """,
+    )
+
+
+class PeakRefinementMethod(DocumentedStrEnum):
+    """
+    Refinement steps of a configuration's detection steps, dispatched in `sv_data.peak_detection.refine_peaks`.
+
+    A refinement step receives the processed signal and the peaks of the step before it and returns the peaks that
+    remain. Any number of them can follow the detector (`PeakDetectionAlgorithm`), in any order; the same method can
+    appear more than once. The values share one namespace with the detector values, since both are the `method` of
+    a step in a configuration file.
+    """
+
+    AmplitudeThreshold = (
+        "amplitude_threshold",
+        """
+        Drops peaks that are too small: the peak value (or its prominence) has to reach a threshold that is either
+        a fixed value or derived from the signal. Removes the noise a detector picks up during a pause of the
+        heartbeat.
+        """,
+    )
+    SlopeGate = (
+        "slope_gate",
+        """
+        Keeps the peaks that the signal rose to steeply: a peak only counts when it lies at least the minimum rise
+        above the lowest point within the maximum rise time before it, and optionally rises by at least the minimum
+        slope. The trough has to lie after the previous peak, so noise, slow drifts and the second hump of a double
+        beat are dropped; of two humps without a real trough between them the higher one is kept. The optional pair
+        rule (pair distance above 0) also keeps only the higher of two peaks closer together than that distance,
+        unless they are about equally high.
+        """,
+    )
+    MergeClosePeaks = (
+        "merge_close_peaks",
+        """
+        Merges peaks that lie closer together than the minimum distance into one peak at their midpoint, repeatedly
+        until none are left. After a local-extrema detector it turns the samples of a flat top into one peak.
+        """,
+    )
+
+
+class PeakDirection(DocumentedStrEnum):
+    """Which way the peaks of the signal point. A parameter of the refinement steps that compare peak values."""
+
+    Up = ("up", "The peaks are maxima: a larger value is a higher peak. For every detector except 'LocalMinima'.")
+    Down = (
+        "down",
+        """
+        The peaks are minima. Everything is mirrored: a valley has to be deep enough, and the rise before a peak is
+        the fall into the valley. For peaks found with 'LocalMinima'.
+        """,
+    )
+
+
+class PeakThresholdMethod(DocumentedStrEnum):
+    """
+    How the 'AmplitudeThreshold' step decides that a peak is too small to count (noise, a pause of the heartbeat).
+    With the direction 'Down' everything is mirrored: a valley must be low enough.
+    """
+
+    FixedValue = (
+        "fixed",
+        """
+        The peak value must reach the given value, in the units of the processed signal (direction 'Down': must not
+        exceed it). Simple, but has to be set anew for every recording, since the signal level depends on the
+        sensor.
+        """,
+    )
+    PercentOfRange = (
+        "range_percent",
+        """
+        The peak value must lie in the top N % of the signal range, minimum to maximum (direction 'Down': the bottom
+        N %). Sensitive to single artefact spikes, which stretch the range; with a reference window the range is
+        taken locally, which follows a drifting baseline.
+        """,
+    )
+    PercentOfTypicalPeak = (
+        "typical_peak",
+        """
+        Recommended for a band-pass filtered signal, whose baseline is near 0. The peak value must reach N % of a
+        typical beat, taken as the 90th percentile of all incoming peak values: high enough to ignore the many small
+        noise peaks, low enough that a few artefact spikes do not raise it. Adapts to every sensor gain; 35 % is a
+        good start. With a reference window the percentile is taken from the peaks within that many seconds, for a
+        signal that weakens or strengthens over time.
+        """,
+    )
+    PercentOfMedianProminence = (
+        "median_prominence",
+        """
+        For an unfiltered or drifting signal. The prominence of a peak, its height above the lower of the two
+        troughs around it, must reach N % of the median prominence of all incoming peaks. Adapts to every sensor
+        gain and ignores the baseline level and its drift. With a reference window the median is taken from the
+        peaks within that many seconds, which follows a signal that gets weaker or stronger over time; the window
+        should be much longer than any pause, or the noise of a long pause becomes its own reference.
+        """,
+    )
+    MedianPlusMAD = (
+        "mad",
+        """
+        The peak value must exceed the median of the signal by N robust standard deviations (1.4826 times the
+        median absolute deviation); direction 'Down': lie that far below it. A classic noise threshold; uses the
+        whole section, so it does not follow a drifting baseline.
+        """,
+    )
+
+
+class RiseThresholdMethod(DocumentedStrEnum):
+    """
+    How the 'SlopeGate' step decides that the rise from the trough before a peak is too small to be a beat. The
+    rise is the height gained within the maximum rise time; with the direction 'Down' it is the depth of the fall
+    into the valley.
+    """
+
+    Off = (
+        "off",
+        """
+        No minimum rise: every peak that the signal reached from a trough counts, unless the minimum slope rejects
+        it.
+        """,
+    )
+    FixedValue = (
+        "fixed",
+        """
+        The rise must reach the given value, in the units of the processed signal. Has to be set anew for every
+        recording, since the signal level depends on the sensor.
+        """,
+    )
+    PercentOfTypicalRise = (
+        "typical_rise",
+        """
+        Recommended. The rise must reach N % of a typical beat's rise, taken as the 90th percentile of the rises of
+        all incoming peaks: high enough to ignore the many small noise peaks, low enough that a few artefacts do
+        not raise it. Measured from the trough, so it adapts to every sensor gain and ignores baseline and drift;
+        40 % is a good start. With a reference window the percentile is taken from the peaks within that many
+        seconds, for a signal that weakens or strengthens over time.
         """,
     )
 
