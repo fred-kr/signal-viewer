@@ -506,6 +506,19 @@ class FileMetadata:
         ]
 
     @property
+    def time_column(self) -> str | None:
+        """
+        The file column holding the clock time of each row: the first date-time column, `None` when there is none.
+
+        Text files get theirs from text like `2026-08-05 17:00:00.275`, which is parsed when the file is opened.
+        """
+        for column in self._columns:
+            dtype = self._schema.get(column)
+            if dtype is not None and dtype.base_type() is pl.Datetime:
+                return column
+        return None
+
+    @property
     def column_names(self) -> list[str]:
         """Choices for the info column: the no-selection sentinel followed by the numeric columns."""
         return [COMBO_BOX_NO_SELECTION] + self.numeric_columns

@@ -58,8 +58,8 @@ def build_example_project(directory: Path) -> Path:
     Writes `fish_07.csv` and the project `fish_07.svproj` the reference page describes into `directory`.
 
     The recording is 60 s at 100 Hz: `ECG` is a 1.5 Hz sine (90 peaks per minute), `temperature` rises from 18 to
-    20. Section 1 (rows 0 to 2999) is run, gets one peak added by hand and is locked; section 2 (rows 3000 to 5999)
-    is run and left unlocked.
+    20. Section 1 (rows 0 to 2999) is run, gets one peak added by hand and a marker over its rows 1200 to 1499, and
+    is locked; section 2 (rows 3000 to 5999) is run and left unlocked.
     """
     t = np.arange(N) / FS
     recording = directory / "fish_07.csv"
@@ -91,6 +91,7 @@ def build_example_project(directory: Path) -> Path:
     dc.set_active_section(dc.sections.index(1))
     dc.run_config(config)
     dc.update_peaks("add", np.array([3]))
+    dc.set_markers_in_range(1200, 1499, True)
     dc.lock_active()
 
     dc.create_section(3000, 5999)

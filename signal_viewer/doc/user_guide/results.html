@@ -51,12 +51,26 @@ peaks are already corrected:</p>
 <h2 id="tables"><a name="tables"></a>Result tables</h2>
 
 <p><b>Peak Indices</b> has one row per peak: <code>section_index</code> (row within the section), the processed
-signal value, <code>global_index</code> (row within the file) and the value of the info channel at the peak.</p>
+signal value, <code>rise_height</code> and <code>rise_time</code>, <code>global_index</code> (row within the file),
+the value of the info channel at the peak and <code>contains_marker</code>.</p>
+
+<p id="rise"><a name="rise"></a><code>rise_height</code> is the height the signal gained from the trough before the
+peak, in the units of the processed signal; <code>rise_time</code> is the time that ascent took from 10 % to 90 %
+of the height, in seconds. The trough is the lowest sample since the previous peak. When the detection steps of
+the section hold a <a href="peak_detection.html#slope-gate">slope gate</a>, the trough is searched within the
+gate's maximum rise time only, so the columns state what the gate measured. For peaks that point down (found with
+LocalMinima, or gated with direction Down) everything is mirrored: the height is the depth of the fall into the
+valley, as a positive number. The first peak of a section has nothing before it but the section start.</p>
 
 <p><b>Calculated Rate / Summary Statistics</b> has one row per rate window: <code>section_index</code> of the window
-start, <code>peaks_in_window</code>, <code>rows_in_window</code>, the mean, standard deviation, minimum, maximum and
-variance of the info channel within the window (columns named after the info channel, e.g.
-<code>temperature_mean</code>), and <code>rate_bpm</code>.</p>
+start, <code>peaks_in_window</code>, <code>rows_in_window</code>, <code>contains_marker</code>, the mean, standard
+deviation, minimum, maximum and variance of the info channel within the window (columns named after the info
+channel, e.g. <code>temperature_mean</code>), and <code>rate_bpm</code>.</p>
+
+<p>When the file has a date-time column, both tables have a <code>date</code> and a <code>time</code> column right
+after <code>section_index</code>: the file's own time of each peak, and of the first sample of each rate window.
+<code>contains_marker</code> says whether the peak sample, or any sample of the rate window, was marked with Ctrl+M
+(see <a href="peak_detection.html#markers">Markers</a>).</p>
 
 <p>Right-click either table to <b>Copy to Clipboard</b> (tab-separated, pastes into a spreadsheet), <b>Results to
 CSV...</b> (the shown table only) or <b>Results to Excel...</b> (all sections, see below). Both are also in
@@ -66,13 +80,22 @@ of decimals set in Settings &gt; Data; the exported files hold the full values.<
 <h2 id="plot"><a name="plot"></a>Result plot</h2>
 
 <p><b>Plot View</b> draws, from top to bottom, the rate over time, the info channel over time (when the section has
-one) and the interval between consecutive peaks over time. With an info channel, a fourth panel on the right plots
-every rate window against the mean of the info channel in that window, with the mean rate per 0.1 step of the info
-value drawn as a line.</p>
+one) and a lower panel with either the peak amplitude or the peak spacing over time. With an info channel, a fourth
+panel on the right plots every rate window against the mean of the info channel in that window, with the mean rate
+per 0.1 step of the info value drawn as a line. Ranges marked with Ctrl+M are shaded red on every panel with a time
+axis (see <a href="peak_detection.html#markers">Markers</a>).</p>
 
 <ul>
-    <li><b>Show</b> switches between the active section (time since section start) and all locked sections of the
-        channel on the file's time axis, with alternating bands and the section numbers marking the sections.</li>
+    <li><b>Show</b> switches between the active section and all locked sections of the channel, with alternating
+        bands and the section numbers marking the sections. The time axis shows the time of day, the time elapsed
+        since the file start or the time since the section start, as chosen with a right-click on the plots of the
+        Graph page (or in Settings &gt; Plot).</li>
+    <li><b>Lower plot</b> chooses the lowest panel. <i>Peak amplitude</i> is the processed signal value at every
+        peak, i.e. the height of the peak dots on the Graph page. <i>Peak spacing</i> is the time in seconds since
+        the previous peak, drawn at the later peak of each pair; spacing is only measured within a section. Beats
+        that were counted twice show up as two alternating bands, e.g. at 2 s and 4 s instead of one at 3 s. The
+        axis ends 25 % above the 99th percentile, so that long pauses do not flatten everything else; the panel
+        title counts the points above it.</li>
     <li><b>Fit</b> fits a model to the rate-versus-info points and writes its equation into the panel title.
         <i>Exponential</i> (a Gamma GLM with log link, rate = exp(a + b x)) is the usual shape of a rate-temperature
         relation; when the info channel is a temperature the title also shows <b>Q10</b>, the factor by which the
@@ -103,11 +126,16 @@ context menu) writes every section of every loaded channel. The steps:</p>
 <p>Every workbook has four sheets:</p>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Sheet</th><th>Rows</th><th>Columns</th></tr>
-    <tr><td>r_data</td><td>One per rate window of every section</td><td><code>channel</code>, <code>section_id</code>, <code>index</code> (file row of the window start), the info mean, <code>rate_bpm</code>, <code>group_var</code>. Made for statistics software.</td></tr>
+    <tr><td>r_data</td><td>One per rate window of every section</td><td><code>channel</code>, <code>index</code> (file row of the window start), the info mean, <code>rate_bpm</code>, <code>group_var</code>, <code>contains_marker</code>. Made for statistics software.</td></tr>
     <tr><td>Detected Peaks</td><td>One per peak</td><td><code>channel</code>, <code>section_id</code>, the Peak Indices table.</td></tr>
     <tr><td>Rate Data</td><td>One per rate window</td><td><code>channel</code>, <code>section_id</code>, the Calculated Rate table.</td></tr>
-    <tr><td>Global Bounds</td><td>One per section</td><td><code>channel</code>, <code>section_id</code>, <code>global_start</code>, <code>global_end</code>: the first and last file row of the section.</td></tr>
+    <tr><td>Global Bounds</td><td>One per section</td><td><code>channel</code>, <code>section_id</code>, <code>global_start</code>, <code>global_end</code> (the first and last file row of the section) and <code>contains_marker</code>.</td></tr>
 </table>
+
+<p>When the file has a date-time column, <b>Detected Peaks</b>, <b>Rate Data</b> and <b>r_data</b> have the
+<code>date</code> and <code>time</code> columns of the result tables. They are written as real Excel dates and
+times (the time shown to the millisecond), which R and Python read as such. Every sheet has a
+<code>contains_marker</code> column: whether the peak, the rate window or the section touches a marked sample.</p>
 
 <p><code>section_id</code> is the position of the section within its channel, starting at 1. A dialog confirms the
 written paths; the folder is remembered for the next export.</p>

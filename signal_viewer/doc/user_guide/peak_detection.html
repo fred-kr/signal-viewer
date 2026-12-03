@@ -174,7 +174,18 @@ Settle the configuration first, then correct single peaks.</p>
 <h2 id="navigate"><a name="navigate"></a>Navigate the plot</h2>
 
 <p>The upper plot shows the processed signal with the peaks, the lower one the rate; both share the time axis along
-the top, which shows elapsed time as <code>h:mm:ss</code> and adapts its unit to the zoom level.</p>
+the top. Right-click a plot and choose <b>Time axis</b> to switch it between the <i>time of day</i> from the file's
+date-time column (<code>HH:MM:SS.mmm</code> close up, <code>HH:MM</code>, and only the full hour when zoomed out
+over days, with the visible dates in its label), the <i>time elapsed since the file start</i> (<code>30 h</code>,
+<code>30:15</code>, <code>30:15:02.250</code>) and <i>Original</i>, the time since the section start. The result
+plot follows the same choice. A file without a date-time column shows the elapsed time in place of the time of
+day.</p>
+
+<p>Right-click the lower plot and choose <b>Lower plot</b> to switch it between the <i>Rate (bpm)</i> and the
+<i>Peak spacing</i>: the seconds since the previous peak, one dot at the later peak of each pair, updated after
+every peak edit. Beats that were counted twice show up as two alternating bands. The axis ends 25 % above the 99th
+percentile, so that long pauses do not flatten everything else; the legend counts the dots above it. Both choices
+are also in Settings &gt; Plot and are remembered.</p>
 
 <ul>
     <li><b>Mouse wheel</b> zooms the time axis around the cursor. <b>Left-drag</b> pans along the time axis.</li>
@@ -219,6 +230,20 @@ file stores the positions. Adding a peak you removed before (or the reverse) can
 <p>The rate in the lower plot is recomputed after every edit once the section has more than three peaks. To change
 how the rate is computed without losing the edits, select a configuration with the wanted rate settings and press
 <b>Update Rate</b> instead of Run (see <a href="results.html#rate">Rate calculation</a>).</p>
+
+<h2 id="markers"><a name="markers"></a>Markers</h2>
+
+<p>A marker flags a stretch of the recording, e.g. an event or an artefact, so it can be found again in the
+results. Ctrl+drag a rectangle, then press <b>Ctrl+M</b> (Plot &gt; Mark Selection). Only the left and right edge
+of the rectangle count: every sample in between is marked, whatever the signal value, and shown shaded red on the
+signal plot, the lower plot and the result plot. <b>Ctrl+Shift+M</b> (Plot &gt; Remove Markers in Selection)
+removes the markers inside a rectangle. Markers belong to a section and need an unlocked user section. They are no
+peak edit: Run, Reset and Clear Peaks keep them, and a <a href="projects.html">project file</a> stores them.</p>
+
+<p>The result tables and every sheet of the Excel export get a <code>contains_marker</code> column with TRUE or
+FALSE: for a peak, whether the peak sample is marked; for a rate window, whether the window holds at least one
+marked sample; for a section (Global Bounds), whether any of its samples is marked. The result of a locked section
+is fixed: unlock it to change its markers, then lock it again.</p>
 
 <p class="nav">Next: <a href="results.html">Results and export</a></p>
 

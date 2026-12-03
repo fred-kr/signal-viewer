@@ -1,23 +1,27 @@
 """`PlotController`: the two linked pyqtgraph plots of the Graph page (signal with peaks above, rate below)."""
 
+import datetime as dt
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import numpy.typing as npt
+import polars as pl
 import pyqtgraph as pg
 from loguru import logger
 from pyqtgraph.graphicsItems.ViewBox import ViewBox
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.constants import SECTION_INDEX_COL
-from signal_viewer.enum_defs import PointSymbols, SectionChange, SVGColors
+from signal_viewer.constants import SECTION_INDEX_COL, TIMESTAMP_COL
+from signal_viewer.enum_defs import GraphLowerPanel, PointSymbols, SectionChange, SVGColors, TimeAxisMode
+from signal_viewer.help_texts import enum_doc
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_plots.graphic_items import (
     ClickableRegionItem,
     EditingViewBox,
     TimeDeltaAxisItem,
 )
+from signal_viewer.sv_plots.result_plot import spacing_axis_top
 from signal_viewer.utils import make_qbrush, make_qpen, safe_disconnect
 
 if TYPE_CHECKING:
@@ -26,6 +30,21 @@ if TYPE_CHECKING:
     from signal_viewer.sv_data.data_models import SectionListModel
     from signal_viewer.sv_data.section import Section
     from signal_viewer.sv_gui import SVGUI
+
+
+def clock_reference(stamps: pl.Series) -> tuple[dt.datetime, float] | None:
+    """
+    The clock time of sample 0 and the seconds per sample of a timestamp column, from its first and last present
+    time; `None` when no time is present. Missing times at either end (or in between) do not matter.
+    """
+    present = stamps.is_not_null()
+    if not present.any():
+        return None
+    positions = np.flatnonzero(present.to_numpy())
+    first, last = int(positions[0]), int(positions[-1])
+    t_first, t_last = stamps[first], stamps[last]
+    seconds_per_sample = (t_last - t_first).total_seconds() / (last - first) if last > first else 1.0
+    return t_first - dt.timedelta(seconds=first * seconds_per_sample), seconds_per_sample
 
 
 class PlotController(QtCore.QObject):
@@ -39,14 +58,22 @@ class PlotController(QtCore.QObject):
 
     sig_scatter_data_changed = QtCore.Signal(str, object)  # (UpdatePeaksAction, section indices)
     sig_section_clicked = QtCore.Signal(object)  # the clicked Section
+    sig_time_axis_mode_changed = QtCore.Signal(object)  # TimeAxisMode chosen in the right-click menu
 
     def __init__(self, parent: QtCore.QObject | None, gui: SVGUI) -> None:
         super().__init__(parent)
 
         self._gui = gui
         self.regions: list[ClickableRegionItem] = []
+        self.marker_regions: list[pg.LinearRegionItem] = []  # on the signal plot
+        self.rate_marker_regions: list[pg.LinearRegionItem] = []  # the same spans on the rate (bpm) plot
         self._show_regions = False
         self._section_model: SectionListModel | None = None
+        self._time_mode_actions: dict[TimeAxisMode, list[QtGui.QAction]] = {}
+        self._time_menus: list[QtWidgets.QMenu] = []
+        self._lower_panel = GraphLowerPanel(Config.plot.graph_lower_panel)
+        self._lower_panel_actions: dict[GraphLowerPanel, QtGui.QAction] = {}
+        self._lower_panel_section: Section | None = None  # what the lower plot shows; redrawn when the panel is switched
 
         self._setup_plot_widgets()
         self._setup_plot_items()
@@ -85,6 +112,11 @@ class PlotController(QtCore.QObject):
 
         p_rate.vb.enableAutoRange(ViewBox.YAxis, enable=True)
         p_rate.vb.setAutoVisible(y=False)
+
+        for plot_widget in (self.pw_main, self.pw_rate):
+            self._add_time_axis_menu(plot_widget)
+        self.set_time_axis_mode(Config.plot.time_axis_mode)
+        self._add_lower_panel_menu()
 
         p_main.vb.setXLink("rate_plot")
 
@@ -171,6 +203,31 @@ class PlotController(QtCore.QObject):
         )
         self.rate_curve = rate_curve
         self.pw_rate.addItem(self.rate_curve)
+        self._apply_lower_panel_style()
+
+    def _apply_lower_panel_style(self, spacing_note: str = "") -> None:
+        """
+        Styles `rate_curve`, which carries whatever the lower plot shows, for the current panel: a line for the rate,
+        dots for the peak spacing, with the matching legend text and y-axis behaviour. `spacing_note` is added to the
+        legend text of the peak spacing.
+        """
+        if self.rate_curve is None:
+            return
+        spacing = self._lower_panel == GraphLowerPanel.PeakSpacing
+        if spacing:
+            self.rate_curve.setPen(None)
+            self.rate_curve.setSymbol("o")
+            self.rate_curve.setSymbolSize(3)
+            self.rate_curve.setSymbolPen(None)
+            self.rate_curve.setSymbolBrush(make_qbrush(SVGColors.IndianRed))
+        else:
+            self.rate_curve.setSymbol(None)
+            self.rate_curve.setPen(make_qpen(SVGColors.IndianRed, width=1))
+            self.pw_rate.plotItem.vb.enableAutoRange(ViewBox.YAxis, enable=True)
+        legend = self.pw_rate.plotItem.legend
+        label = legend.getLabel(self.rate_curve) if legend is not None else None
+        if label is not None:
+            label.setText(f"Peak spacing [s]{spacing_note}" if spacing else "Rate")
 
     def _remove_rate_curve(self) -> None:
         if self.rate_curve is None:
@@ -249,6 +306,10 @@ class PlotController(QtCore.QObject):
 
         self.unbind_section_model()
         self.clear_regions()
+        # `pw_main.clear()` / `pw_rate.clear()` above already removed them from the plots
+        self.marker_regions.clear()
+        self.rate_marker_regions.clear()
+        self._lower_panel_section = None
         self._remove_plot_data_items()
         self._setup_plot_data_items()
 
@@ -416,19 +477,192 @@ class PlotController(QtCore.QObject):
         """
         if SectionChange.SIGNAL in flags:
             self.set_signal_data(section.processed_signal)
+            self.set_time_reference_from_section(section)
         if SectionChange.PEAKS in flags:
             pos = section.get_peak_pos()
             self.set_peak_data(pos.get_column(SECTION_INDEX_COL), pos.get_column(section.processed_signal_name))
-        if SectionChange.RATE in flags:
-            rate = section.rate_data
-            if rate.is_empty() or "rate_bpm" not in rate.columns:
-                if self.rate_curve is not None:
-                    self.rate_curve.clear()
-            else:
-                self.set_rate_data(x_data=rate.get_column(SECTION_INDEX_COL), y_data=rate.get_column("rate_bpm"))
+        if flags & (SectionChange.PEAKS | SectionChange.RATE):
+            self._lower_panel_section = section
+            if SectionChange.RATE in flags or self._lower_panel == GraphLowerPanel.PeakSpacing:
+                self._draw_lower_panel(section)
+        if SectionChange.MARKERS in flags:
+            self.set_marker_ranges(section.marker_ranges())
         if SectionChange.LOCK in flags:
             # The base section is created locked, so this also blocks edits on it.
             self.block_clicks = section.is_locked
+
+    def _draw_lower_panel(self, section: Section) -> None:
+        """Fills the lower plot from `section`: its rate, or the seconds between its peaks."""
+        if self.rate_curve is None:
+            return
+        if self._lower_panel == GraphLowerPanel.PeakSpacing:
+            self._draw_peak_spacing(section)
+            return
+        self._apply_lower_panel_style()
+        rate = section.rate_data
+        if rate.is_empty() or "rate_bpm" not in rate.columns:
+            self.rate_curve.clear()
+        else:
+            self.set_rate_data(x_data=rate.get_column(SECTION_INDEX_COL), y_data=rate.get_column("rate_bpm"))
+
+    def _draw_peak_spacing(self, section: Section) -> None:
+        if self.rate_curve is None:
+            return
+        peaks = section.peaks_local.to_numpy().astype(np.int64)
+        if peaks.size < 2:
+            self._apply_lower_panel_style()
+            self.rate_curve.clear()
+            return
+        spacing = np.diff(peaks) / section.sampling_rate
+        top, n_above = spacing_axis_top(spacing)
+        self._apply_lower_panel_style(f", {n_above} longer than {top:.3g} s not shown" if n_above else "")
+        self.set_rate_data(x_data=peaks[1:], y_data=spacing)
+        self.pw_rate.plotItem.vb.setYRange(0.0, top, padding=0.02)
+
+    @property
+    def lower_panel(self) -> GraphLowerPanel:
+        """What the lower plot shows; stored in `Config.plot.graph_lower_panel`."""
+        return self._lower_panel
+
+    @QtCore.Slot(object)
+    def set_lower_panel(self, panel: GraphLowerPanel | str) -> None:
+        """Switches the lower plot (and the menu check marks) to `panel`, remembers it and redraws."""
+        panel = GraphLowerPanel(panel)
+        self._lower_panel = panel
+        Config.plot.graph_lower_panel = panel
+        for action_panel, action in self._lower_panel_actions.items():
+            action.setChecked(action_panel == panel)
+        self._apply_lower_panel_style()
+        if self._lower_panel_section is not None:
+            self._draw_lower_panel(self._lower_panel_section)
+
+    def _add_lower_panel_menu(self) -> None:
+        """Adds "Lower plot > Rate (bpm) / Peak spacing" to the right-click menu of the lower plot."""
+        menu = self.pw_rate.getPlotItem().vb.menu
+        submenu = QtWidgets.QMenu("Lower plot", menu)
+        group = QtGui.QActionGroup(submenu)
+        group.setExclusive(True)
+        for panel, text in ((GraphLowerPanel.Rate, "Rate (bpm)"), (GraphLowerPanel.PeakSpacing, "Peak spacing")):
+            action = QtGui.QAction(text, submenu, checkable=True)
+            action.setToolTip(enum_doc(panel))
+            action.setChecked(panel == self._lower_panel)
+            action.triggered.connect(lambda _checked=False, p=panel: self.set_lower_panel(p))
+            group.addAction(action)
+            submenu.addAction(action)
+            self._lower_panel_actions[panel] = action
+        menu.addMenu(submenu)
+        self._time_menus.append(submenu)  # keeps the Python wrapper alive
+
+    @property
+    def time_axes(self) -> list[TimeDeltaAxisItem]:
+        """The top axes of the signal and the rate plot."""
+        axes = [pw.getPlotItem().getAxis("top") for pw in (self.pw_main, self.pw_rate)]
+        return [axis for axis in axes if isinstance(axis, TimeDeltaAxisItem)]
+
+    def set_time_reference_from_section(self, section: Section) -> None:
+        """
+        Hands both top axes the time of `section`: the clock time of its first sample (from the `timestamp` column;
+        `None` when the file has none), the seconds per sample, and the seconds from the file start to the section
+        start. The seconds per sample come from the section's first and last timestamp, so the axis matches the
+        file's clock at both ends however far the logger's rate is off.
+        """
+        start, seconds_per_sample = None, 1 / max(section.sampling_rate, 1)
+        elapsed_offset = section.global_bounds[0] * seconds_per_sample
+        reference = clock_reference(section.data.get_column(TIMESTAMP_COL)) if TIMESTAMP_COL in section.data.columns else None
+        if reference is not None:
+            start, seconds_per_sample = reference
+            file_start = self._file_start_time()
+            elapsed_offset = (
+                (start - file_start).total_seconds()
+                if file_start is not None
+                else section.global_bounds[0] * seconds_per_sample
+            )
+        for axis in self.time_axes:
+            axis.set_time_reference(start, seconds_per_sample, elapsed_offset)
+
+    def _file_start_time(self) -> dt.datetime | None:
+        """Clock time of the file's first row: the first timestamp of the base section, if there is one."""
+        base = self._section_model.get_base_section() if self._section_model is not None else None
+        if base is None or TIMESTAMP_COL not in base.data.columns:
+            return None
+        reference = clock_reference(base.data.get_column(TIMESTAMP_COL))
+        return reference[0] if reference is not None else None
+
+    @property
+    def time_axis_mode(self) -> TimeAxisMode:
+        """What the time axes show; stored in `Config.plot.time_axis_mode`."""
+        return self._time_axis_mode
+
+    @QtCore.Slot(object)
+    def set_time_axis_mode(self, mode: TimeAxisMode | str) -> None:
+        """
+        Switches both time axes (and the menu check marks) to `mode` and remembers it in the settings. Emits
+        `sig_time_axis_mode_changed` so the Results figure follows.
+        """
+        mode = TimeAxisMode(mode)
+        changed = mode != getattr(self, "_time_axis_mode", None)
+        self._time_axis_mode = mode
+        Config.plot.time_axis_mode = mode
+        for axis in self.time_axes:
+            axis.set_mode(mode)
+        for action_mode, actions in self._time_mode_actions.items():
+            for action in actions:
+                action.setChecked(action_mode == mode)
+        if changed:
+            self.sig_time_axis_mode_changed.emit(mode)
+
+    def _add_time_axis_menu(self, plot_widget: pg.PlotWidget) -> None:
+        """Adds "Time axis > Time of day / Elapsed since file start" to the plot's right-click menu."""
+        menu = plot_widget.getPlotItem().vb.menu
+        submenu = QtWidgets.QMenu("Time axis", menu)
+        group = QtGui.QActionGroup(submenu)
+        group.setExclusive(True)
+        for mode, text in (
+            (TimeAxisMode.Original, "Original (since section start)"),
+            (TimeAxisMode.Elapsed, "Elapsed since file start"),
+            (TimeAxisMode.TimeOfDay, "Time of day"),
+        ):
+            action = QtGui.QAction(text, submenu, checkable=True)
+            action.setToolTip(enum_doc(mode))
+            action.triggered.connect(lambda _checked=False, m=mode: self.set_time_axis_mode(m))
+            group.addAction(action)
+            submenu.addAction(action)
+            self._time_mode_actions.setdefault(mode, []).append(action)
+        menu.addSeparator()
+        menu.addMenu(submenu)
+        self._time_menus.append(submenu)  # keeps the Python wrapper alive
+
+    def set_marker_ranges(self, ranges: Sequence[tuple[int, int]]) -> None:
+        """
+        Draws one shaded, non-interactive band per marked range (inclusive section indices) behind the signal and
+        behind the rate curve, replacing the bands drawn before. Both plots share the section-index x-axis.
+        """
+        for plot_widget, regions in ((self.pw_main, self.marker_regions), (self.pw_rate, self.rate_marker_regions)):
+            for region in regions:
+                plot_widget.removeItem(region)
+                region.setParent(None)
+            regions.clear()
+            for start, stop in ranges:
+                region = self._make_marker_region(start, stop)
+                regions.append(region)
+                plot_widget.addItem(region)
+
+    @staticmethod
+    def _make_marker_region(start: int, stop: int) -> pg.LinearRegionItem:
+        brush_color = SVGColors.Crimson.qcolor()
+        brush_color.setAlpha(45)
+        pen_color = SVGColors.Crimson.qcolor()
+        pen_color.setAlpha(120)
+        region = pg.LinearRegionItem(
+            values=(start, stop),
+            brush=make_qbrush(brush_color),
+            pen=make_qpen(pen_color, width=1),
+            movable=False,
+        )
+        region.setZValue(-10)  # behind the curve, so clicks still reach it for adding peaks
+        region.setAcceptHoverEvents(False)
+        region.setToolTip(f"Marker: samples {start} to {stop}")
+        return region
 
     def set_signal_data(self, y_data: npt.ArrayLike, clear: bool = False) -> None:
         """

@@ -2,8 +2,9 @@
 `Section`: a contiguous stretch of one channel with its processed signal, peaks and rate.
 
 Every channel starts with a base section covering the whole file; the user creates further sections as slices of
-it. A section holds one polars frame (`data`) with the raw signal, the processed signal, the `is_peak` and
-`is_manual` flags and a running `section_index`; every mutation replaces the frame. Locking a section computes its
+it. A section holds one polars frame (`data`) with the raw signal, the processed signal, the `is_peak`,
+`is_manual` and `is_marker` flags, a running `section_index` and, when the file has one, the clock time of every
+sample (`timestamp`); every mutation replaces the frame. Locking a section computes its
 result frames (`peak_data`, `rate_data`) and freezes it. The module-level `compute_*` functions are pure, so the
 workers in `sv_data.workers` can run them on a snapshot of the frame.
 """
@@ -24,13 +25,27 @@ from loguru import logger
 # import neurokit2 as
 from neurokit2.signal import signal_rate
 
-from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, SECTION_INDEX_COL
+from signal_viewer.constants import (
+    CONTAINS_MARKER_COL,
+    DATE_COL,
+    INDEX_COL,
+    IS_MANUAL_COL,
+    IS_MARKER_COL,
+    IS_PEAK_COL,
+    RISE_HEIGHT_COL,
+    RISE_TIME_COL,
+    SECTION_INDEX_COL,
+    TIME_COL,
+    TIMESTAMP_COL,
+)
 from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
+    PeakDirection,
+    PeakRefinementMethod,
     RateComputationMethod,
 )
-from signal_viewer.sv_data.peak_detection import run_peak_steps
-from signal_viewer.sv_data.processing_config import ProcessingConfig
+from signal_viewer.sv_data.peak_detection import rise_before_peaks, run_peak_steps
+from signal_viewer.sv_data.processing_config import ProcessingConfig, direction_of
 from signal_viewer.sv_data.signal_processing import filter_signal, standardize_signal
 from signal_viewer.type_defs import (
     DetailedSectionResultDict,
@@ -59,9 +74,19 @@ def compute_peak_data(
     include_times: bool = False,
     include_intervals: bool = False,
     include_info: bool = False,
+    include_marker: bool = False,
+    include_rise: bool = False,
+    rise_direction: Literal["up", "down"] = "up",
+    max_rise_samples: int | None = None,
 ) -> pl.DataFrame:
     """
     One row per peak in `data`, with the section index and the processed signal value, plus the requested columns.
+
+    `include_marker` adds `contains_marker`: whether the peak sample lies in a marked range (`is_marker`).
+    `include_rise` adds `rise_height` and `rise_time` (seconds) after the value: the rise from the trough before
+    each peak (`peak_detection.rise_before_peaks` with `rise_direction` and `max_rise_samples`; see
+    `rise_settings`). When the file has a clock time (`timestamp`), `date` and `time` of each peak follow the
+    section index.
 
     Pure: reads `data` only, so it can run on a worker thread with a snapshot of a section's frame.
 
@@ -73,7 +98,7 @@ def compute_peak_data(
     peak_rows = (
         data.lazy()
         .filter(pl.col(IS_PEAK_COL) == 1)
-        .select(SECTION_INDEX_COL, INDEX_COL, processed_signal_name)
+        .select(SECTION_INDEX_COL, INDEX_COL, processed_signal_name, *_timestamp_cols(data))
         .collect()
     )
     section_peaks = peak_rows.get_column(SECTION_INDEX_COL)
@@ -81,6 +106,16 @@ def compute_peak_data(
         raise RuntimeError(f"Need at least 3 detected peaks to create a result, got {section_peaks.len()}")
 
     peak_df = peak_rows.select(SECTION_INDEX_COL, processed_signal_name)
+    if include_rise:
+        heights, samples = rise_before_peaks(
+            data.get_column(processed_signal_name).to_numpy(),
+            section_peaks.to_numpy().astype(np.intp),
+            rise_direction,
+            max_rise_samples,
+        )
+        peak_df = peak_df.with_columns(
+            pl.Series(RISE_HEIGHT_COL, heights), pl.Series(RISE_TIME_COL, samples / sampling_rate)
+        )
     if include_global:
         peak_df = peak_df.with_columns(peak_rows.get_column(INDEX_COL).alias("global_index"))
     if include_times:
@@ -89,14 +124,73 @@ def compute_peak_data(
         peak_df = peak_df.with_columns(section_peaks.diff().fill_null(0).alias("peak_intervals"))
     if include_info and info_name is not None and info_name in data.columns:
         peak_df = peak_df.with_columns(data.get_column(info_name).gather(section_peaks).alias(info_name))
-    return peak_df
+    if include_marker:
+        peak_df = peak_df.with_columns(_marker_flags(data).gather(section_peaks).alias(CONTAINS_MARKER_COL))
+    return _with_date_and_time(peak_df, peak_rows)
+
+
+def rise_settings(params: ProcessingParameters) -> tuple[Literal["up", "down"], int | None]:
+    """
+    Direction and trough search span (samples, `None` = back to the previous peak) of the `rise_height` /
+    `rise_time` columns for peaks found with the recorded detection steps.
+
+    A slope gate among the steps gives both: its direction and its maximum rise time, so the columns state what the
+    gate measured. Without one the direction is that of the detector (valleys for the local minima) and the trough is
+    searched back to the previous peak. Peaks without recorded steps (added by hand only) count as pointing up.
+    """
+    steps = params.peak_steps
+    if not steps:
+        return "up", None
+    direction = direction_of(steps[0].method)
+    max_rise_samples: int | None = None
+    for step in steps[1:]:
+        if step.method == PeakRefinementMethod.SlopeGate and step.params is not None:
+            direction = PeakDirection(step.params.get("direction", direction))
+            if "max_rise_time" in step.params:
+                max_rise_samples = max(1, round(float(step.params["max_rise_time"]) * params.sampling_rate))
+    return ("down" if direction == PeakDirection.Down else "up"), max_rise_samples
+
+
+def _timestamp_cols(data: pl.DataFrame) -> list[str]:
+    """`["timestamp"]` when `data` carries the file's clock time, else nothing; for `select(*...)`."""
+    return [TIMESTAMP_COL] if TIMESTAMP_COL in data.columns else []
+
+
+def _with_date_and_time(df: pl.DataFrame, source: pl.DataFrame) -> pl.DataFrame:
+    """
+    `df` with the `date` and `time` of the rows of `source` inserted after its first column, which is the section
+    index. Unchanged when `source` has no `timestamp`, or when `df` already has a column of either name. `source` has
+    one row per row of `df`.
+    """
+    if TIMESTAMP_COL not in source.columns or DATE_COL in df.columns or TIME_COL in df.columns:
+        return df  # no clock time, or the info column already uses one of the names
+    timestamp = source.get_column(TIMESTAMP_COL)
+    return df.insert_column(1, timestamp.dt.date().alias(DATE_COL)).insert_column(
+        2, timestamp.dt.time().alias(TIME_COL)
+    )
+
+
+def _marker_flags(data: pl.DataFrame) -> pl.Series:
+    """`is_marker` of `data` as booleans; all `False` for a frame built without the column."""
+    if IS_MARKER_COL not in data.columns:
+        return pl.Series(CONTAINS_MARKER_COL, [False] * data.height, pl.Boolean)
+    return data.get_column(IS_MARKER_COL) == 1
+
+
+def _flag_ranges(flags: npt.NDArray[np.bool_]) -> list[tuple[int, int]]:
+    """The stretches of `True` in `flags` as inclusive `(start, stop)` indices, in order."""
+    edges = np.diff(np.concatenate(([False], flags, [False])).astype(np.int8))
+    starts = np.flatnonzero(edges == 1)
+    stops = np.flatnonzero(edges == -1) - 1
+    return [(int(a), int(b)) for a, b in zip(starts, stops, strict=True)]
 
 
 def compute_rate_instant(data: pl.DataFrame, sampling_rate: int, desired_length: int | None = None) -> pl.DataFrame:
     """
     Instantaneous rate (per minute) from the peaks in `data`. See `neurokit2.signal_rate`.
 
-    Returns an empty frame when there are fewer than 2 peaks, since no rate exists then.
+    `contains_marker` says per sample whether it is marked. Returns an empty frame when there are fewer than 2 peaks,
+    since no rate exists then.
     """
     peaks = data.lazy().filter(pl.col(IS_PEAK_COL) == 1).select(SECTION_INDEX_COL).collect().to_series().to_numpy()
     if peaks.shape[0] < 2:
@@ -109,10 +203,12 @@ def compute_rate_instant(data: pl.DataFrame, sampling_rate: int, desired_length:
     if desired_length is None:
         desired_length = data.height
     inst_rate = signal_rate(peaks, sampling_rate=sampling_rate, desired_length=desired_length)
-    return pl.DataFrame(
+    rate_df = pl.DataFrame(
         {SECTION_INDEX_COL: data.get_column(SECTION_INDEX_COL), "rate_bpm": inst_rate},
         schema_overrides={SECTION_INDEX_COL: pl.Int32, "rate_bpm": pl.Float64},
     )
+    rate_df = rate_df.with_columns(_marker_flags(data).alias(CONTAINS_MARKER_COL))
+    return _with_date_and_time(rate_df, data)
 
 
 def compute_rate_rolling(
@@ -128,7 +224,14 @@ def compute_rate_rolling(
     label: Literal["left", "right", "datapoint"] = "datapoint",
     incomplete_window_method: IncompleteWindowMethod = IncompleteWindowMethod.Drop,
 ) -> pl.DataFrame:
-    """Rate per rolling window (peaks per minute), optionally with summary statistics of the info column."""
+    """
+    Rate per rolling window (peaks per minute) and `contains_marker` (the window holds at least one marked sample).
+    With `full_info`, also the window's peak and row counts and summary statistics of the info column. When the file
+    has a clock time, `date` and `time` of the window start follow the section index.
+
+    `contains_marker` is always present: an unlocked section's rate is recomputed without `full_info` after every
+    edit, and that rate is what gets exported when the user exports without locking again.
+    """
     every = sec_new_window_every * sampling_rate
     period = sec_window_length * sampling_rate
     offset = sec_start_at * sampling_rate
@@ -140,6 +243,12 @@ def compute_rate_rolling(
     # period = 90 * 400 = 36000
     # peaks_in_window_to_peaks_per_minute = 24000 / 36000 = 0.666
     # rate_bpm = peaks_in_window * 0.666
+
+    if IS_MARKER_COL not in data.columns:
+        data = data.with_columns(pl.lit(0, pl.Int8).alias(IS_MARKER_COL))
+    marker_agg = (pl.max(IS_MARKER_COL) == 1).alias(CONTAINS_MARKER_COL)
+    # The clock time of a window is that of its first row, the window start (`label="datapoint"`).
+    window_aggs = [marker_agg, *(pl.first(c) for c in _timestamp_cols(data))]
 
     rr_df = (
         data.lazy()
@@ -157,6 +266,7 @@ def compute_rate_rolling(
         rr_df = rr_df.agg(
             pl.sum(IS_PEAK_COL).alias("peaks_in_window"),
             pl.len().alias("rows_in_window"),
+            *window_aggs,
             pl.mean(info_name).round(1).name.suffix("_mean"),
             pl.std(info_name).name.suffix("_std"),
             pl.min(info_name).name.suffix("_min"),
@@ -167,6 +277,7 @@ def compute_rate_rolling(
         rr_df = rr_df.agg(
             pl.sum(IS_PEAK_COL).alias("peaks_in_window"),
             pl.len().alias("rows_in_window"),
+            *window_aggs,
         )
 
     if incomplete_window_method == IncompleteWindowMethod.Drop:
@@ -191,9 +302,12 @@ def compute_rate_rolling(
         rr_df = rr_df.select(
             pl.col(grp_col).cast(pl.Int32),
             pl.col("rate_bpm").cast(pl.Float64),
+            pl.col(CONTAINS_MARKER_COL),
+            *_timestamp_cols(data),
         )
 
-    return rr_df.collect().shrink_to_fit()
+    rate_df = rr_df.collect()
+    return _with_date_and_time(rate_df.drop(_timestamp_cols(data)), rate_df).shrink_to_fit()
 
 
 def compute_rate_data(
@@ -448,8 +562,8 @@ class Section:
     A contiguous stretch of one channel: raw and processed signal, peaks, manual edits and the resulting rate.
 
     `data` holds one row per sample with `index` (row in the file), `section_index` (row in the section), the raw
-    signal column `signal_name`, the processed copy `processed_signal_name`, `is_peak`, `is_manual` and, when
-    present, the info column. Processing and peak edits replace `data` with a new frame (polars frames are immutable),
+    signal column `signal_name`, the processed copy `processed_signal_name`, `is_peak`, `is_manual`, `is_marker`
+    (samples marked with Ctrl+M) and, when present, the info column and the clock time (`timestamp`). Processing and peak edits replace `data` with a new frame (polars frames are immutable),
     which is why views are handed the frame again after every change.
 
     `applied_config` is the processing configuration of the last Run, with the section's current rate settings; it
@@ -521,6 +635,7 @@ class Section:
                 pl.col(signal_name).alias(self.processed_signal_name),
                 pl.lit(0, pl.Int8).alias(IS_PEAK_COL),
                 pl.lit(0, pl.Int8).alias(IS_MANUAL_COL),
+                pl.lit(0, pl.Int8).alias(IS_MARKER_COL),
             )
             .collect()
         )
@@ -577,7 +692,14 @@ class Section:
         r_data = self._result_data.rate_data
         if "rate_bpm" not in r_data.columns:
             # No rate yet (section not locked): an empty frame with the export schema, so it concatenates cleanly.
-            return pl.DataFrame(schema={INDEX_COL: pl.Int32, "rate_bpm": pl.Float64, "group_var": pl.String})
+            return pl.DataFrame(
+                schema={
+                    INDEX_COL: pl.Int32,
+                    "rate_bpm": pl.Float64,
+                    "group_var": pl.String,
+                    CONTAINS_MARKER_COL: pl.Boolean,
+                }
+            )
         temp_df = r_data.select(
             ((pl.int_range(pl.len(), dtype=pl.Int32) * (step_size * self.sampling_rate)) + self.global_bounds[0]).alias(
                 "index"
@@ -589,6 +711,12 @@ class Section:
         info_mean_col = f"{self.info_name}_mean"
         if self.info_name is not None and info_mean_col in r_data.columns:
             temp_df = temp_df.insert_column(1, r_data.get_column(info_mean_col))
+        if CONTAINS_MARKER_COL in r_data.columns:
+            temp_df = temp_df.with_columns(r_data.get_column(CONTAINS_MARKER_COL))
+        if DATE_COL in r_data.columns:
+            temp_df = temp_df.insert_column(1, r_data.get_column(DATE_COL)).insert_column(
+                2, r_data.get_column(TIME_COL)
+            )
         return temp_df
 
     @property
@@ -607,15 +735,55 @@ class Section:
 
     @property
     def global_bounds_df(self) -> pl.DataFrame:
-        """Section number and first / last file row as a one-row frame, for the `Global Bounds` export sheet."""
+        """
+        Section number, first / last file row and whether any sample is marked, as a one-row frame, for the
+        `Global Bounds` export sheet.
+        """
         return pl.DataFrame(
             {
                 "section_id": [self.section_id.as_num()],
                 "global_start": [self.global_bounds[0]],
                 "global_end": [self.global_bounds[1]],
+                CONTAINS_MARKER_COL: [self.has_markers],
             },
-            schema={"section_id": pl.Int32, "global_start": pl.Int32, "global_end": pl.Int32},
+            schema={
+                "section_id": pl.Int32,
+                "global_start": pl.Int32,
+                "global_end": pl.Int32,
+                CONTAINS_MARKER_COL: pl.Boolean,
+            },
         )
+
+    @property
+    def has_markers(self) -> bool:
+        """Whether at least one sample of the section is marked."""
+        return bool((self.data.get_column(IS_MARKER_COL) == 1).any())
+
+    def set_marker_range(self, start: int, stop: int, marked: bool) -> None:
+        """
+        Marks (`marked=True`) or unmarks the section indices `[start, stop]`, clamped to the section.
+
+        Markers are annotations of the recording, so resetting peaks or reprocessing the signal keeps them. A locked
+        section refuses the change.
+        """
+        if self.is_locked:
+            logger.warning("The section is locked. Unlock it before changing markers.")
+            return
+        start, stop = max(int(start), 0), min(int(stop), self.data.height - 1)
+        if stop < start:
+            return
+        self.data = self.data.with_columns(
+            pl.when(pl.col(SECTION_INDEX_COL).is_between(start, stop))
+            .then(pl.lit(1 if marked else 0))
+            .otherwise(pl.col(IS_MARKER_COL))
+            .cast(pl.Int8)
+            .alias(IS_MARKER_COL)
+        )
+        self._rate_is_synced = False  # the rate carries `contains_marker`
+
+    def marker_ranges(self) -> list[tuple[int, int]]:
+        """The marked stretches as inclusive `(start, stop)` section indices, in order. For drawing and saving."""
+        return _flag_ranges(self.data.get_column(IS_MARKER_COL).to_numpy() == 1)
 
     @property
     def is_locked(self) -> bool:
@@ -1014,6 +1182,11 @@ class Section:
             and self.peaks_local.is_empty()
         )
 
+    @property
+    def processing_parameters(self) -> ProcessingParameters:
+        """What was done to the signal and peaks; read-only view for the result workers and the tests."""
+        return self._processing_parameters
+
     def derived_frame(self) -> pl.DataFrame:
         """
         What a project file stores of the section besides the raw data: the processed signal, `is_peak` and an
@@ -1120,7 +1293,7 @@ class Section:
 
     def lock_result(self) -> None:
         """Computes the final result synchronously and locks the section. `SectionResultWorker` is the threaded form."""
-        self.update_peak_data(include_global=True, include_info=True)
+        self.update_peak_data(include_global=True, include_info=True, include_marker=True, include_rise=True)
         self.update_rate_data(full_info=True, force=True)
         self.set_locked(True)
 
@@ -1154,6 +1327,8 @@ class Section:
         include_times: bool = False,
         include_intervals: bool = False,
         include_info: bool = False,
+        include_marker: bool = False,
+        include_rise: bool = False,
     ) -> None:
         """
         Update the peak data for the section.
@@ -1168,12 +1343,17 @@ class Section:
             Whether to add a column for the intervals between peaks, by default False
         include_info : bool, optional
             Whether to add a column with the values in the `info_name` column, by default False
+        include_marker : bool, optional
+            Whether to add the `contains_marker` column, by default False
+        include_rise : bool, optional
+            Whether to add the `rise_height` and `rise_time` columns (see `rise_settings`), by default False
 
         Raises
         ------
         RuntimeError
             If the number of detected peaks is less than 3.
         """
+        rise_direction, max_rise_samples = rise_settings(self._processing_parameters)
         self.peak_data = compute_peak_data(
             self.data,
             self.processed_signal_name,
@@ -1183,6 +1363,10 @@ class Section:
             include_times=include_times,
             include_intervals=include_intervals,
             include_info=include_info,
+            include_marker=include_marker,
+            include_rise=include_rise,
+            rise_direction=rise_direction,
+            max_rise_samples=max_rise_samples,
         )
 
     def reset_signal(self) -> None:

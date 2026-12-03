@@ -29,8 +29,14 @@
     <li>One row per sample, one column per channel, column names in the first row.</li>
     <li>Only numeric columns can be the signal or info channel. A column with a stray non-numeric value in its first
         10000 rows is read as text and does not appear in the lists.</li>
-    <li>The column names <code>index</code>, <code>section_index</code>, <code>is_peak</code> and
-        <code>is_manual</code> are reserved.</li>
+    <li>The column names <code>index</code>, <code>section_index</code>, <code>is_peak</code>,
+        <code>is_manual</code>, <code>is_marker</code> and <code>timestamp</code> are reserved.</li>
+    <li>Empty lines, e.g. between hourly logger files that were appended into one, are skipped and do not
+        count as samples. A row with values but no time gets a time interpolated from its neighbours.</li>
+    <li>The first date-time column is the clock time of the recording, e.g. a text column like
+        <code>2026-08-05 17:00:00.275</code> or an Excel date. It sets the sampling rate (the rows in the first
+        second), the time-of-day axis of the plots and the <code>date</code> and <code>time</code> columns of the
+        results. It is stored in a <a href="project_file.html">project file</a> with the raw data.</li>
 </ul>
 
 <h3 id="time-column"><a name="time-column"></a>Sampling rate detection</h3>

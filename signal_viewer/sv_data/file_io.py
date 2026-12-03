@@ -7,7 +7,7 @@ Tabular files are otherwise read by polars directly in `DataController._read_fra
 import datetime
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import mne.io
 import polars as pl
@@ -227,11 +227,16 @@ def write_xlsx(
                 _prepend_literal(s.get_simple_result(group_var=group_var), "channel", channel, pl.String())
             )
 
+    # `date` and `time` (from the file's clock time) as real Excel dates and times; the time keeps its milliseconds.
+    formats: dict[Any, str] = {pl.Date: "yyyy-mm-dd", pl.Time: "hh:mm:ss.000"}
     with xlsxwriter.Workbook(path) as wb:
-        pl.concat(r_data_frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet="r_data")
-        pl.concat(peak_frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet="Detected Peaks")
-        pl.concat(rate_frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet="Rate Data")
-        pl.concat(bounds_frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet="Global Bounds")
+        for frames, sheet in (
+            (r_data_frames, "r_data"),
+            (peak_frames, "Detected Peaks"),
+            (rate_frames, "Rate Data"),
+            (bounds_frames, "Global Bounds"),
+        ):
+            pl.concat(frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet=sheet, dtype_formats=formats)
 
 
 def per_channel_xlsx_paths(

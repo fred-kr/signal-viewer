@@ -135,6 +135,16 @@
             <keyword name="Remove peaks in selection" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Manual edits" ref="user_guide/peak_detection.html#edit"/>
             <keyword name="Manual edit warning" ref="user_guide/peak_detection.html#edit-warning"/>
+            <keyword name="Marker" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="Mark selection" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="contains_marker" ref="user_guide/peak_detection.html#markers"/>
+            <keyword name="Time axis" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Time of day" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Clock time" ref="reference/file_formats.html"/>
+            <keyword name="Lower plot" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Peak spacing" ref="user_guide/peak_detection.html#navigate"/>
+            <keyword name="Rise height" ref="user_guide/results.html#rise"/>
+            <keyword name="Rise time" ref="user_guide/results.html#rise"/>
             <keyword name="Update Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rolling window" ref="user_guide/results.html#rate"/>

@@ -12,9 +12,9 @@
 <h1>Project file</h1>
 
 <p>A project file (<code>.svproj</code>) holds one analysis completely: the raw data of the channels that were
-loaded, every section with its processed signal and peaks, the manual peak edits, the configuration each section
-was processed with, and the results of locked sections. This page describes format version 1 (current as of
-December 2026) for readers who want to read a project outside the application or understand the report shown when
+loaded, every section with its processed signal and peaks, the manual peak edits, the markers, the configuration
+each section was processed with, and the results of locked sections. This page describes format version 2 (current
+as of December 2026) for readers who want to read a project outside the application or understand the report shown when
 one is opened. To save and open projects in the application, see
 <a href="../user_guide/projects.html">Projects</a>.</p>
 
@@ -48,7 +48,8 @@ with zipfile.ZipFile("fish_07.svproj") as project:
                 print(f"  locked, mean rate {rate['rate_bpm'].mean():.1f} per minute in {rate.height} windows")</pre>
 
 <p>Output for the project used as the example on this page: a 60 s test recording at 100 Hz whose <code>ECG</code>
-column is a 1.5 Hz sine, with two sections of 30 s. The first one has a peak added by hand and is locked.</p>
+column is a 1.5 Hz sine, with two sections of 30 s. The first one has a peak added by hand and a marker over rows
+1200 to 1499, and is locked.</p>
 
 <pre id="example-read-output">fish_07.csv at 100 Hz
 ECG section 1: rows 0 to 2999, 46 peaks (1 added, 0 removed), configuration 'Local maxima, 0.3 s radius'
@@ -62,7 +63,7 @@ ECG section 2: rows 3000 to 5999, 45 peaks (0 added, 0 removed), configuration '
 <h2 id="layout"><a name="layout"></a>The archive holds one member per channel, section and result</h2>
 
 <pre id="example-layout">project.json                      where the data came from, sampling rate, columns of the recording
-session.json                      channels, sections, manual peak edits, and the names of the members below
+session.json                      channels, sections, manual peak edits, markers, and the names of the members below
 data/ch00.arrow                   raw data of the first channel
 configurations/ch00_s001.json     configuration of section 1 of the first channel
 configurations/ch00_s002.json
@@ -85,7 +86,7 @@ results/ch00_s001_rate.arrow</pre>
 
 <pre id="example-project-json">{
   "format": "signal-viewer/project",
-  "format_version": 1,
+  "format_version": 2,
   "saved": "2026-12-02T19:48:39+00:00",
   "environment": {
     "python": "3.14.10",
@@ -116,7 +117,7 @@ results/ch00_s001_rate.arrow</pre>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
     <tr><td><code>format</code></td><td>string</td><td>Always <code>"signal-viewer/project"</code>.</td></tr>
-    <tr><td><code>format_version</code></td><td>integer</td><td><code>1</code>. A project with a higher number than the application knows is not opened.</td></tr>
+    <tr><td><code>format_version</code></td><td>integer</td><td><code>2</code>. A project with a higher number than the application knows is not opened. Version 1 lacks the clock time of a channel and the markers of a section; a version 1 project opens as it is, without either.</td></tr>
     <tr><td><code>saved</code></td><td>string</td><td>Time of the save, ISO 8601 in UTC.</td></tr>
     <tr><td><code>environment</code></td><td>object</td><td>Versions of Python and of the packages that compute results, at the time of the save.</td></tr>
     <tr><td><code>source_file.name</code></td><td>string</td><td>File name of the recording.</td></tr>
@@ -125,7 +126,7 @@ results/ch00_s001_rate.arrow</pre>
     <tr><td><code>source_file.size_bytes</code></td><td>integer or null</td><td>Size of the recording, to notice that it was replaced.</td></tr>
     <tr><td><code>metadata.sampling_rate</code></td><td>integer</td><td>Samples per second. Required, greater than 0.</td></tr>
     <tr><td><code>metadata.info_column</code></td><td>string or null</td><td>Column of the recording used as info channel.</td></tr>
-    <tr><td><code>metadata.columns</code></td><td>object</td><td>Every column of the recording with the name of its polars data type. The numeric ones are the channels the application offers.</td></tr>
+    <tr><td><code>metadata.columns</code></td><td>object</td><td>Every column of the recording with the name of its polars data type. The numeric ones are the channels the application offers. The first date-time column (<code>Datetime(...)</code>) is the clock time of the recording.</td></tr>
 </table>
 
 <p>The recording is looked for at <code>path</code>, then at <code>relative_path</code> next to the project, then
@@ -137,13 +138,14 @@ found.</p>
 
 <pre id="example-session-json">{
   "format": "signal-viewer/session",
-  "format_version": 1,
+  "format_version": 2,
   "active": {"channel": "ECG", "section": 2},
   "channels": [
     {
       "column": "ECG",
       "signal": "ecg",
       "info": "temperature",
+      "time": null,
       "data": "data/ch00.arrow",
       "sections": [
         {
@@ -152,6 +154,7 @@ found.</p>
           "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
           "peaks_detected": true,
           "manual_peak_edits": {"added": [3], "removed": []},
+          "markers": [[1200, 1499]],
           "configuration": "configurations/ch00_s001.json",
           "frame": "sections/ch00_s001.arrow",
           "peaks": "results/ch00_s001_peaks.arrow",
@@ -163,6 +166,7 @@ found.</p>
           "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
           "peaks_detected": true,
           "manual_peak_edits": {"added": [], "removed": []},
+          "markers": [],
           "configuration": "configurations/ch00_s002.json",
           "frame": "sections/ch00_s002.arrow",
           "peaks": null,
@@ -179,6 +183,7 @@ found.</p>
     <tr><td><code>active.section</code></td><td>integer</td><td>Active section of that channel: 0 is the base section (the whole channel), 1 the first entry of <code>sections</code>.</td></tr>
     <tr><td><code>channels[].column</code></td><td>string</td><td>Name of the column in the recording.</td></tr>
     <tr><td><code>channels[].signal</code>, <code>info</code></td><td>string, string or null</td><td>Names of the signal and info column inside the Arrow members: the column names in lower case with special characters replaced.</td></tr>
+    <tr><td><code>channels[].time</code></td><td>string or null</td><td>Name of the column of the data member that holds the clock time of every row: <code>"timestamp"</code> when the recording has a date-time column, else <code>null</code> (as in the example, whose <code>time</code> column counts seconds).</td></tr>
     <tr><td><code>channels[].data</code></td><td>member name</td><td>Raw data of the channel. Required: a project whose raw data cannot be read is not opened.</td></tr>
 </table>
 
@@ -191,6 +196,7 @@ found.</p>
     <tr><td><code>rate</code></td><td>object</td><td>Rate settings of the section, in the form of the <a href="configuration_file.html#rate"><code>rate</code> block of a configuration</a>. Present for every section, also one without a configuration.</td></tr>
     <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection steps of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
     <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find Peaks in Selection count as added.</td></tr>
+    <tr><td><code>markers</code></td><td>list of two integers each</td><td>The ranges marked with Mark Selection (Ctrl+M): first and last row within the section, both included, in order and not touching each other. Empty when nothing is marked.</td></tr>
     <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings. <code>null</code> for a section that was never run or was reset.</td></tr>
     <tr><td><code>frame</code></td><td>member name or null</td><td>Processed signal and peaks. <code>null</code> for a section nothing was done to yet.</td></tr>
     <tr><td><code>peaks</code>, <code>rate_result</code></td><td>member name or null</td><td>Result tables of a locked section, else <code>null</code>.</td></tr>
@@ -207,10 +213,10 @@ so that opening it does not depend on that.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Member</th><th>Rows</th><th>Columns</th></tr>
-    <tr><td><code>data/ch00.arrow</code></td><td>One per sample of the recording</td><td><code>index</code> (Int32, row in the recording, from 0), <code>ecg</code> (the raw signal, as read), <code>temperature</code> (the info column; absent when the channel has none).</td></tr>
+    <tr><td><code>data/ch00.arrow</code></td><td>One per sample of the recording</td><td><code>index</code> (Int32, row in the recording, from 0), <code>ecg</code> (the raw signal, as read), <code>temperature</code> (the info column; absent when the channel has none), <code>timestamp</code> (Datetime in microseconds without time zone, the clock time of the row; only when the recording has a date-time column, see <code>channels[].time</code>).</td></tr>
     <tr><td><code>sections/ch00_s001.arrow</code></td><td>One per sample of the section, in order</td><td><code>ecg_processed</code> (signal after filtering and standardization), <code>is_peak</code> (Int8: 1 at a peak), <code>is_manual</code> (Int8: 1 at a peak added by hand, -1 where one was removed, else 0). Row <i>i</i> belongs to row <code>bounds[0] + i</code> of the data member.</td></tr>
-    <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak Indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>global_index</code>, <code>temperature</code>.</td></tr>
-    <tr><td><code>results/ch00_s001_rate.arrow</code></td><td>One per rate window</td><td>The Calculated Rate table: <code>section_index</code>, <code>peaks_in_window</code>, <code>rows_in_window</code>, the statistics of the info column, <code>rate_bpm</code>.</td></tr>
+    <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak Indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>rise_height</code>, <code>rise_time</code>, <code>global_index</code>, <code>temperature</code>, <code>contains_marker</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
+    <tr><td><code>results/ch00_s001_rate.arrow</code></td><td>One per rate window</td><td>The Calculated Rate table: <code>section_index</code>, <code>peaks_in_window</code>, <code>rows_in_window</code>, <code>contains_marker</code>, the statistics of the info column, <code>rate_bpm</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
 </table>
 
 <p>The result tables are described column by column in
@@ -283,6 +289,8 @@ what was loaded before stays loaded.</p>
     <tr><td>Warning</td><td><code>bounds</code> is not a range inside the channel</td><td>The section is skipped.</td></tr>
     <tr><td>Warning</td><td>The configuration of a section fails the <a href="configuration_file.html#check">compatibility check</a> with an error</td><td>Signal, peaks and results of the section are loaded. The section has no usable configuration: to process it again, choose another one. The stored configuration is kept and written back unchanged when the project is saved, until the section is run or reset.</td></tr>
     <tr><td>Warning</td><td>The compatibility check of a configuration gives warnings</td><td>As for an import: unknown fields ignored, missing parameters filled with defaults, values moved into range. The stored signal and peaks are not affected.</td></tr>
+    <tr><td>Warning</td><td>An entry of <code>markers</code> is not a range inside the section</td><td>That marker is skipped.</td></tr>
+    <tr><td>Warning</td><td><code>time</code> of a channel does not name a date-time column of its data member</td><td>The channel is restored without a clock time; the time axes show the elapsed time.</td></tr>
     <tr><td>Warning</td><td>The <code>rate</code> of a section is not usable</td><td>The rate settings of the section's configuration are used, or the defaults when it has none.</td></tr>
     <tr><td>Note</td><td>The recording was not found</td><td>The channels the project does not hold cannot be loaded. Everything stored opens normally.</td></tr>
     <tr><td>Note</td><td>The recording has another size than when the project was saved</td><td>None. Channels read from it now may not match the stored ones.</td></tr>
