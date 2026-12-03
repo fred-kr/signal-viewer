@@ -10,9 +10,7 @@ from typing import Literal, Unpack
 import numpy as np
 import numpy.typing as npt
 import polars as pl
-
-# import neurokit2 as nk
-from neurokit2.signal import signal_filter as _nk_signal_filter
+from neurokit2.signal.signal_filter import signal_filter as _nk_signal_filter
 
 from signal_viewer.type_defs import SignalFilterKwargs
 
