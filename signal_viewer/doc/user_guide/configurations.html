@@ -12,7 +12,7 @@
 <h1>Configurations</h1>
 
 <p>A <b>configuration</b> is everything between the raw signal of a section and its result, under one name: the
-filter steps, the standardization, the detection steps with their parameters, and the rate settings.
+filter steps, the standardization, the detection steps with their parameters, the rate settings and, optionally, the double beat check.
 <b>Run</b> applies the configuration selected in the Parameter Inputs dock as a whole. This page shows how to make
 your own configuration from a template, keep it, and pass it on. It assumes you have loaded a recording and created
 a section (<a href="getting_started.html">Getting started</a>, <a href="sections.html">Working with sections</a>).</p>
@@ -76,13 +76,16 @@ configuration to a section, run it there again.</p>
 application starts. The folder is named in the
 <a href="../reference/configuration_file.html#library">configuration file reference</a>.</p>
 
-<h2 id="tabs"><a name="tabs"></a>What the three tabs of the editor hold</h2>
+<h2 id="tabs"><a name="tabs"></a>What the four tabs of the editor hold</h2>
 
 <ul>
     <li><b>Preprocessing:</b> the filter steps in the order they are applied, and the standardization. See
         <a href="preprocessing.html">Preprocessing the signal</a>.</li>
     <li><b>Peak detection:</b> the detection steps: a detector and any number of refinements, with their parameters. See
         <a href="peak_detection.html#steps">Detection steps</a>.</li>
+    <li><b>Double beats:</b> whether the peaks are rated by the double beat check, and its windows and thresholds.
+        See <a href="peak_detection.html#double-beats">Double beat check</a>. To change only these on a section
+        whose peaks you want to keep, press <b>Check Double Beats</b> in the dock instead of Run.</li>
     <li><b>Rate calculation:</b> the rate computation method and the rolling window. See
         <a href="results.html#rate">Rate calculation</a>. To change only these on a section whose peaks you have
         already corrected, press <b>Update Rate</b> in the dock instead of Run: Run discards manual peak edits.</li>

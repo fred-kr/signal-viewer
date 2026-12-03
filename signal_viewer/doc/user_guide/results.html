@@ -72,6 +72,13 @@ after <code>section_index</code>: the file's own time of each peak, and of the f
 <code>contains_marker</code> says whether the peak sample, or any sample of the rate window, was marked with Ctrl+M
 (see <a href="peak_detection.html#markers">Markers</a>).</p>
 
+<p id="double-beat-columns"><a name="double-beat-columns"></a>A section with a
+<a href="peak_detection.html#double-beats">double beat check</a> has four more columns in both tables:
+<code>height_step</code>, <code>spacing_irregular</code> and <code>rate_elevated</code> (TRUE or FALSE) and
+<code>spacing_pattern</code> (0, or 2 or 3 for the length of the pattern). For a peak they are the marks of the
+window the peak lies in; for a rate window they say whether any part of it is marked, and give the longest
+pattern.</p>
+
 <p>Right-click either table to <b>Copy to Clipboard</b> (tab-separated, pastes into a spreadsheet), <b>Results to
 CSV...</b> (the shown table only) or <b>Results to Excel...</b> (all sections, see below). Both are also in
 <b>File &gt; Export</b>. Floats are shown with the number
@@ -123,7 +130,7 @@ context menu) writes every section of every loaded channel. The steps:</p>
         <code>Result_&lt;Channel&gt;_&lt;file&gt;.xlsx</code> and existing ones are only replaced after confirmation.</li>
 </ol>
 
-<p>Every workbook has four sheets:</p>
+<p>Every workbook has these four sheets:</p>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Sheet</th><th>Rows</th><th>Columns</th></tr>
     <tr><td>r_data</td><td>One per rate window of every section</td><td><code>channel</code>, <code>index</code> (file row of the window start), the info mean, <code>rate_bpm</code>, <code>group_var</code>, <code>contains_marker</code>. Made for statistics software.</td></tr>
@@ -136,6 +143,14 @@ context menu) writes every section of every loaded channel. The steps:</p>
 <code>date</code> and <code>time</code> columns of the result tables. They are written as real Excel dates and
 times (the time shown to the millisecond), which R and Python read as such. Every sheet has a
 <code>contains_marker</code> column: whether the peak, the rate window or the section touches a marked sample.</p>
+
+<p>When a section has a <a href="peak_detection.html#double-beats">double beat check</a>, <b>Detected Peaks</b>,
+<b>Rate Data</b> and <b>r_data</b> carry the <a href="#double-beat-columns">four columns of the check</a>; the rows
+of sections without a check are empty there. A fifth sheet, <b>Double Beat Check</b>, then has one row per checked
+window: <code>channel</code>, <code>section_id</code>, <code>section_index</code> and <code>index</code> of the
+window start, <code>window_length_s</code>, <code>peaks_in_window</code>, the three measures as fractions
+(<code>height_change</code>, <code>spacing_change</code>, <code>spacing_spread</code>; empty for a window with
+fewer than 6 peaks) and the four marks.</p>
 
 <p><code>section_id</code> is the position of the section within its channel, starting at 1. A dialog confirms the
 written paths; the folder is remembered for the next export.</p>

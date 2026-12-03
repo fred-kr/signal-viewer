@@ -152,25 +152,29 @@ found.</p>
           "bounds": [0, 2999],
           "locked": true,
           "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
+          "double_beat_check": null,
           "peaks_detected": true,
           "manual_peak_edits": {"added": [3], "removed": []},
           "markers": [[1200, 1499]],
           "configuration": "configurations/ch00_s001.json",
           "frame": "sections/ch00_s001.arrow",
           "peaks": "results/ch00_s001_peaks.arrow",
-          "rate_result": "results/ch00_s001_rate.arrow"
+          "rate_result": "results/ch00_s001_rate.arrow",
+          "double_beats": null
         },
         {
           "bounds": [3000, 5999],
           "locked": false,
           "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
+          "double_beat_check": null,
           "peaks_detected": true,
           "manual_peak_edits": {"added": [], "removed": []},
           "markers": [],
           "configuration": "configurations/ch00_s002.json",
           "frame": "sections/ch00_s002.arrow",
           "peaks": null,
-          "rate_result": null
+          "rate_result": null,
+          "double_beats": null
         }
       ]
     }
@@ -194,12 +198,14 @@ found.</p>
     <tr><td><code>bounds</code></td><td>two integers</td><td>First and last row of the section in the channel, both included.</td></tr>
     <tr><td><code>locked</code></td><td>boolean</td><td>Whether the section was locked. A locked section has both result members.</td></tr>
     <tr><td><code>rate</code></td><td>object</td><td>Rate settings of the section, in the form of the <a href="configuration_file.html#rate"><code>rate</code> block of a configuration</a>. Present for every section, also one without a configuration.</td></tr>
+    <tr><td><code>double_beat_check</code></td><td>object or null</td><td>Settings of the section's <a href="../user_guide/peak_detection.html#double-beats">double beat check</a>, in the form of the <a href="configuration_file.html#double-beat-check"><code>double_beat_check</code> block of a configuration</a>. <code>null</code> when the section is not checked, as in the example.</td></tr>
     <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection steps of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
     <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find Peaks in Selection count as added.</td></tr>
     <tr><td><code>markers</code></td><td>list of two integers each</td><td>The ranges marked with Mark Selection (Ctrl+M): first and last row within the section, both included, in order and not touching each other. Empty when nothing is marked.</td></tr>
-    <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings. <code>null</code> for a section that was never run or was reset.</td></tr>
+    <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings and double beat check. <code>null</code> for a section that was never run or was reset.</td></tr>
     <tr><td><code>frame</code></td><td>member name or null</td><td>Processed signal and peaks. <code>null</code> for a section nothing was done to yet.</td></tr>
     <tr><td><code>peaks</code>, <code>rate_result</code></td><td>member name or null</td><td>Result tables of a locked section, else <code>null</code>.</td></tr>
+    <tr><td><code>double_beats</code></td><td>member name or null</td><td>The window table of the double beat check, e.g. <code>results/ch00_s001_double_beats.arrow</code>. <code>null</code> for a section without the check or without peaks. Locked or not makes no difference.</td></tr>
 </table>
 
 <p>The configuration and the list of manual edits say how a section got into its state. With them, the raw data and
@@ -214,10 +220,14 @@ so that opening it does not depend on that.</p>
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Member</th><th>Rows</th><th>Columns</th></tr>
     <tr><td><code>data/ch00.arrow</code></td><td>One per sample of the recording</td><td><code>index</code> (Int32, row in the recording, from 0), <code>ecg</code> (the raw signal, as read), <code>temperature</code> (the info column; absent when the channel has none), <code>timestamp</code> (Datetime in microseconds without time zone, the clock time of the row; only when the recording has a date-time column, see <code>channels[].time</code>).</td></tr>
-    <tr><td><code>sections/ch00_s001.arrow</code></td><td>One per sample of the section, in order</td><td><code>ecg_processed</code> (signal after filtering and standardization), <code>is_peak</code> (Int8: 1 at a peak), <code>is_manual</code> (Int8: 1 at a peak added by hand, -1 where one was removed, else 0). Row <i>i</i> belongs to row <code>bounds[0] + i</code> of the data member.</td></tr>
+    <tr><td><code>sections/ch00_s001.arrow</code></td><td>One per sample of the section, in order</td><td><code>ecg_processed</code> (signal after filtering and standardization), <code>is_peak</code> (Int8: 1 at a peak), <code>is_manual</code> (Int8: 1 at a peak added by hand, -1 where one was removed, else 0). A section with the marks of a double beat check also has <code>is_height_step</code>, <code>is_spacing_irregular</code>, <code>is_rate_elevated</code> (Int8: 1 inside a marked window) and <code>spacing_pattern</code> (Int8: 0, or 2 or 3 inside a window with a pattern of that length). Row <i>i</i> belongs to row <code>bounds[0] + i</code> of the data member.</td></tr>
     <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak Indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>rise_height</code>, <code>rise_time</code>, <code>global_index</code>, <code>temperature</code>, <code>contains_marker</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
     <tr><td><code>results/ch00_s001_rate.arrow</code></td><td>One per rate window</td><td>The Calculated Rate table: <code>section_index</code>, <code>peaks_in_window</code>, <code>rows_in_window</code>, <code>contains_marker</code>, the statistics of the info column, <code>rate_bpm</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
+    <tr><td><code>results/ch00_s001_double_beats.arrow</code></td><td>One per window of the double beat check; only for a section that carries its marks</td><td><code>section_index</code> and <code>index</code> of the window start, <code>window_length_s</code>, <code>peaks_in_window</code>, the measures <code>height_change</code>, <code>spacing_change</code> and <code>spacing_spread</code> as fractions (null for a window with fewer than 6 peaks), and the marks <code>height_step</code>, <code>spacing_pattern</code>, <code>spacing_irregular</code>, <code>rate_elevated</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
 </table>
+
+<p>The result tables of a section with a double beat check also have the
+<a href="../user_guide/results.html#double-beat-columns">four columns of the check</a>.</p>
 
 <p>The result tables are described column by column in
 <a href="../user_guide/results.html#tables">Result tables</a>.</p>
@@ -226,8 +236,8 @@ so that opening it does not depend on that.</p>
 
 <p>Each <code>configurations/</code> member has the format of an exported
 <a href="configuration_file.html">configuration file</a>, so extracting one gives a file that can be imported.
-Sections that were run with the same configuration each hold their own copy, because their rate settings can
-differ. The configuration of both sections of the example:</p>
+Sections that were run with the same configuration each hold their own copy, because their rate settings and
+their double beat check can differ. The configuration of both sections of the example:</p>
 
 <pre id="example-configuration-member">{
   "format": "signal-viewer/processing-configuration",
@@ -260,7 +270,8 @@ differ. The configuration of both sections of the example:</p>
       {"method": "merge_close_peaks", "parameters": {"min_distance": 30}}
     ]
   },
-  "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"}
+  "rate": {"method": "rolling_window", "window_length": 10, "step": 5, "incomplete_windows": "drop"},
+  "double_beat_check": null
 }</pre>
 
 <h2 id="open"><a name="open"></a>Opening loads the stored state</h2>
@@ -268,7 +279,8 @@ differ. The configuration of both sections of the example:</p>
 <p>Opening a project runs no filter and no peak detection. Processed signals, peaks and the result tables of locked
 sections are taken from the file, so a project opens identically in a later version, also when a method it used
 was changed or removed since. One thing is computed: the rate shown for a section that is not locked, from its
-stored peaks and rate settings, as after any peak edit.</p>
+stored peaks and rate settings, as after any peak edit. The marks of a double beat check are taken from the file as
+well; only a section that has the settings of a check but not its marks is rated again, unless it is locked.</p>
 
 <p>A project holds the channels that were loaded when it was saved. The other numeric columns of the recording stay
 in the channel list and are read from the recording when you switch to them. That fails with an error message when
@@ -292,6 +304,8 @@ what was loaded before stays loaded.</p>
     <tr><td>Warning</td><td>An entry of <code>markers</code> is not a range inside the section</td><td>That marker is skipped.</td></tr>
     <tr><td>Warning</td><td><code>time</code> of a channel does not name a date-time column of its data member</td><td>The channel is restored without a clock time; the time axes show the elapsed time.</td></tr>
     <tr><td>Warning</td><td>The <code>rate</code> of a section is not usable</td><td>The rate settings of the section's configuration are used, or the defaults when it has none.</td></tr>
+    <tr><td>Warning</td><td>The <code>double_beat_check</code> of a section is not usable</td><td>The double beat check of the section's configuration is used, or none when it has none.</td></tr>
+    <tr><td>Warning</td><td>The <code>double_beats</code> member is missing or not readable, or the <code>frame</code> member lacks the columns of the check</td><td>The stored marks are not restored. An unlocked section is checked again; a locked one keeps its result tables and has no strips on the plots.</td></tr>
     <tr><td>Note</td><td>The recording was not found</td><td>The channels the project does not hold cannot be loaded. Everything stored opens normally.</td></tr>
     <tr><td>Note</td><td>The recording has another size than when the project was saved</td><td>None. Channels read from it now may not match the stored ones.</td></tr>
     <tr><td>Note</td><td><code>environment</code> names other package versions than the running ones</td><td>None.</td></tr>

@@ -93,20 +93,26 @@ HELP_TEXTS: dict[str, HelpText] = {
     # --- Dock ----------------------------------------------------------------------------------------------------
     "action_run": HelpText(
         "Apply the selected configuration to the active section: reset to the raw signal, run the filter steps and "
-        "the standardization, detect peaks, compute the rate. Earlier processing and all peaks, including manual "
+        "the standardization, detect peaks, compute the rate and, when the configuration has one, run the double "
+        "beat check. Earlier processing and all peaks, including manual "
         "edits, are discarded first."
     ),
     "action_update_rate": HelpText(
         "Recompute the rate of the active section with the rate settings of the selected configuration. The "
         "processed signal, the peaks and the manual edits stay as they are."
     ),
+    "action_update_double_beats": HelpText(
+        "Rate the peaks of the active section again with the double beat check of the selected configuration, "
+        "without detecting them again. Use it after changing a threshold of the check. A configuration without "
+        "the check removes the marks. No peak is changed."
+    ),
     "action_clear_peaks": HelpText("Remove every peak of the active section. The processed signal is kept."),
     "action_reset_data": HelpText(
         "Restore the raw signal of the active section. Every processing step and every peak is removed."
     ),
     "combo_configuration": HelpText(
-        "The processing configuration that Run applies: filter steps, standardization, detection steps and "
-        "rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
+        "The processing configuration that Run applies: filter steps, standardization, detection steps, double "
+        "beat check and rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
         label="label_configuration",
     ),
     "btn_edit_configuration": HelpText(
@@ -148,7 +154,8 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "btn_restore_defaults": HelpText(
         "Restore the default values of the inputs on the visible tab: the selected filter step and the "
-        "standardization, the selected detection step, or the rate settings. Does not touch the signal or the "
+        "standardization, the selected detection step, the windows and thresholds of the double beat check, or the "
+        "rate settings. Does not touch the signal or the "
         "peaks, and nothing is saved until OK or Run."
     ),
     # --- Configuration editor: Preprocessing tab -------------------------------------------------------------------
@@ -388,6 +395,52 @@ HELP_TEXTS: dict[str, HelpText] = {
         "or LocalMinima, use the search radius of the detector: every flat top then becomes one peak. When a file "
         "is loaded the default is set to half the sampling rate.",
         unit="samples",
+    ),
+    # --- Configuration editor: Double beats tab --------------------------------------------------------------------
+    "db_enabled": HelpText(
+        "Rate the peaks of a section, window by window, for height steps, spacing patterns, irregular spacing and "
+        "an elevated rate. Meant for signals with two humps per beat, where a detector can count a beat twice. "
+        "Stretches are only marked, on the plots, in the result tables and in the export; no peak is changed. The "
+        "marks follow the peaks: they are rated again after every detection and every peak edit."
+    ),
+    "db_window_length": HelpText(
+        "Length of the windows the check rates one by one. A window needs at least 6 peaks to be rated, so "
+        "shorter windows miss slow stretches; longer ones miss short episodes.",
+        unit="s",
+    ),
+    "db_height_difference": HelpText(
+        "Height steps (orange strip): a window is marked when its peaks typically differ from the peak before by "
+        "at least this much, as a percentage of the typical peak height in the window. Lower values mark more. "
+        "The log names how large the measure is in the checked section.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_spacing_difference": HelpText(
+        "Spacing pattern (green strip): a window is marked when the time between peaks is not uniform but repeats "
+        "in a pattern of two (short, long, short, long) or three, and one interval typically differs from the "
+        "next by at least this much, as a percentage of the typical interval. Lower values mark more.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_irregularity": HelpText(
+        "Irregular spacing (pink strip): a window is marked when its intervals jump around their local trend by at "
+        "least this much (the range from the 10th to the 90th percentile, as a percentage of the typical "
+        "interval) without following a pattern of two or three. A rate that rises or falls smoothly is not "
+        "irregular. Lower values mark more. Meant for finding messy stretches to set a marker on.",
+        unit="%",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_rate_factor": HelpText(
+        "Elevated rate (grey strip): a window is marked when it holds more than this many times the median peak "
+        "count of the windows around it. Finds stretches where only some beats were counted twice, but marks a "
+        "real, short acceleration as well.",
+        minimum_means="The minimum value stands for off.",
+    ),
+    "db_neighbourhood": HelpText(
+        "How far to either side the windows reach whose median peak count a window is compared with for the "
+        "elevated rate mark. Windows slower than 5 peaks per minute are left out of the median. The default is "
+        "half an hour.",
+        unit="s",
     ),
     # --- Configuration editor: Rate calculation tab ----------------------------------------------------------------
     "rate_method": HelpText(

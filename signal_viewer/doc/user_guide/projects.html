@@ -93,6 +93,7 @@ already loaded, and on closing the window.</p>
             Raw signal and info channel of every loaded channel<br>
             Sampling rate and the column list of the recording<br>
             Every section: bounds, processed signal, peaks, rate settings, lock state<br>
+            The markers of every section, and its double beat check with the marks<br>
             Every manual peak edit since the last Run of a section<br>
             The configuration each section was run with, complete<br>
             Peak and rate tables of locked sections<br>
@@ -121,8 +122,8 @@ first.</p>
     <tr><th>Entry</th><th>Writes</th><th>Format</th></tr>
     <tr><td>Results to Excel...</td><td>Peak and rate tables of every section of every loaded channel</td><td><code>.xlsx</code>, see <a href="results.html#export">Export to Excel</a></td></tr>
     <tr><td>Results to CSV...</td><td>The result table shown on the Results page, for the active section</td><td><code>.csv</code></td></tr>
-    <tr><td>Configuration of Active Section...</td><td>The configuration the active section was last run with, with the section's current rate settings</td><td><code>.json</code> <a href="../reference/configuration_file.html">configuration file</a>, importable in the Parameter Inputs dock</td></tr>
-    <tr><td>Session State...</td><td>For every loaded channel: section bounds, lock state, rate settings, manual peak edits and the configuration of each section. No data.</td><td><code>.json</code>, for reading and for scripts. It cannot be opened as a project.</td></tr>
+    <tr><td>Configuration of Active Section...</td><td>The configuration the active section was last run with, with the section's current rate settings and double beat check</td><td><code>.json</code> <a href="../reference/configuration_file.html">configuration file</a>, importable in the Parameter Inputs dock</td></tr>
+    <tr><td>Session State...</td><td>For every loaded channel: section bounds, lock state, rate settings, double beat check, markers, manual peak edits and the configuration of each section. No data.</td><td><code>.json</code>, for reading and for scripts. It cannot be opened as a project.</td></tr>
     <tr><td>Raw Data of Active Channel...</td><td>Row index, raw signal and info channel of the active channel, as read from the recording</td><td><code>.arrow</code> (Arrow IPC), or <code>.csv</code> when the file name ends in <code>.csv</code></td></tr>
 </table>
 

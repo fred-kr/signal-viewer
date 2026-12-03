@@ -41,6 +41,7 @@ from signal_viewer.sv_data.workers import (
     WorkerRunner,
 )
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     PeakDetectionRequest,
     ProcessingRequest,
     RateSettings,
@@ -155,6 +156,9 @@ class DataController(QtCore.QObject):
     sig_channel_changed = QtCore.Signal(object)  # the now-active Channel
     sig_active_section_changed = QtCore.Signal(object)  # the now-active Section
     sig_section_changed = QtCore.Signal(object, object)  # (Section, SectionChange)
+    # The Section whose peaks were rated by its double beat check as a whole: after a detection and after Check
+    # Double Beats. Not after single peak edits, which rate the peaks again as well.
+    sig_double_beats_checked = QtCore.Signal(object)
     sig_task_started = QtCore.Signal(str)  # description of the background task
     sig_task_finished = QtCore.Signal()
     sig_task_failed = QtCore.Signal(object)  # the raised Exception instance
@@ -544,6 +548,7 @@ class DataController(QtCore.QObject):
         return SectionState(
             bounds=section.global_bounds,
             rate=section.rate,
+            double_beat_check=section.double_beat_check,
             locked=has_result,
             config=section.applied_config,
             unreadable_config=section.unreadable_config,
@@ -555,6 +560,7 @@ class DataController(QtCore.QObject):
             frame=None if section.is_pristine else section.derived_frame(),
             peak_data=section.peak_data if has_result else None,
             rate_data=section.rate_data if has_result else None,
+            double_beat_windows=section.double_beat_windows if section.has_double_beat_check else None,
         )
 
     def snapshot_project(self, project_path: Path | str | None = None) -> ProjectContents:
@@ -622,6 +628,7 @@ class DataController(QtCore.QObject):
                 sampling_rate=sampling_rate,
                 info_column=state.info_name,
                 rate=stored.rate,
+                double_beat_check=stored.double_beat_check,
             )
             # Markers first: a locked section refuses them, and the rate computed below carries `contains_marker`.
             for first, last in stored.markers:
@@ -636,6 +643,7 @@ class DataController(QtCore.QObject):
                     manual_removed=stored.manual_removed,
                     peak_data=stored.peak_data if stored.locked else None,
                     rate_data=stored.rate_data if stored.locked else None,
+                    double_beat_windows=stored.double_beat_windows,
                 )
             model.add_section(section)
         return Channel(
@@ -722,7 +730,8 @@ class DataController(QtCore.QObject):
         """
         Run: applies the processing of `config` to the active section, then starts its peak detection on the result.
 
-        The section takes over the rate settings of `config` and records it as its `applied_config`. The processing
+        The section takes over the rate settings and the double beat check of `config` and records it as its
+        `applied_config`; the detected peaks are rated by the check when they arrive. The processing
         runs on the calling thread and emits `sig_section_changed` before the detection worker is created, so the
         worker copies the freshly processed signal.
 
@@ -763,6 +772,29 @@ class DataController(QtCore.QObject):
             section.update_rate_data()
         self.sig_section_changed.emit(section, SectionChange.RATE)
 
+    @QtCore.Slot(object)
+    def update_double_beat_check(self, settings: DoubleBeatSettings | None) -> None:
+        """
+        Check Double Beats: gives the active section new settings for its double beat check and rates the existing
+        peaks with them; `None` switches the check off and removes its marks.
+
+        Signal, peaks and manual edits are untouched; the rate is recomputed because it carries the marks of its
+        windows. The settings are stored even while the section has no peaks, so they apply as soon as it has. A
+        locked section keeps the marks its result was computed with.
+        """
+        section = self.active_section
+        if section.is_locked:
+            logger.warning("The active section is locked. Unlock it before changing its double beat check.")
+            return
+        section.set_double_beat_check(settings)
+        flags = SectionChange.DOUBLE_BEATS
+        if not section.peaks_local.is_empty():
+            section.update_rate_data()
+            flags |= SectionChange.RATE
+        self.sig_section_changed.emit(section, flags)
+        if section.has_double_beat_check:
+            self.sig_double_beats_checked.emit(section)
+
     @QtCore.Slot()
     def reset_signal(self) -> None:
         """Restores the raw signal and discards peaks and processing parameters."""
@@ -795,6 +827,8 @@ class DataController(QtCore.QObject):
             return
         section.set_detected_peaks(result.peaks, result.request.steps)
         self.sig_section_changed.emit(section, SectionChange.PEAKS | SectionChange.RATE)
+        if section.has_double_beat_check:
+            self.sig_double_beats_checked.emit(section)
 
     def detect_peaks_in_range(self, start: int, stop: int, request: PeakDetectionRequest) -> None:
         """Runs the detection steps on section indices `[start, stop]` and adds the result to the existing peaks."""

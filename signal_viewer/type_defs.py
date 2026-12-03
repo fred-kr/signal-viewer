@@ -243,6 +243,28 @@ class RateParametersDict(TypedDict):
     incomplete_windows: str
 
 
+class DoubleBeatParametersDict(TypedDict):
+    """`DoubleBeatSettings` as a plain dictionary; durations in seconds, thresholds in percent."""
+
+    window_length: float
+    height_difference: float
+    spacing_difference: float
+    irregularity: float
+    rate_factor: float
+    neighbourhood: float
+
+
+class DoubleBeatCheckKwargs(TypedDict):
+    """Keyword arguments of `double_beats.check_double_beats`; durations in seconds, thresholds as fractions."""
+
+    window_length: float
+    height_difference: float
+    spacing_difference: float
+    irregularity: float
+    rate_factor: float
+    neighbourhood: float
+
+
 class ProcessingParametersDict(TypedDict):
     """`ProcessingParameters.to_dict()`: everything that was done to the signal of a section, for the summary."""
 
@@ -254,6 +276,7 @@ class ProcessingParametersDict(TypedDict):
     peak_detection_steps: list[PeakStepDict]
     rate_computation_method: str
     rate_parameters: RateParametersDict
+    double_beat_check: DoubleBeatParametersDict | None
 
 
 class ManualPeakEditsDict(TypedDict):
@@ -342,6 +365,46 @@ class RateSettings:
             "window_length": self.window_length,
             "step": self.step,
             "incomplete_windows": self.incomplete_windows.value,
+        }
+
+
+@attrs.frozen
+class DoubleBeatSettings:
+    """
+    The thresholds of the double beat check (`sv_data.double_beats`). Like `RateSettings` an optional part of a
+    processing configuration and owned by each section; a section without them is not checked.
+
+    `window_length` and `neighbourhood` are in seconds. `height_difference`, `spacing_difference` and `irregularity`
+    are in percent, and 0 switches the mark off. `rate_factor` is a factor, and 0 switches the elevated-rate mark off.
+    """
+
+    window_length: float = 60.0
+    height_difference: float = 15.0
+    spacing_difference: float = 10.0
+    irregularity: float = 20.0
+    rate_factor: float = 1.25
+    neighbourhood: float = 1800.0
+
+    def to_dict(self) -> DoubleBeatParametersDict:
+        """Plain-dictionary form, as a configuration file holds it."""
+        return {
+            "window_length": self.window_length,
+            "height_difference": self.height_difference,
+            "spacing_difference": self.spacing_difference,
+            "irregularity": self.irregularity,
+            "rate_factor": self.rate_factor,
+            "neighbourhood": self.neighbourhood,
+        }
+
+    def to_kwargs(self) -> DoubleBeatCheckKwargs:
+        """The settings as `double_beats.check_double_beats` takes them: the percentages as fractions."""
+        return {
+            "window_length": self.window_length,
+            "height_difference": self.height_difference / 100,
+            "spacing_difference": self.spacing_difference / 100,
+            "irregularity": self.irregularity / 100,
+            "rate_factor": self.rate_factor,
+            "neighbourhood": self.neighbourhood,
         }
 
 

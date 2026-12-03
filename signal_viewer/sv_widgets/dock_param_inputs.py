@@ -5,8 +5,8 @@ The "Parameter Inputs" dock: a command bar, the configuration dropdown and the w
 (`ConfigStore`) and one `ParameterDialog`, the editor. It is the only object that changes the library: it saves what
 the editor returns, duplicates, deletes, imports and exports, and reloads the dropdown after each change. Button
 presses become one signal per action carrying everything the action needs (`sig_run` the selected
-`ProcessingConfig`, `sig_update_rate` its `RateSettings`), which `SVApp` forwards to the `DataController`. The widget
-never touches data itself.
+`ProcessingConfig`, `sig_update_rate` its `RateSettings`, `sig_update_double_beats` its `DoubleBeatSettings`), which
+`SVApp` forwards to the `DataController`. The widget never touches data itself.
 
 Help texts of every input live in `signal_viewer.help_texts` and are applied at the end of `_setup_widgets`.
 """
@@ -48,7 +48,8 @@ def format_issues(issues: tuple[Issue, ...] | list[Issue]) -> str:
 
 class ParameterInputs(QtWidgets.QWidget):
     """
-    The widget inside `InputsDock`: Run, Update Rate, Clear Peaks and Reset Signal above the configuration dropdown.
+    The widget inside `InputsDock`: Run, Update Rate, Clear Peaks, Reset Signal and Check Double Beats above the
+    configuration dropdown.
 
     The dropdown lists the built-in templates (lock icon) and below them the user's configurations. Run applies the
     selected one as a whole. The edit button opens it in the editor; the button next to it holds the library actions
@@ -64,6 +65,7 @@ class ParameterInputs(QtWidgets.QWidget):
     # Each user action maps to exactly one signal carrying everything the action needs.
     sig_run = QtCore.Signal(object)  # ProcessingConfig
     sig_update_rate = QtCore.Signal(object)  # RateSettings
+    sig_update_double_beats = QtCore.Signal(object)  # DoubleBeatSettings, or None for "no check"
     sig_reset_data = QtCore.Signal()
     sig_clear_peaks = QtCore.Signal()
 
@@ -92,6 +94,9 @@ class ParameterInputs(QtWidgets.QWidget):
         self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update Rate", self)
         self.action_update_rate.triggered.connect(self.update_rate)
 
+        self.action_update_double_beats = QtGui.QAction(icon("HeartPulse"), "Check Double Beats", self)
+        self.action_update_double_beats.triggered.connect(self.update_double_beats)
+
         self.action_clear_peaks = QtGui.QAction(icon("Eraser"), "Clear Peaks", self)
         self.action_clear_peaks.triggered.connect(self.clear_peaks)
 
@@ -99,7 +104,14 @@ class ParameterInputs(QtWidgets.QWidget):
         self.action_reset_data.triggered.connect(self.reset_data)
 
         self.ui.cb_processing.addActions(
-            [self.action_run, self.action_update_rate, self.action_clear_peaks, self.action_reset_data]
+            [
+                self.action_run,
+                self.action_update_rate,
+                self.action_clear_peaks,
+                self.action_reset_data,
+                # Last, so the bar looks as before for everyone who does not use the check.
+                self.action_update_double_beats,
+            ]
         )
 
         self.action_duplicate_configuration = QtGui.QAction(icon("Copy"), "Duplicate", self)
@@ -230,6 +242,11 @@ class ParameterInputs(QtWidgets.QWidget):
         """ "Update Rate": emits the rate settings of the selected configuration."""
         self.sig_update_rate.emit(self.current_config().rate)
 
+    @QtCore.Slot()
+    def update_double_beats(self) -> None:
+        """ "Check Double Beats": emits the double beat check of the selected configuration, `None` when it has none."""
+        self.sig_update_double_beats.emit(self.current_config().double_beat_check)
+
     def get_peak_detection_request(self) -> PeakDetectionRequest:
         """The detection steps of the selected configuration (used by Find Peaks in Selection)."""
         return self.current_config().detection
@@ -282,6 +299,7 @@ class ParameterInputs(QtWidgets.QWidget):
                 standardization=edited.standardization,
                 detection=edited.detection,
                 rate=edited.rate,
+                double_beat_check=edited.double_beat_check,
             )
         try:
             return self.store.save(edited)

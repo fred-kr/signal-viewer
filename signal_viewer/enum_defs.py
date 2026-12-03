@@ -697,4 +697,8 @@ class SectionChange(enum.Flag):
     LOCK = enum.auto()  # `is_locked`
     RESULT = enum.auto()  # `peak_data` / `rate_data` result frames (after locking)
     MARKERS = enum.auto()  # `is_marker` column
-    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT | MARKERS
+    # The marks of the double beat check (`constants.DOUBLE_BEAT_COLS`) when they change without the peaks changing:
+    # the check got new settings or was switched on or off. A peak change moves the marks as well, so whoever shows
+    # them also redraws on `PEAKS`.
+    DOUBLE_BEATS = enum.auto()
+    ALL = SIGNAL | PEAKS | RATE | LOCK | RESULT | MARKERS | DOUBLE_BEATS

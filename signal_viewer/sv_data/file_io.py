@@ -197,7 +197,8 @@ def write_xlsx(
 ) -> None:
     """
     Writes the results of every channel's sections to one workbook with the sheets `r_data`, `Detected Peaks`,
-    `Rate Data` and `Global Bounds`.
+    `Rate Data` and `Global Bounds`, plus `Double Beat Check` (one row per checked window, with its measures) when
+    a section carries the marks of a double beat check.
 
     Every sheet starts with a `channel` column (the key of `sections_by_channel`, i.e. the file's column name).
     The `section_id` column in the first three sheets is the 1-based position of the section within its channel.
@@ -216,6 +217,7 @@ def write_xlsx(
     rate_frames: list[pl.DataFrame] = []
     bounds_frames: list[pl.DataFrame] = []
     r_data_frames: list[pl.DataFrame] = []
+    check_frames: list[pl.DataFrame] = []
     for channel, sections in sections_by_channel.items():
         for i, s in enumerate(sections, start=1):
             numbered_peaks = _prepend_literal(s.peak_data, "section_id", i, pl.Int32())
@@ -226,6 +228,9 @@ def write_xlsx(
             r_data_frames.append(
                 _prepend_literal(s.get_simple_result(group_var=group_var), "channel", channel, pl.String())
             )
+            if not s.double_beat_windows.is_empty():
+                numbered_check = _prepend_literal(s.double_beat_windows, "section_id", i, pl.Int32())
+                check_frames.append(_prepend_literal(numbered_check, "channel", channel, pl.String()))
 
     # `date` and `time` (from the file's clock time) as real Excel dates and times; the time keeps its milliseconds.
     formats: dict[Any, str] = {pl.Date: "yyyy-mm-dd", pl.Time: "hh:mm:ss.000"}
@@ -235,7 +240,10 @@ def write_xlsx(
             (peak_frames, "Detected Peaks"),
             (rate_frames, "Rate Data"),
             (bounds_frames, "Global Bounds"),
+            (check_frames, "Double Beat Check"),
         ):
+            if not frames:
+                continue  # the check sheet exists only when a section was checked
             pl.concat(frames, how="diagonal_relaxed").write_excel(workbook=wb, worksheet=sheet, dtype_formats=formats)
 
 

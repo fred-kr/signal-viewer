@@ -1,7 +1,7 @@
 """`PlotController`: the two linked pyqtgraph plots of the Graph page (signal with peaks above, rate below)."""
 
 import datetime as dt
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -12,13 +12,21 @@ from loguru import logger
 from pyqtgraph.graphicsItems.ViewBox import ViewBox
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.constants import SECTION_INDEX_COL, TIMESTAMP_COL
+from signal_viewer.constants import (
+    HEIGHT_STEP_COL,
+    RATE_ELEVATED_COL,
+    SECTION_INDEX_COL,
+    SPACING_IRREGULAR_COL,
+    SPACING_PATTERN_COL,
+    TIMESTAMP_COL,
+)
 from signal_viewer.enum_defs import GraphLowerPanel, PointSymbols, SectionChange, SVGColors, TimeAxisMode
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_plots.graphic_items import (
     ClickableRegionItem,
     EditingViewBox,
+    RangeStripItem,
     TimeDeltaAxisItem,
 )
 from signal_viewer.sv_plots.result_plot import spacing_axis_top
@@ -30,6 +38,15 @@ if TYPE_CHECKING:
     from signal_viewer.sv_data.data_models import SectionListModel
     from signal_viewer.sv_data.section import Section
     from signal_viewer.sv_gui import SVGUI
+
+
+DOUBLE_BEAT_STRIPS: dict[str, tuple[SVGColors, str]] = {
+    HEIGHT_STEP_COL: (SVGColors.DarkOrange, "height steps"),
+    SPACING_PATTERN_COL: (SVGColors.MediumSpringGreen, "spacing pattern"),
+    SPACING_IRREGULAR_COL: (SVGColors.DeepPink, "irregular spacing"),
+    RATE_ELEVATED_COL: (SVGColors.LightGrey, "elevated rate"),
+}
+"""Colour and name of the strip of each double beat mark, from the bottom of the plot upwards."""
 
 
 def clock_reference(stamps: pl.Series) -> tuple[dt.datetime, float] | None:
@@ -67,6 +84,8 @@ class PlotController(QtCore.QObject):
         self.regions: list[ClickableRegionItem] = []
         self.marker_regions: list[pg.LinearRegionItem] = []  # on the signal plot
         self.rate_marker_regions: list[pg.LinearRegionItem] = []  # the same spans on the rate (bpm) plot
+        # Marks of the double beat check: per plot, one strip per mark (`DOUBLE_BEAT_STRIPS`). Created on first use.
+        self.double_beat_strips: list[dict[str, RangeStripItem]] = []
         self._show_regions = False
         self._section_model: SectionListModel | None = None
         self._time_mode_actions: dict[TimeAxisMode, list[QtGui.QAction]] = {}
@@ -309,6 +328,7 @@ class PlotController(QtCore.QObject):
         # `pw_main.clear()` / `pw_rate.clear()` above already removed them from the plots
         self.marker_regions.clear()
         self.rate_marker_regions.clear()
+        self.double_beat_strips.clear()
         self._lower_panel_section = None
         self._remove_plot_data_items()
         self._setup_plot_data_items()
@@ -487,6 +507,12 @@ class PlotController(QtCore.QObject):
                 self._draw_lower_panel(section)
         if SectionChange.MARKERS in flags:
             self.set_marker_ranges(section.marker_ranges())
+        # The marks describe the peaks, so a peak change moves them too. Without marks before and after there is
+        # nothing to redraw, which is the case for every section that has no double beat check.
+        if flags & (SectionChange.DOUBLE_BEATS | SectionChange.PEAKS) and (
+            section.has_double_beat_check or self._shows_double_beats
+        ):
+            self.set_double_beat_ranges(section.double_beat_ranges())
         if SectionChange.LOCK in flags:
             # The base section is created locked, so this also blocks edits on it.
             self.block_clicks = section.is_locked
@@ -646,6 +672,32 @@ class PlotController(QtCore.QObject):
                 region = self._make_marker_region(start, stop)
                 regions.append(region)
                 plot_widget.addItem(region)
+
+    def set_double_beat_ranges(self, ranges: Mapping[str, Sequence[tuple[int, int]]]) -> None:
+        """
+        Shows the marks of the double beat check as thin strips along the bottom of the signal plot and of the lower
+        plot, one above the other in the order and colours of `DOUBLE_BEAT_STRIPS`. `ranges` maps the mark names
+        (`constants.DOUBLE_BEAT_RESULT_COLS`) to inclusive section-index ranges; a missing name clears that strip.
+        """
+        if not self.double_beat_strips:
+            thickness = 0.025  # of the plot height, per strip
+            for plot_widget in (self.pw_main, self.pw_rate):
+                strips: dict[str, RangeStripItem] = {}
+                for row, (name, (color, label)) in enumerate(DOUBLE_BEAT_STRIPS.items()):
+                    qcolor = color.qcolor()
+                    qcolor.setAlpha(210)
+                    strip = RangeStripItem(qcolor, row * thickness, (row + 1) * thickness)
+                    strip.setToolTip(f"Double beat check: {label}")
+                    plot_widget.getPlotItem().addItem(strip, ignoreBounds=True)
+                    strips[name] = strip
+                self.double_beat_strips.append(strips)
+        for strips in self.double_beat_strips:
+            for name, strip in strips.items():
+                strip.set_ranges(ranges.get(name, []))
+
+    @property
+    def _shows_double_beats(self) -> bool:
+        return any(strip.n_ranges for strips in self.double_beat_strips for strip in strips.values())
 
     @staticmethod
     def _make_marker_region(start: int, stop: int) -> pg.LinearRegionItem:

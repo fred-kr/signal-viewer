@@ -16,8 +16,9 @@ is shown on the Graph page and is enabled for unlocked, user-created sections on
 tooltips; a default marked "at load" is replaced when a file is loaded. How-to:
 <a href="../user_guide/configurations.html">Configurations</a>,
 <a href="../user_guide/preprocessing.html">Preprocessing</a>,
-<a href="../user_guide/peak_detection.html">Peak detection</a>, <a href="../user_guide/results.html#rate">Rate
-calculation</a>.</p>
+<a href="../user_guide/peak_detection.html">Peak detection</a>,
+<a href="../user_guide/peak_detection.html#double-beats">Double beat check</a>,
+<a href="../user_guide/results.html#rate">Rate calculation</a>.</p>
 
 <h2 id="dock"><a name="dock"></a>The dock</h2>
 
@@ -26,11 +27,12 @@ calculation</a>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="action-run"><td><a name="action-run"></a>Run</td><td>Applies the selected configuration to the active section: resets to the raw signal, runs the filter steps and the standardization, detects peaks in the background, computes the rate. Earlier processing and all peaks, including manual edits, are discarded first.</td></tr>
+    <tr id="action-run"><td><a name="action-run"></a>Run</td><td>Applies the selected configuration to the active section: resets to the raw signal, runs the filter steps and the standardization, detects peaks in the background, computes the rate and, when the configuration has one, runs the double beat check. Earlier processing and all peaks, including manual edits, are discarded first.</td></tr>
     <tr id="action-update-rate"><td><a name="action-update-rate"></a>Update Rate</td><td>Recomputes the rate of the active section with the rate settings of the selected configuration. The processed signal, the peaks and the manual edits stay as they are.</td></tr>
     <tr id="action-clear-peaks"><td><a name="action-clear-peaks"></a>Clear Peaks</td><td>Removes every peak of the active section. The processed signal is kept.</td></tr>
     <tr id="action-reset-data"><td><a name="action-reset-data"></a>Reset Signal</td><td>Restores the raw signal of the active section. Every processing step and every peak is removed.</td></tr>
-    <tr id="combo-configuration"><td><a name="combo-configuration"></a>Configuration</td><td>The processing configuration that Run applies: filter steps, standardization, detection steps and rate settings. Entries with a lock are the built-in templates (PPG Elgendi, ECG NeuroKit, ECG Emrich); below them are your own configurations. Default: PPG Elgendi; the last selection is remembered. The tooltip summarizes the selected configuration.</td></tr>
+    <tr id="action-update-double-beats"><td><a name="action-update-double-beats"></a>Check Double Beats</td><td>Rates the peaks of the active section again with the <a href="#double-beats">double beat check</a> of the selected configuration, without detecting them again. Use it after changing a threshold of the check. A configuration without the check removes the marks. No peak is changed. The outcome is written to the log.</td></tr>
+    <tr id="combo-configuration"><td><a name="combo-configuration"></a>Configuration</td><td>The processing configuration that Run applies: filter steps, standardization, detection steps, double beat check and rate settings. Entries with a lock are the built-in templates (PPG Elgendi, ECG NeuroKit, ECG Emrich); below them are your own configurations. Default: PPG Elgendi; the last selection is remembered. The tooltip summarizes the selected configuration.</td></tr>
     <tr id="btn-edit-configuration"><td><a name="btn-edit-configuration"></a>Edit button (next to Configuration)</td><td>Opens the selected configuration in the editor. Changes to one of your configurations are saved under its name. A changed template is saved as a new configuration; the template itself stays as it is.</td></tr>
     <tr id="btn-manage-configurations"><td><a name="btn-manage-configurations"></a>More button (...)</td><td>Menu with the four library actions below. Your configurations are stored on this computer and are available again the next time the application starts.</td></tr>
     <tr id="action-duplicate-configuration"><td><a name="action-duplicate-configuration"></a>Duplicate</td><td>Stores a copy of the selected configuration under a new name (<i>name</i> (copy)) and selects it.</td></tr>
@@ -41,7 +43,7 @@ calculation</a>.</p>
 
 <h2 id="dialog"><a name="dialog"></a>The configuration editor</h2>
 
-<p>The editor shows one configuration: its name and description, three tabs and four buttons. It blocks the main
+<p>The editor shows one configuration: its name and description, four tabs and four buttons. It blocks the main
 window while it is open; the plot behind it still updates after <b>Run</b>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
@@ -55,7 +57,7 @@ window while it is open; the plot behind it still updates after <b>Run</b>.</p>
     <tr id="btn-run"><td><a name="btn-run"></a>Run</td><td>Saves the edits and applies the configuration to the active section, like Run in the dock. The editor stays open. Pressing Enter in an input does the same.</td></tr>
     <tr><td>OK</td><td>Saves the edits and closes the editor. Nothing is run. An unchanged template is not saved. When the name is empty or taken, or the name prompt for a changed template is cancelled, the editor stays open and nothing is saved.</td></tr>
     <tr><td>Cancel</td><td>Closes the editor and discards the edits made since it was opened, or since the last Run.</td></tr>
-    <tr id="btn-restore-defaults"><td><a name="btn-restore-defaults"></a>Restore Defaults</td><td>Restores the default values of the inputs on the visible tab: the selected filter step and the standardization, the selected detection step, or the rate settings. Does not touch the signal or the peaks, and nothing is saved until OK or Run.</td></tr>
+    <tr id="btn-restore-defaults"><td><a name="btn-restore-defaults"></a>Restore Defaults</td><td>Restores the default values of the inputs on the visible tab: the selected filter step and the standardization, the selected detection step, the windows and thresholds of the double beat check, or the rate settings. Does not touch the signal or the peaks, and nothing is saved until OK or Run.</td></tr>
 </table>
 
 <h3 id="preprocessing"><a name="preprocessing"></a>Preprocessing tab</h3>
@@ -155,6 +157,27 @@ Every step below it is a refinement that removes or merges peaks of the step abo
 <p>Detectors not listed here (ECG_PanTompkins_1985, ECG_Hamilton_2002, ECG_Martinez_2004, ECG_Christov_2004,
 ECG_Nabian_2018, ECG_EngzeeMod_2012, ECG_Manikandan_2012, ECG_Elgendi_2010, ECG_Kalidas_2017, ECG_Rodrigues_2021)
 have no adjustable parameters.</p>
+
+<h3 id="double-beats"><a name="double-beats"></a>Double beats tab</h3>
+
+<p>The <a href="../user_guide/peak_detection.html#double-beats">double beat check</a> rates the peaks of a section
+window by window and marks stretches where the peaks may not be one per beat. It changes no peak. A threshold of 0
+switches its mark off.</p>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Input</th><th>Unit</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
+    <tr id="db-enabled"><td><a name="db-enabled"></a>Check the peaks for double beats</td><td></td><td>off</td><td>on, off</td><td>Makes the check part of the configuration. The peaks are then rated after every detection and every peak edit, and the marks appear on the plots, in the result tables and in the export. The inputs below are disabled while it is off.</td></tr>
+    <tr id="db-window-length"><td><a name="db-window-length"></a>Window length</td><td>s</td><td>60</td><td>5 to 3600</td><td>Length of the windows the check rates one by one. A window needs at least 6 peaks to be rated, so shorter windows miss slow stretches; longer ones miss short episodes.</td></tr>
+    <tr id="db-height-difference"><td><a name="db-height-difference"></a>Height difference</td><td>%</td><td>15</td><td>0 to 500; 0 = off</td><td>Height steps (orange strip): a window is marked when its peaks typically differ from the peak before by at least this much, as a percentage of the typical peak height in the window. Lower values mark more.</td></tr>
+    <tr id="db-spacing-difference"><td><a name="db-spacing-difference"></a>Spacing difference</td><td>%</td><td>10</td><td>0 to 500; 0 = off</td><td>Spacing pattern (green strip): a window is marked when the time between peaks repeats in a pattern of two (short, long, short, long) or three, and one interval typically differs from the next by at least this much, as a percentage of the typical interval. Lower values mark more.</td></tr>
+    <tr id="db-irregularity"><td><a name="db-irregularity"></a>Irregularity</td><td>%</td><td>20</td><td>0 to 1000; 0 = off</td><td>Irregular spacing (pink strip): a window is marked when its intervals jump around their local trend by at least this much (the range from the 10th to the 90th percentile, as a percentage of the typical interval) without following a pattern of two or three. A rate that rises or falls smoothly is not irregular.</td></tr>
+    <tr id="db-rate-factor"><td><a name="db-rate-factor"></a>Rate factor</td><td></td><td>1.25</td><td>0 to 10; 0 = off</td><td>Elevated rate (grey strip): a window is marked when it holds more than this many times the median peak count of the windows around it. Finds stretches where only some beats were counted twice, but marks a real, short acceleration as well.</td></tr>
+    <tr id="db-neighbourhood"><td><a name="db-neighbourhood"></a>Neighbourhood</td><td>s</td><td>1800</td><td>60 to 86400</td><td>How far to either side the windows reach whose median peak count a window is compared with for the elevated rate mark. Windows slower than 5 peaks per minute are left out of the median; a window with fewer than 10 such neighbours is never marked.</td></tr>
+</table>
+
+<p>Like the rate settings, the check belongs to the configuration and is stored per section. <b>Run</b> gives it to
+the active section together with everything else. <b>Check Double Beats</b> in the dock gives it to the active
+section without touching its signal or peaks. A locked section keeps the marks its result was computed with.</p>
 
 <h3 id="rate-calculation"><a name="rate-calculation"></a>Rate calculation tab</h3>
 

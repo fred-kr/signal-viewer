@@ -2,8 +2,9 @@
 Processing configurations: the recipe that turns a raw signal into peaks and a rate, as one object.
 
 A `ProcessingConfig` holds the filter steps, the standardization, the detection steps (a peak detector followed by
-any number of refinements, each with its parameters) and the rate settings. `TEMPLATES` are the three read-only
-configurations shipped with the application; user configurations are kept by `sv_data.config_store.ConfigStore`.
+any number of refinements, each with its parameters), the rate settings and, optionally, the settings of the double
+beat check. `TEMPLATES` are the three read-only configurations shipped with the application; user configurations are
+kept by `sv_data.config_store.ConfigStore`.
 
 This module is also the single source for every parameter's default and range (`PEAK_PARAMS`, `REFINEMENT_PARAMS`,
 `FILTER_PARAMS`, ...): `ParameterDialog` sets up its spin boxes from them, and `config_from_dict` validates a file
@@ -40,6 +41,7 @@ from signal_viewer.enum_defs import (
     WFDBPeakDirection,
 )
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     PeakDetectionAlgorithmParameters,
     PeakDetectionRequest,
     PeakStep,
@@ -254,6 +256,19 @@ STANDARDIZATION_WINDOW = _int("window_size", 5, 999_999, 2, 100)
 RATE_WINDOW_LENGTH = _int("window_length", 1, 10_000, 1, 60)
 RATE_STEP = _int("step", 1, 600, 1, 10)
 
+DOUBLE_BEAT_PARAMS: tuple[ParamSpec, ...] = (
+    _float("window_length", 5, 3600, 5, 60.0, 0),
+    _float("height_difference", 0, 500, 1, 15.0, 1),
+    _float("spacing_difference", 0, 500, 1, 10.0, 1),
+    _float("irregularity", 0, 1000, 5, 20.0, 1),
+    _float("rate_factor", 0, 10, 0.05, 1.25, 2),
+    _float("neighbourhood", 60, 86_400, 60, 1800.0, 0),
+)
+"""
+The parameters of the double beat check (`DoubleBeatSettings`), in dialog order: the two durations in seconds, the
+three thresholds in percent. A threshold or a rate factor of 0 switches its mark off.
+"""
+
 
 def default_filter_step(method: FilterMethod) -> SignalFilterKwargs:
     """A filter step for `method` with the default of every parameter the method uses."""
@@ -375,8 +390,9 @@ class ProcessingConfig:
     Everything between the raw signal of a section and its result.
 
     `filters` are applied in order to the raw signal, then `standardization`, then the steps of `detection` run on
-    the outcome (a detector, then its refinements) and `rate` turns the peaks into a rate. `based_on` names the
-    template a user configuration was derived from.
+    the outcome (a detector, then its refinements) and `rate` turns the peaks into a rate. With `double_beat_check`
+    the peaks are also rated by the double beat check, which marks stretches and changes no peak. `based_on` names
+    the template a user configuration was derived from.
     `environment` holds the package versions at the last save (`current_environment`).
     """
 
@@ -386,6 +402,7 @@ class ProcessingConfig:
     filters: tuple[SignalFilterKwargs, ...] = ()
     standardization: SignalStandardizeKwargs | None = None
     rate: RateSettings = attrs.field(factory=RateSettings)
+    double_beat_check: DoubleBeatSettings | None = None
     description: str = ""
     based_on: str | None = None
     created: str = attrs.field(factory=utc_now)
@@ -398,12 +415,16 @@ class ProcessingConfig:
         return self.id.startswith(TEMPLATE_PREFIX)
 
     def same_recipe(self, other: ProcessingConfig) -> bool:
-        """Whether both produce the same result: equal steps, detection and rate, whatever their names and dates."""
+        """
+        Whether both produce the same result: equal steps, detection, rate and double beat check, whatever their
+        names and dates.
+        """
         return (
             self.filters == other.filters
             and self.standardization == other.standardization
             and self.detection == other.detection
             and self.rate == other.rate
+            and self.double_beat_check == other.double_beat_check
         )
 
     def derive(self, name: str) -> ProcessingConfig:
@@ -585,6 +606,8 @@ def describe_config(config: ProcessingConfig) -> str:
         lines.append(f"Rate: {config.rate.window_length} s window every {config.rate.step} s.")
     else:
         lines.append("Rate: instantaneous.")
+    if config.double_beat_check is not None:
+        lines.append(f"Double beat check: {_number(config.double_beat_check.window_length)} s windows.")
     return " ".join(lines)
 
 
@@ -636,6 +659,7 @@ def config_to_dict(config: ProcessingConfig) -> dict[str, Any]:
             "step": config.rate.step,
             "incomplete_windows": config.rate.incomplete_windows.value,
         },
+        "double_beat_check": None if config.double_beat_check is None else dict(config.double_beat_check.to_dict()),
     }
 
 
@@ -972,6 +996,33 @@ def rate_from_dict(data: object, path: str = "rate") -> tuple[RateSettings | Non
     return _read_rate(reader, data, path), tuple(reader.issues)
 
 
+def _read_double_beat_check(reader: _Reader, raw: object, path: str) -> tuple[DoubleBeatSettings | None, bool]:
+    """
+    The optional double beat check block and whether reading it failed. Missing or `null` means "no check", which is
+    not a finding: the block was added after version 2 files were first written.
+    """
+    if raw is _MISSING or raw is None:
+        return None, False
+    if reader.mapping(raw, path) is None:
+        return None, True
+    params, failed = _read_step_params(reader, DOUBLE_BEAT_PARAMS, raw, path)
+    if failed or params is None:
+        return None, True
+    return DoubleBeatSettings(**params), False
+
+
+def double_beat_check_from_dict(
+    data: object, path: str = "double_beat_check"
+) -> tuple[DoubleBeatSettings | None, tuple[Issue, ...]]:
+    """
+    Reads the settings of the double beat check from their dictionary form (`DoubleBeatSettings.to_dict`), checked
+    like the `double_beat_check` block of a configuration file. `None` without an error for `None` (no check), and
+    `None` with at least one error when a value cannot be used.
+    """
+    reader = _Reader()
+    return _read_double_beat_check(reader, data, path)[0], tuple(reader.issues)
+
+
 def environment_issue(environment: Mapping[str, str]) -> Issue | None:
     """An `info` issue naming the packages whose version differs from the running one, or `None`."""
     current = current_environment()
@@ -1011,6 +1062,7 @@ _TOP_LEVEL_KEYS = frozenset(
         "processing",
         "peak_detection",
         "rate",
+        "double_beat_check",
     }
 )
 
@@ -1076,6 +1128,10 @@ def config_from_dict(data: object) -> ConfigReadResult:
     else:
         detection = _read_detection(reader, raw["peak_detection"], "peak_detection", file_version)
     rate = _read_rate(reader, raw.get("rate", _MISSING), "rate")
+    double_beat_check, check_failed = _read_double_beat_check(
+        reader, raw.get("double_beat_check", _MISSING), "double_beat_check"
+    )
+    failed = failed or check_failed
     environment = _read_environment(reader, raw.get("environment"))
 
     if failed or detection is None or rate is None:
@@ -1096,6 +1152,7 @@ def config_from_dict(data: object) -> ConfigReadResult:
         standardization=standardization,
         detection=detection,
         rate=rate,
+        double_beat_check=double_beat_check,
         created=reader.text(raw, "created", "", now),
         modified=reader.text(raw, "modified", "", now),
         environment=environment,

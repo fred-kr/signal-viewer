@@ -27,7 +27,7 @@ from typing import Any, cast
 import attrs
 import polars as pl
 
-from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, TIMESTAMP_COL
+from signal_viewer.constants import DOUBLE_BEAT_COLS, INDEX_COL, IS_MANUAL_COL, IS_PEAK_COL, TIMESTAMP_COL
 from signal_viewer.sv_data.processing_config import (
     ConfigReadResult,
     Issue,
@@ -35,17 +35,21 @@ from signal_viewer.sv_data.processing_config import (
     config_from_dict,
     config_to_dict,
     current_environment,
+    double_beat_check_from_dict,
     environment_issue,
     has_errors,
     rate_from_dict,
     utc_now,
 )
-from signal_viewer.type_defs import RateSettings
+from signal_viewer.type_defs import DoubleBeatSettings, RateSettings
 
 PROJECT_SUFFIX = ".svproj"
 PROJECT_FORMAT = "signal-viewer/project"
 PROJECT_FORMAT_VERSION = 2
-"""Version 2 added the clock time of a channel (`time`) and the markers of a section. Version 1 files are read as they are."""
+"""
+Version 2 added the clock time of a channel (`time`), the markers of a section and its double beat check. Version 1
+files are read as they are.
+"""
 SESSION_FORMAT = "signal-viewer/session"
 SESSION_FORMAT_VERSION = 2
 
@@ -105,10 +109,14 @@ class SectionState:
     sample of `bounds`. `peak_data` and `rate_data` are the result tables of a locked section. `unreadable_config` is
     the stored configuration as raw JSON when it failed the compatibility check; it is written back unchanged.
     `markers` are the marked ranges as inclusive `(first, last)` indices counted from the start of the section.
+    `double_beat_check` are the settings of the section's double beat check, `None` when it has none. A section that
+    carries the marks of the check has them as extra columns of `frame` (`constants.DOUBLE_BEAT_COLS`) and its
+    window table in `double_beat_windows`.
     """
 
     bounds: tuple[int, int]
     rate: RateSettings = attrs.field(factory=RateSettings)
+    double_beat_check: DoubleBeatSettings | None = None
     locked: bool = False
     config: ProcessingConfig | None = None
     unreadable_config: dict[str, Any] | None = None
@@ -119,6 +127,7 @@ class SectionState:
     frame: pl.DataFrame | None = None
     peak_data: pl.DataFrame | None = None
     rate_data: pl.DataFrame | None = None
+    double_beat_windows: pl.DataFrame | None = None
 
 
 @attrs.define
@@ -222,6 +231,7 @@ def _section_to_dict(section: SectionState) -> dict[str, Any]:
         "bounds": [int(section.bounds[0]), int(section.bounds[1])],
         "locked": section.locked,
         "rate": section.rate.to_dict(),
+        "double_beat_check": None if section.double_beat_check is None else dict(section.double_beat_check.to_dict()),
         "peaks_detected": section.peaks_detected,
         "manual_peak_edits": {
             "added": sorted({int(i) for i in section.manual_added}),
@@ -331,6 +341,11 @@ def write_project(path: Path | str, contents: ProjectContents) -> None:
                         entry["rate_result"] = f"results/{stem}_rate.arrow"
                         archive.writestr(entry["peaks"], _frame_bytes(section.peak_data))
                         archive.writestr(entry["rate_result"], _frame_bytes(section.rate_data))
+
+                    entry["double_beats"] = None
+                    if section.frame is not None and section.double_beat_windows is not None:
+                        entry["double_beats"] = f"results/{stem}_double_beats.arrow"
+                        archive.writestr(entry["double_beats"], _frame_bytes(section.double_beat_windows))
                     sections.append(entry)
 
                 channels.append(
@@ -525,6 +540,22 @@ def _read_section(
         rate = config.rate if config is not None else default_rate
     section.rate = rate
 
+    # The same holds for the double beat check. A project written before the check existed has no such key, and
+    # its configurations have no such block.
+    section.double_beat_check = config.double_beat_check if config is not None else None
+    if "double_beat_check" in entry:
+        check, check_issues = double_beat_check_from_dict(entry["double_beat_check"], f"{where}.double_beat_check")
+        if has_errors(check_issues):
+            reasons = " ".join(issue.message for issue in check_issues if issue.severity == "error")
+            archive.warning(
+                f"{where}.double_beat_check",
+                f"{reasons} The double beat check of the section's configuration is used instead, or none when it "
+                "has none.",
+            )
+        else:
+            archive.issues.extend(issue for issue in check_issues if issue.severity == "warning")
+            section.double_beat_check = check
+
     frame_member = entry.get("frame")
     if frame_member is None:
         # A section saved before anything was done to it has nothing derived; that is not a finding.
@@ -552,6 +583,20 @@ def _read_section(
         return section
 
     section.frame = frame.select(processed_name, IS_PEAK_COL, IS_MANUAL_COL)
+    # The marks of the double beat check are kept only as a whole: all four columns and the window table. A
+    # section whose marks cannot be read gets them rated again when it is restored unlocked.
+    windows_member = entry.get("double_beats")
+    if section.double_beat_check is not None and windows_member is not None:
+        windows, windows_problem = archive.frame(windows_member)
+        if windows is None or not all(name in frame.columns for name in DOUBLE_BEAT_COLS):
+            archive.warning(
+                f"{where}.double_beats",
+                f"{windows_problem or 'The section data lacks the columns of the double beat check.'} The marks of "
+                "the double beat check are not restored; an unlocked section is checked again.",
+            )
+        else:
+            section.frame = frame.select(processed_name, IS_PEAK_COL, IS_MANUAL_COL, *DOUBLE_BEAT_COLS)
+            section.double_beat_windows = windows
     section.config = config
     section.unreadable_config = unreadable
     section.peaks_detected = bool(entry.get("peaks_detected", False))

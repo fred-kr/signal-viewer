@@ -120,6 +120,13 @@
             <keyword name="Amplitude threshold" ref="user_guide/peak_detection.html#threshold"/>
             <keyword name="Slope gate" ref="user_guide/peak_detection.html#slope-gate"/>
             <keyword name="Double beat" ref="user_guide/peak_detection.html#slope-gate"/>
+            <keyword name="Double beat check" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Check Double Beats" ref="reference/dock_parameters.html#action-update-double-beats"/>
+            <keyword name="Height steps" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Spacing pattern" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Irregular spacing" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="Elevated rate" ref="user_guide/peak_detection.html#double-beats"/>
+            <keyword name="double_beat_check" ref="reference/configuration_file.html#double-beat-check"/>
             <keyword name="Merge close peaks" ref="user_guide/peak_detection.html#merge"/>
             <keyword name="Format version" ref="reference/configuration_file.html#versions"/>
             <keyword name="Local maxima" ref="user_guide/peak_detection.html#methods"/>

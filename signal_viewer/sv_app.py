@@ -42,11 +42,13 @@ from signal_viewer.sv_data.project_file import (
     session_to_dict,
     write_project,
 )
+from signal_viewer.sv_data.section import describe_double_beat_windows
 from signal_viewer.sv_gui import SVGUI
 from signal_viewer.sv_help import HelpController
 from signal_viewer.sv_plots.plot_controller import PlotController
 from signal_viewer.sv_plots.result_plot import ResultPlotController
 from signal_viewer.type_defs import (
+    DoubleBeatSettings,
     MetadataDict,
     RateSettings,
     UpdatePeaksAction,
@@ -164,6 +166,7 @@ class SVApp(QtCore.QObject):
         self.gui.dock_parameters.ui.sig_reset_data.connect(self.reset_signal_data)
         self.gui.dock_parameters.ui.sig_clear_peaks.connect(self.clear_peaks)
         self.gui.dock_parameters.ui.sig_update_rate.connect(self.update_rate)
+        self.gui.dock_parameters.ui.sig_update_double_beats.connect(self.update_double_beats)
 
         self.gui.ui.action_find_peaks_in_selection.triggered.connect(self._on_find_peaks_in_selection)
         self.gui.ui.action_remove_peaks_in_selection.triggered.connect(self.plot.remove_peaks_in_selection)
@@ -312,7 +315,7 @@ class SVApp(QtCore.QObject):
 
         self.plot.refresh_section(section, flags)
 
-        if flags & (SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.MARKERS):
+        if flags & (SectionChange.SIGNAL | SectionChange.PEAKS | SectionChange.MARKERS | SectionChange.DOUBLE_BEATS):
             # `Section` reassigns `data` on every change, so the table model has to be handed the new frame.
             self.data.active_section_model.set_df(section.data)
         if SectionChange.LOCK in flags:
@@ -340,6 +343,22 @@ class SVApp(QtCore.QObject):
     def update_rate(self, rate: RateSettings) -> None:
         """Forwards "Update Rate": the active section's rate is recomputed with `rate`; signal and peaks stay."""
         self.data.update_rate(rate)
+
+    @QtCore.Slot(object)
+    def update_double_beats(self, settings: DoubleBeatSettings | None) -> None:
+        """
+        Forwards "Check Double Beats": the active section's peaks are rated with `settings`, or its marks removed
+        for `None`; signal and peaks stay.
+        """
+        if self.data.has_data:
+            self.data.update_double_beat_check(settings)
+
+    @QtCore.Slot(object)
+    def _on_double_beats_checked(self, section: Section) -> None:
+        """Writes the outcome of a double beat check to the log: how many windows got which mark."""
+        text = describe_double_beat_windows(section.double_beat_windows, section.double_beat_check)
+        if text:
+            logger.info(f"Double beat check of {section.section_id.pretty_name()}: {text}")
 
     @QtCore.Slot()
     def reset_signal_data(self) -> None:
@@ -412,6 +431,7 @@ class SVApp(QtCore.QObject):
         self.data.sig_active_section_changed.connect(self._on_active_section_changed)
         self.data.sig_section_changed.connect(self._on_section_changed)
         self.data.sig_section_changed.connect(self._on_data_changed)
+        self.data.sig_double_beats_checked.connect(self._on_double_beats_checked)
         self.data.sig_task_started.connect(self.gui.overlay_widget.show_overlay)
         self.data.sig_task_finished.connect(self.gui.overlay_widget.hide_overlay)
         self.data.sig_task_failed.connect(self._on_task_failed)
@@ -426,6 +446,7 @@ class SVApp(QtCore.QObject):
             (sender.sig_active_section_changed, self._on_active_section_changed),
             (sender.sig_section_changed, self._on_section_changed),
             (sender.sig_section_changed, self._on_data_changed),
+            (sender.sig_double_beats_checked, self._on_double_beats_checked),
             (sender.sig_task_started, self.gui.overlay_widget.show_overlay),
             (sender.sig_task_finished, self.gui.overlay_widget.hide_overlay),
             (sender.sig_task_failed, self._on_task_failed),

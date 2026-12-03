@@ -231,6 +231,55 @@ file stores the positions. Adding a peak you removed before (or the reverse) can
 how the rate is computed without losing the edits, select a configuration with the wanted rate settings and press
 <b>Update Rate</b> instead of Run (see <a href="results.html#rate">Rate calculation</a>).</p>
 
+<h2 id="double-beats"><a name="double-beats"></a>Double beat check</h2>
+
+<p>Some animals, mussels in particular, produce a signal with two humps per heart beat (Seo et al. 2016, Biology
+Open 5:1752). A peak detector can then count two peaks per beat. The double beat check rates the peaks of a section
+in consecutive windows and marks what it finds as thin coloured strips along the bottom of both plots. It never
+changes a peak.</p>
+
+<p>The check is part of the <a href="configurations.html">configuration</a>, like the rate settings. To use it:</p>
+<ol>
+    <li>Open the configuration in the editor and go to the <b>Double beats</b> tab.</li>
+    <li>Switch on <b>Check the peaks for double beats</b> and press <b>Run</b>. The peaks are detected and rated,
+        and the outcome is written to the log.</li>
+    <li>To try another threshold on peaks you want to keep, change it, press <b>OK</b>, then <b>Check Double
+        Beats</b> in the dock. It rates the existing peaks again and leaves the signal, the peaks and the manual
+        edits alone, as <b>Update Rate</b> does for the rate.</li>
+</ol>
+
+<p>From then on the marks follow the peaks: they are rated again after every detection and every peak you add or
+remove by hand. <b>Check Double Beats</b> with a configuration that has the check switched off removes the marks.
+Each mark has its own threshold, lower values mark more, and 0 switches a mark off.</p>
+
+<ul>
+    <li><b>Height steps</b> (orange, <b>Height difference</b>): the peaks typically differ from the peak before by
+        at least this percentage of the typical peak height, as when a high and a low peak take turns.</li>
+    <li><b>Spacing pattern</b> (green, <b>Spacing difference</b>): the time between peaks is not uniform but
+        repeats in a pattern of two (short, long, short, long) or of three, and one interval typically differs
+        from the next by at least this percentage of the typical interval.</li>
+    <li><b>Irregular spacing</b> (pink, <b>Irregularity</b>): the intervals jump around their local trend by at least
+        this percentage of the typical interval (10th to 90th percentile) and follow no pattern of two or three. A
+        rate that rises or falls smoothly within the window is not irregular. Use it to find messy stretches and
+        set a <a href="#markers">marker</a> on them.</li>
+    <li><b>Elevated rate</b> (grey, <b>Rate factor</b>): the window holds more than that many times the median
+        peak count of the windows within the <b>Neighbourhood</b> on either side. This finds stretches where only
+        some beats were counted twice; a heart that really speeds up for a few minutes is marked as well.</li>
+</ul>
+
+<p>The tab shows a legend of the strip colours. All measures are medians and percentiles over the window, so one
+odd peak does not set a mark; a window with fewer than 6 peaks is not rated. The log entry counts the marked windows
+and says how large each measure is in the section (half the windows below one value, nine in ten below another),
+which helps choosing a threshold. Height steps and a spacing pattern have two possible causes that the check cannot
+tell apart: two peaks counted per beat, or beats that really take turns between a stronger and a weaker one. If the
+peak count stays the same where the pattern starts and stops, the second is the likelier reading. The marks say
+where to look, not what to delete.</p>
+
+<p>A checked section has four more columns in its <a href="results.html#tables">result tables</a> and a sheet of
+its own in the <a href="results.html#export">Excel export</a>. A <a href="projects.html">project file</a> stores the
+check and its marks. The inputs are listed in the
+<a href="../reference/dock_parameters.html#double-beats">Parameter Inputs reference</a>.</p>
+
 <h2 id="markers"><a name="markers"></a>Markers</h2>
 
 <p>A marker flags a stretch of the recording, e.g. an event or an artefact, so it can be found again in the
