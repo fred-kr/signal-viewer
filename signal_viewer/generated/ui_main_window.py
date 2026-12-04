@@ -238,7 +238,7 @@ class Ui_MainWindow(object):
         self.samplingRateLabel = QLabel(self.grp_box_required_info)
         self.samplingRateLabel.setObjectName(u"samplingRateLabel")
         self.samplingRateLabel.setFrameShape(QFrame.Shape.NoFrame)
-        self.samplingRateLabel.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.samplingRateLabel.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.formLayout.setWidget(0, QFormLayout.ItemRole.LabelRole, self.samplingRateLabel)
 
@@ -257,7 +257,7 @@ class Ui_MainWindow(object):
 
         self.signalColumnChannelLabel = QLabel(self.grp_box_required_info)
         self.signalColumnChannelLabel.setObjectName(u"signalColumnChannelLabel")
-        self.signalColumnChannelLabel.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.signalColumnChannelLabel.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.formLayout.setWidget(1, QFormLayout.ItemRole.LabelRole, self.signalColumnChannelLabel)
 
@@ -308,10 +308,7 @@ class Ui_MainWindow(object):
         self.lview_data_files.setProperty(u"showDropIndicator", False)
         self.lview_data_files.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.lview_data_files.setTextElideMode(Qt.TextElideMode.ElideLeft)
-        self.lview_data_files.setSpacing(2)
-        self.lview_data_files.setGridSize(QSize(0, 16))
         self.lview_data_files.setSelectionRectVisible(True)
-        self.lview_data_files.setItemAlignment(Qt.AlignmentFlag.AlignLeading)
 
         self.verticalLayout_3.addWidget(self.lview_data_files)
 
@@ -342,7 +339,6 @@ class Ui_MainWindow(object):
         self.scrollArea_infotext.setWidgetResizable(True)
         self.container_infotext = QWidget()
         self.container_infotext.setObjectName(u"container_infotext")
-        self.container_infotext.setGeometry(QRect(0, 0, 385, 281))
         self.scrollArea_infotext.setWidget(self.container_infotext)
 
         self.gridLayout.addWidget(self.scrollArea_infotext, 5, 0, 1, 3)
@@ -478,7 +474,6 @@ class Ui_MainWindow(object):
         MainWindow.setCentralWidget(self.centralwidget)
         self.menubar = QMenuBar(MainWindow)
         self.menubar.setObjectName(u"menubar")
-        self.menubar.setGeometry(QRect(0, 0, 1656, 33))
         self.menubar.setNativeMenuBar(False)
         self.menu_file = QMenu(self.menubar)
         self.menu_file.setObjectName(u"menu_file")

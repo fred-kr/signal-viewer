@@ -139,7 +139,7 @@
                  <string>Sampling Rate</string>
                 </property>
                 <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+                 <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -183,7 +183,7 @@
                  <string>Signal Channel</string>
                 </property>
                 <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+                 <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -291,20 +291,8 @@
                 <property name="textElideMode">
                  <enum>Qt::TextElideMode::ElideLeft</enum>
                 </property>
-                <property name="spacing">
-                 <number>2</number>
-                </property>
-                <property name="gridSize">
-                 <size>
-                  <width>0</width>
-                  <height>16</height>
-                 </size>
-                </property>
                 <property name="selectionRectVisible">
                  <bool>true</bool>
-                </property>
-                <property name="itemAlignment">
-                 <set>Qt::AlignmentFlag::AlignLeading</set>
                 </property>
                </widget>
               </item>
@@ -357,16 +345,7 @@
              <property name="widgetResizable">
               <bool>true</bool>
              </property>
-             <widget class="QWidget" name="container_infotext">
-              <property name="geometry">
-               <rect>
-                <x>0</x>
-                <y>0</y>
-                <width>385</width>
-                <height>281</height>
-               </rect>
-              </property>
-             </widget>
+             <widget class="QWidget" name="container_infotext"/>
             </widget>
            </item>
           </layout>
@@ -583,14 +562,6 @@
    </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>1656</width>
-     <height>33</height>
-    </rect>
-   </property>
    <property name="nativeMenuBar">
     <bool>false</bool>
    </property>
