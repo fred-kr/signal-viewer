@@ -23,7 +23,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pyside_config
 from PySide6 import QtCore, QtWidgets
 
-QtWidgets.QApplication.setOrganizationName("QuackTech")
+QtWidgets.QApplication.setOrganizationName("devduck")
 QtWidgets.QApplication.setApplicationName("SignalViewer-Tests")
 
 _TEST_DIR = Path(tempfile.mkdtemp(prefix="signal-viewer-tests-"))

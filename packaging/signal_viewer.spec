@@ -177,7 +177,7 @@ if IS_MAC:
         coll,
         name="SignalViewer.app",
         icon=str(ICON_MAC),
-        bundle_identifier="com.quacktech.signalviewer",
+        bundle_identifier="com.devduck.signalviewer",
         version=VERSION,
         info_plist={
             "CFBundleName": "SignalViewer",

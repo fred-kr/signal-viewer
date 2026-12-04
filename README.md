@@ -57,7 +57,7 @@ view, or **Shift+F1** and then click any control to read what it does. The guide
 
 | Flag | Effect |
 |---|---|
-| `--debug` | Verbose logging to the terminal and to `debug.log` in the per-user app data folder (Windows: `%LOCALAPPDATA%\QuackTech\SignalViewer - Debug`, macOS: `~/Library/Application Support/QuackTech/SignalViewer - Debug`). |
+| `--debug` | Verbose logging to the terminal and to `debug.log` in the per-user app data folder (Windows: `%LOCALAPPDATA%\devduck\SignalViewer - Debug`, macOS: `~/Library/Application Support/devduck/SignalViewer - Debug`). |
 | `--no-opengl` | Disable OpenGL rendering of plots. Try this if plots stay blank. |
 | `--reset-settings` | Delete stored settings and start with defaults. |
 | `--version` | Print the version and exit. |

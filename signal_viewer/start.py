@@ -19,7 +19,12 @@ def gui() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--debug", action="store_true", help="Enable debug mode")
-    parser.add_argument("--no-opengl", action="store_false", help="Don't use OpenGL for rendering")
+    parser.add_argument("--no-opengl", dest="use_opengl", action="store_false", help="Don't use OpenGL for rendering")
+    parser.add_argument(
+        "--use-experimental",
+        action="store_true",
+        help="Enable some experimental optimizations in the plotting library (pyqtgraph)",
+    )
     parser.add_argument("-c", "--console", action="store_true", help="Enable Jupyter console")
     parser.add_argument("--reset-settings", action="store_true", help="Cleans stored settings and resets to defaults")
     parser.add_argument("--version", action="store_true", help="Print the version and exit")
@@ -28,8 +33,14 @@ def gui() -> None:
         action="store_true",
         help="Build the application off-screen, then exit. Used to smoke-test packaged builds.",
     )
+    parser.add_argument(
+        "--style",
+        default="windows11",
+        choices=["windows11", "windowsvista", "Windows", "Fusion"],
+        help="Start the app with the selected style.",
+    )
     args = parser.parse_args()
-
+    print(args)
     if args.version:
         from importlib.metadata import PackageNotFoundError, version
 
@@ -44,14 +55,13 @@ def gui() -> None:
     logger.remove()
 
     app_name = "SignalViewer - Debug" if args.debug else "SignalViewer"
-    org_name = "QuackTech"
+    org_name = "devduck"
     from PySide6 import QtCore, QtGui, QtWidgets
 
     # Set before anything that depends on QStandardPaths or QSettings. The static setters work without an
     # application instance.
     QtWidgets.QApplication.setOrganizationName(org_name)
     QtWidgets.QApplication.setApplicationName(app_name)
-    QtWidgets.QApplication.setStyle("Fusion")
 
     if args.debug:
         logger.add(sys.stderr, colorize=True, backtrace=True, diagnose=True)
@@ -77,9 +87,7 @@ def gui() -> None:
             logger.error("Error importing pyside_config module. Unable to reset settings.")
         logger.remove(log_id)
 
-    use_opengl = args.no_opengl
-    if use_opengl:
-        os.environ["QSG_RHI_BACKEND"] = "opengl"
+    use_opengl = args.use_opengl
 
     if args.console:
         os.environ["DEV"] = "1"
@@ -92,12 +100,15 @@ def gui() -> None:
 
     pg.setConfigOptions(
         useOpenGL=use_opengl,
-        enableExperimental=use_opengl,
+        enableExperimental=args.use_experimental,
         segmentedLineMode="auto",
     )
     from signal_viewer.sv_app import SVApp
 
     app = QtWidgets.QApplication(sys.argv)
+    # Must follow the QApplication constructor: the windows11 style reads platform state in its constructor and
+    # crashes (access violation, no Python traceback) when created before the application exists.
+    app.setStyle(args.style if sys.platform == "win32" else "Fusion")
 
     import signal_viewer.generated.rc_icon_themes  # noqa: F401  registers :/icon-themes
 

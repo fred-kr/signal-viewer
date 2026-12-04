@@ -5,7 +5,7 @@
   optionally with #anchor. `tests/test_help.py` checks that every ref exists.
 -->
 <QtHelpProject version="1.0">
-    <namespace>com.quacktech.signalviewer</namespace>
+    <namespace>com.devduck.signalviewer</namespace>
     <virtualFolder>signalviewer</virtualFolder>
     <filterSection>
         <toc>
