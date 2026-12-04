@@ -93,9 +93,7 @@ def _spread_around_trend(spacing: npt.NDArray[np.floating]) -> float:
     return float(high - low)
 
 
-def measure_window(
-    peaks: npt.NDArray[np.intp], values: npt.NDArray[np.floating], baseline: float
-) -> WindowMeasures:
+def measure_window(peaks: npt.NDArray[np.intp], values: npt.NDArray[np.floating], baseline: float) -> WindowMeasures:
     """
     The measures of one window from its peak positions and peak values. `baseline` is the level peak heights are
     measured from (the window's median signal value). Empty measures for fewer than `MIN_PEAKS` peaks.
