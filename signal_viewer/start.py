@@ -40,7 +40,7 @@ def gui() -> None:
         help="Start the app with the selected style.",
     )
     args = parser.parse_args()
-    print(args)
+
     if args.version:
         from importlib.metadata import PackageNotFoundError, version
 

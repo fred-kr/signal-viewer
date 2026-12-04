@@ -5,6 +5,7 @@ See the class docstring for the signal contract that the GUI relies on.
 """
 
 import functools
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -77,13 +78,18 @@ def _detect_sampling_rate(lf: pl.LazyFrame, schema: dict[str, pl.DataType]) -> i
 
     A date-time column is the time column outright; only without one does `detect_sampling_rate` guess among the
     columns, where integer sensor columns would otherwise count as candidates and make the guess fail.
+
+    Caught failures: `ValueError` (no time column, several candidates, unsupported dtype), `IndexError` (empty or
+    all-null time column), `PolarsError` (a value further down the file does not parse) and `OSError` (file gone or
+    unreadable).
     """
     time_col = next((c for c, dtype in schema.items() if dtype.base_type() is pl.Datetime), None)
     try:
         if time_col is not None:
             return detect_sampling_rate(lf.filter(pl.col(time_col).is_not_null()), time_column=time_col)
         return detect_sampling_rate(lf)
-    except Exception:
+    except (ValueError, IndexError, OSError, pl.exceptions.PolarsError) as e:
+        logger.debug(f"Sampling rate not detected: {e}")
         return 0
 
 
@@ -183,11 +189,7 @@ class DataController(QtCore.QObject):
         self.result_model_peaks = DataFrameModel(self)
         self.result_model_rate = DataFrameModel(self)
 
-        try:
-            self._txt_separator = Config.data.text_file_separator
-        except Exception:
-            self._txt_separator = TextFileSeparator.Tab
-        self._reader_funcs = {
+        self._reader_funcs: dict[str, Callable[[Path], pl.LazyFrame]] = {
             # `try_parse_dates` turns a text column like `2026-08-05 17:00:00.275` into a date-time column: it
             # becomes the clock time of the recording (`FileMetadata.time_column`) and lets the sampling rate be
             # detected.
@@ -197,12 +199,7 @@ class DataController(QtCore.QObject):
                 infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
                 try_parse_dates=True,
             ),
-            ".txt": functools.partial(
-                pl.scan_csv,
-                separator=self._txt_separator,
-                infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
-                try_parse_dates=True,
-            ),
+            ".txt": self._scan_txt,
             ".tsv": functools.partial(
                 pl.scan_csv,
                 separator=TextFileSeparator.Tab,
@@ -213,6 +210,16 @@ class DataController(QtCore.QObject):
             ".arrow": pl.scan_ipc,
             ".ipc": pl.scan_ipc,
         }
+
+    @staticmethod
+    def _scan_txt(file_path: Path) -> pl.LazyFrame:
+        """Scans a `.txt` file with the separator currently set in the settings, so a change applies to the next file."""
+        return pl.scan_csv(
+            file_path,
+            separator=Config.data.text_file_separator,
+            infer_schema_length=_CSV_INFER_SCHEMA_LENGTH,
+            try_parse_dates=True,
+        )
 
     # --- Channels ----------------------------------------------------------------------------------------------------
 
