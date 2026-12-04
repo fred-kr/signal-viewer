@@ -25,13 +25,13 @@ class Ui_processingInputs(object):
     def setupUi(self, processingInputs):
         if not processingInputs.objectName():
             processingInputs.setObjectName(u"processingInputs")
-        processingInputs.resize(340, 76)
+        processingInputs.resize(347, 76)
         self.verticalLayout = QVBoxLayout(processingInputs)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.cb_processing = CommandBar(processingInputs)
         self.cb_processing.setObjectName(u"cb_processing")
-        self.cb_processing.setProperty(u"fill", True)
-        self.cb_processing.setProperty(u"alignment", Qt.AlignmentFlag.AlignLeading)
+        self.cb_processing.setIconSize(QSize(24, 24))
+        self.cb_processing.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
 
         self.verticalLayout.addWidget(self.cb_processing)
 
@@ -55,8 +55,8 @@ class Ui_processingInputs(object):
         sizePolicy1.setVerticalStretch(0)
         sizePolicy1.setHeightForWidth(self.combo_configuration.sizePolicy().hasHeightForWidth())
         self.combo_configuration.setSizePolicy(sizePolicy1)
-        self.combo_configuration.setMinimumContentsLength(12)
         self.combo_configuration.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.combo_configuration.setMinimumContentsLength(12)
 
         self.horizontalLayout.addWidget(self.combo_configuration)
 

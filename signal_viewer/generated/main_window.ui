@@ -13,9 +13,6 @@
   <property name="windowTitle">
    <string>SignalViewer</string>
   </property>
-  <property name="toolButtonStyle">
-   <enum>Qt::ToolButtonStyle::ToolButtonFollowStyle</enum>
-  </property>
   <property name="dockNestingEnabled">
    <bool>true</bool>
   </property>

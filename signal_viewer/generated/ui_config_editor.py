@@ -29,13 +29,13 @@ class Ui_configEditor(object):
     def setupUi(self, configEditor):
         if not configEditor.objectName():
             configEditor.setObjectName(u"configEditor")
-        configEditor.resize(340, 760)
+        configEditor.resize(340, 928)
         self.verticalLayout_editor = QVBoxLayout(configEditor)
         self.verticalLayout_editor.setObjectName(u"verticalLayout_editor")
         self.verticalLayout_editor.setContentsMargins(0, 0, 0, 0)
         self.tab_widget_params = QTabWidget(configEditor)
         self.tab_widget_params.setObjectName(u"tab_widget_params")
-        self.tab_widget_params.setDocumentMode(True)
+        self.tab_widget_params.setAutoFillBackground(False)
         self.tab_steps = QWidget()
         self.tab_steps.setObjectName(u"tab_steps")
         self.verticalLayout_tab_steps = QVBoxLayout(self.tab_steps)

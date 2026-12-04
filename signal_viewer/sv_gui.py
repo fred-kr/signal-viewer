@@ -257,9 +257,7 @@ class SVGUI(QtWidgets.QMainWindow):
 
         self.action_export_to_csv = QtGui.QAction(QtGui.QIcon.fromTheme("ArrowExportLtr"), "Results to CSV...", self)
         self.action_export_to_csv.setToolTip("Save the result table currently shown (peaks or rate) as a CSV file")
-        self.action_export_to_xlsx = QtGui.QAction(
-            QtGui.QIcon.fromTheme("ArrowExportLtr"), "Results to Excel...", self
-        )
+        self.action_export_to_xlsx = QtGui.QAction(QtGui.QIcon.fromTheme("ArrowExportLtr"), "Results to Excel...", self)
         self.action_export_to_xlsx.setToolTip("Save the results of every section of every channel to Excel")
 
         projects = '<p><a href="help:user_guide/projects.html">Open the user guide</a></p>'
@@ -403,6 +401,7 @@ class SVGUI(QtWidgets.QMainWindow):
                 self.ui.action_confirm_section,
                 self.ui.action_cancel_section,
             ],
+            tb_style=QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon,
         )
         self.tb_sections.addSeparator()
         self.tb_sections.addActions(
@@ -411,7 +410,7 @@ class SVGUI(QtWidgets.QMainWindow):
                 self.ui.action_unlock_section,
                 self.ui.action_remove_section,
                 self.action_show_section_summary,
-                self.ui.action_show_section_overview,
+                # self.ui.action_show_section_overview,
             ]
         )
         self._sections_available = False
@@ -423,11 +422,12 @@ class SVGUI(QtWidgets.QMainWindow):
         actions: list[QtGui.QAction] | None = None,
         widgets: list[QtWidgets.QWidget] | None = None,
         movable: bool = False,
+        tb_style: QtCore.Qt.ToolButtonStyle = QtCore.Qt.ToolButtonStyle.ToolButtonFollowStyle,
     ) -> QtWidgets.QToolBar:
         """Creates a toolbar named `name` (also its object name, needed for `saveState`) and adds it to the window."""
         tb = QtWidgets.QToolBar(name)
-        tb.setIconSize(QtCore.QSize(16, 16))
-        tb.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        tb.setIconSize(self.iconSize())
+        tb.setToolButtonStyle(tb_style)
         tb.setObjectName(name)
         tb.setMovable(movable)
         if actions is not None:

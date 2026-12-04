@@ -122,7 +122,7 @@ class ParameterInputs(QtWidgets.QWidget):
         self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update Rate", self)
         self.action_update_rate.triggered.connect(self.update_rate)
 
-        self.action_update_double_beats = QtGui.QAction(icon("HeartPulse"), "Check Double Beats", self)
+        self.action_update_double_beats = QtGui.QAction(icon("HeartPulse"), "Double Beats", self)
         self.action_update_double_beats.triggered.connect(self.update_double_beats)
 
         self.action_clear_peaks = QtGui.QAction(icon("Eraser"), "Clear Peaks", self)
@@ -134,11 +134,10 @@ class ParameterInputs(QtWidgets.QWidget):
         self.ui.cb_processing.addActions(
             [
                 self.action_run,
+                self.action_update_double_beats,
+                self.action_reset_data,
                 self.action_update_rate,
                 self.action_clear_peaks,
-                self.action_reset_data,
-                # Last, so the bar looks as before for everyone who does not use the check.
-                self.action_update_double_beats,
             ]
         )
 

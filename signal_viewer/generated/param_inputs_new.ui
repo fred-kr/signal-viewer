@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>340</width>
+    <width>347</width>
     <height>76</height>
    </rect>
   </property>
@@ -16,11 +16,14 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <widget class="CommandBar" name="cb_processing">
-     <property name="fill" stdset="0">
-      <bool>true</bool>
+     <property name="iconSize">
+      <size>
+       <width>24</width>
+       <height>24</height>
+      </size>
      </property>
-     <property name="alignment" stdset="0">
-      <set>Qt::AlignmentFlag::AlignLeading</set>
+     <property name="toolButtonStyle">
+      <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
      </property>
     </widget>
    </item>
@@ -53,11 +56,11 @@
          <verstretch>0</verstretch>
         </sizepolicy>
        </property>
-       <property name="minimumContentsLength">
-        <number>12</number>
-       </property>
        <property name="sizeAdjustPolicy">
         <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+       </property>
+       <property name="minimumContentsLength">
+        <number>12</number>
        </property>
       </widget>
      </item>
