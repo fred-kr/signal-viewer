@@ -12,9 +12,10 @@
 <h1>Main window, menus and shortcuts</h1>
 
 <p>The main window has three pages in tabs along the top: <a href="page_import.html">Import</a>,
-<a href="page_graph.html">Graph</a> and <a href="page_results.html">Results</a>. Three dock windows can be attached
-to its sides: <a href="dock_sections.html">Sections</a> and <a href="dock_parameters.html">Parameter Inputs</a>,
-which appear on the Graph page, and the <a href="dock_log.html">Status Log</a>, hidden by default. Docks can be
+<a href="page_graph.html">Graph</a> and <a href="page_results.html">Results</a>. The toolbar above them switches
+the channel and the section and holds the <a href="dock_sections.html">section commands</a>. Two dock windows can be
+attached to the sides of the window: <a href="dock_parameters.html">Parameter Inputs</a>, which appears on the Graph
+page, and the <a href="dock_log.html">Status Log</a>, hidden by default. Docks can be
 dragged to another side, floated or closed; the View menu brings them back. The window remembers its size and the
 dock layout between runs. The title shows the open recording or project, followed by an asterisk while there is
 work that is not saved in a <a href="../user_guide/projects.html">project</a>.</p>
@@ -37,13 +38,12 @@ window and blocks input until the task finishes.</p>
     <tr><td>Export &gt; Raw Data of Active Channel...</td><td>Write the raw signal and info channel of the active channel as <code>.arrow</code> or <code>.csv</code>.</td></tr>
     <tr><td>Close File</td><td>Discard everything and return to the start state.</td></tr>
     <tr><td>File Metadata</td><td>Open the <a href="dialog_metadata.html">File Metadata dialog</a>.</td></tr>
-    <tr><td rowspan="3">View</td><td>Sections</td><td>Show or hide the Sections dock.</td></tr>
-    <tr><td>Status Log</td><td>Show or hide the Status Log dock.</td></tr>
+    <tr><td rowspan="2">View</td><td>Status Log</td><td>Show or hide the Status Log dock.</td></tr>
     <tr><td>Parameter Inputs</td><td>Show or hide the Parameter Inputs dock.</td></tr>
     <tr><td rowspan="6">Plot</td><td>Remove Peaks in Selection</td><td>Ctrl+D. Remove every peak inside the Ctrl+drag rectangle.</td></tr>
     <tr><td>Mark Selection</td><td>Ctrl+M. Mark the time span of the rectangle (see <a href="../user_guide/peak_detection.html#markers">Markers</a>).</td></tr>
     <tr><td>Remove Markers in Selection</td><td>Ctrl+Shift+M. Remove the markers inside the rectangle.</td></tr>
-    <tr><td>Find Peaks in Selection</td><td>Ctrl+F. Run the detection steps of the selected configuration inside the rectangle and add the peaks found.</td></tr>
+    <tr><td>Find Peaks in Selection</td><td>Ctrl+F. Run the detection steps shown in the Parameter Inputs dock inside the rectangle and add the peaks found.</td></tr>
     <tr><td>Scale y-axis</td><td>Rescale the signal plot to the whole signal.</td></tr>
     <tr><td>Section Overview</td><td>Show the sections as coloured regions on the plot of the base section.</td></tr>
     <tr><td>Settings</td><td>Preferences</td><td>Ctrl+, . Open the <a href="settings.html">Settings dialog</a>.</td></tr>
@@ -61,10 +61,14 @@ Project, Close File and closing the window ask first when there is unsaved work:
 <h2 id="toolbars"><a name="toolbars"></a>Toolbars</h2>
 
 <ul>
-    <li><b>Main toolbar</b>: Open File..., Preferences, and the <b>Channel</b> drop-down that switches the channel
-        being edited (see <a href="../user_guide/sections.html#channels">Channels</a>).</li>
-    <li><b>Help toolbar</b>: What's This? and User Guide.</li>
-    <li>The <a href="dock_sections.html">Sections dock</a> has its own command bar with the section actions.</li>
+    <li><b>Main toolbar</b>: Open File..., What's This?, User Guide, the <b>Channel</b> drop-down that switches the
+        channel being edited (see <a href="../user_guide/sections.html#channels">Channels</a>) and the
+        <b>Section</b> drop-down that switches the active section.</li>
+    <li><b>Section toolbar</b>: New Section, Lock Section, Unlock Section, Remove Section, Show Section Summary and
+        Section Overview, plus Confirm Section and Cancel Section while a new section is being selected. Enabled
+        on the Graph page. See <a href="dock_sections.html">Section toolbar</a>.</li>
+    <li>The <a href="dock_parameters.html">Parameter Inputs dock</a> has its own command bar with Run and the other
+        processing commands.</li>
 </ul>
 
 <h2 id="shortcuts"><a name="shortcuts"></a>Keyboard shortcuts</h2>
@@ -77,6 +81,7 @@ Project, Close File and closing the window ask first when there is unsaved work:
     <tr><td>Ctrl+O</td><td>Everywhere</td><td>Open File.</td></tr>
     <tr><td>Ctrl+S</td><td>Everywhere, with data loaded</td><td>Save Project.</td></tr>
     <tr><td>Ctrl+Shift+S</td><td>Everywhere, with data loaded</td><td>Save Project As.</td></tr>
+    <tr><td>Ctrl+Return</td><td>Graph page, unlocked user section</td><td>Run: apply the configuration shown in the Parameter Inputs dock to the active section.</td></tr>
     <tr><td>Ctrl+F</td><td>Graph page</td><td>Find Peaks in Selection.</td></tr>
     <tr><td>Ctrl+D</td><td>Graph page</td><td>Remove Peaks in Selection.</td></tr>
     <tr><td>Ctrl+M</td><td>Graph page</td><td>Mark Selection.</td></tr>

@@ -2,8 +2,8 @@
 The main window.
 
 `SVGUI` assembles the window from `generated/ui_main_window.py` (three pages: Import, Graph, Results), the dock
-widgets (`SectionsDock`, `InputsDock`, `StatusMessageDock`), toolbars and menus, and owns the small dialogs it shows
-(section summary, error box). It holds no data: every action is wired to `SVApp`, which talks to the
+widgets (`InputsDock`, `StatusMessageDock`), the toolbars (file and help actions with the channel and section
+dropdowns, and the section commands) and menus, and owns the small dialogs it shows (section summary, error box). It holds no data: every action is wired to `SVApp`, which talks to the
 `DataController`. Window geometry and dock layout are stored in `Config.internal` on close.
 """
 
@@ -32,7 +32,6 @@ from signal_viewer.sv_plots.result_plot import (
 from signal_viewer.sv_widgets.dlg_metadata import MetadataDialog
 from signal_viewer.sv_widgets.dock_log_window import StatusMessageDock
 from signal_viewer.sv_widgets.dock_param_inputs import InputsDock, format_issues
-from signal_viewer.sv_widgets.dock_sections import SectionsDock
 from signal_viewer.type_defs import LogRecordDict, SectionSummaryDict
 from signal_viewer.utils import get_app
 
@@ -44,8 +43,9 @@ class SVGUI(QtWidgets.QMainWindow):
     """
     Main window of SignalViewer.
 
-    Widgets defined in Qt Designer are reachable through `self.ui`; widgets created in code (channel switcher,
-    result plot controls, docks, the project and export actions of the File menu) are attributes of the window.
+    Widgets defined in Qt Designer are reachable through `self.ui`; widgets created in code (channel and section
+    switcher, result plot controls, docks, the project and export actions of the File menu) are attributes of the
+    window.
     `sig_export_result` is the only signal of its own: it carries the export format chosen through the result
     export actions or the "Save to Excel" button.
 
@@ -215,11 +215,6 @@ class SVGUI(QtWidgets.QMainWindow):
         self.addDockWidget(dwa.BottomDockWidgetArea, dock_status)
         self.dock_status_log = dock_status
 
-        dock_sections = SectionsDock()
-        self.addDockWidget(dwa.RightDockWidgetArea, dock_sections)
-        self.dock_sections = dock_sections
-        self.dock_sections.setEnabled(False)
-
         dock_parameters = InputsDock()
         self.addDockWidget(dwa.RightDockWidgetArea, dock_parameters)
         self.dock_parameters = dock_parameters
@@ -376,9 +371,42 @@ class SVGUI(QtWidgets.QMainWindow):
         self.tb_main.addWidget(QtWidgets.QLabel("Channel: "))
         self.tb_main.addWidget(self.combo_box_channel)
 
-        self.dock_sections.command_bar.addActions(
-            [
+        # Section switcher. Shows the `SectionListModel` of the active channel, which `SVApp` hands over through
+        # `set_section_model`; in between it shows an empty model, because a combo box cannot be without one.
+        self._empty_section_model = QtGui.QStandardItemModel(self)
+        self.combo_box_section = QtWidgets.QComboBox()
+        self.combo_box_section.setObjectName("combo_box_section")
+        self.combo_box_section.setMinimumWidth(200)
+        self.combo_box_section.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.combo_box_section.setToolTip(
+            "The section being edited. Entries with a closed lock are locked; the first entry is the base section, "
+            "the whole channel."
+        )
+        self.combo_box_section.setWhatsThis(
+            "<p>Lists the sections of the active channel and shows the active one. Choose an entry to make that "
+            "section active: the plot, the data table, the parameter dock and the Results page then show it.</p>"
+            "<p>A closed lock marks a locked section and the base section (Section 000), an open lock an editable "
+            "one. Hover an entry in the open list for its size, bounds, peak count and processing history.</p>"
+            '<p><a href="help:reference/dock_sections.html#list">Open the user guide</a></p>'
+        )
+        self.combo_box_section.setModel(self._empty_section_model)
+        self.combo_box_section.setEnabled(False)
+        self.tb_main.addSeparator()
+        self.tb_main.addWidget(QtWidgets.QLabel("Section: "))
+        self.tb_main.addWidget(self.combo_box_section)
+
+        # Section commands. Confirm and Cancel are visible only while a new section is being selected on the plot.
+        self.tb_sections = self._setup_toolbar(
+            "tb_sections",
+            actions=[
                 self.ui.action_create_new_section,
+                self.ui.action_confirm_section,
+                self.ui.action_cancel_section,
+            ],
+        )
+        self.tb_sections.addSeparator()
+        self.tb_sections.addActions(
+            [
                 self.ui.action_mark_section_done,
                 self.ui.action_unlock_section,
                 self.ui.action_remove_section,
@@ -386,12 +414,8 @@ class SVGUI(QtWidgets.QMainWindow):
                 self.ui.action_show_section_overview,
             ]
         )
-
-        self.command_bar_section_list = self.dock_sections.command_bar
-
-        self.ui.action_remove_section.triggered.connect(self.dock_sections.list_view.emit_sig_delete_item)
-        self.action_show_section_summary.triggered.connect(self.dock_sections.list_view.emit_sig_show_summary)
-        self.dock_sections.list_view.customContextMenuRequested.connect(self.show_section_list_context_menu)
+        self._sections_available = False
+        self.tb_sections.setEnabled(False)
 
     def _setup_toolbar(
         self,
@@ -414,18 +438,31 @@ class SVGUI(QtWidgets.QMainWindow):
         self.addToolBar(tb)
         return tb
 
-    @QtCore.Slot(QtCore.QPoint)
-    def show_section_list_context_menu(self, pos: QtCore.QPoint) -> None:
-        """Context menu of the section list: remove the section or show its summary."""
-        menu = QtWidgets.QMenu(parent=self.dock_sections.list_view)
-        menu.addAction(self.ui.action_remove_section)
-        menu.addAction(self.action_show_section_summary)
-        menu.exec(QtGui.QCursor.pos())
+    def set_section_model(self, model: QtCore.QAbstractItemModel | None) -> None:
+        """Shows the sections of `model` in the section dropdown; `None` empties it (no file open)."""
+        self.combo_box_section.setModel(model if model is not None else self._empty_section_model)
+
+    def set_current_section(self, index: QtCore.QModelIndex) -> None:
+        """Shows the section at `index` of the section model as the active one. Does not make it active."""
+        self.combo_box_section.setCurrentIndex(index.row())
+
+    def set_sections_enabled(self, enabled: bool) -> None:
+        """
+        Enables the section dropdown and, on the Graph page, the section commands. `SVApp` switches it with the
+        loaded data.
+        """
+        self._sections_available = enabled
+        self.combo_box_section.setEnabled(enabled)
+        self._sync_section_toolbar()
+
+    def _sync_section_toolbar(self) -> None:
+        """The section commands need loaded data and the Graph page. The dropdown works on every page."""
+        on_graph_page = self.ui.tab_widget_main.currentWidget() is self.ui.tab_edit
+        self.tb_sections.setEnabled(self._sections_available and on_graph_page)
 
     def _setup_menus(self) -> None:
         self.ui.menu_view.addActions(
             [
-                self.dock_sections.toggleViewAction(),
                 self.dock_status_log.toggleViewAction(),
                 self.dock_parameters.toggleViewAction(),
             ]
@@ -456,10 +493,9 @@ class SVGUI(QtWidgets.QMainWindow):
         file_menu.insertSeparator(self.ui.action_close_file)
 
     def hide_all_docks(self) -> None:
-        """Hides the status log, parameter and section docks."""
+        """Hides the status log and the parameter dock."""
         self.dock_status_log.hide()
         self.dock_parameters.hide()
-        self.dock_sections.hide()
 
     def _finalize_setup(self) -> None:
         self.read_settings()
@@ -524,14 +560,12 @@ class SVGUI(QtWidgets.QMainWindow):
 
     @QtCore.Slot(int)
     def _on_page_changed(self, index: int) -> None:
-        """Shows the editing docks on the Graph page (index 1) only."""
+        """Shows the parameter dock and enables the section commands on the Graph page (index 1) only."""
         self.show_section_confirm_cancel(False)
+        self._sync_section_toolbar()
         if index == 1:
-            self.command_bar_section_list.setEnabled(True)
-            self.dock_sections.show()
             self.dock_parameters.show()
         else:
-            self.command_bar_section_list.setEnabled(False)
             self.dock_parameters.hide()
 
     def confirm_manual_edit(self, config_name: str) -> tuple[bool, bool]:
@@ -588,8 +622,9 @@ class SVGUI(QtWidgets.QMainWindow):
         box.exec()
 
     def show_section_confirm_cancel(self, show: bool) -> None:
-        """Shows or hides the Confirm / Cancel buttons of the section dock used while creating a section."""
-        self.dock_sections.btn_container.setVisible(show)
+        """Shows or hides the Confirm / Cancel actions of the section toolbar used while creating a section."""
+        self.ui.action_confirm_section.setVisible(show)
+        self.ui.action_cancel_section.setVisible(show)
 
     def write_settings(self) -> None:
         """Stores window geometry and dock/toolbar state in `Config.internal` and flushes the settings to disk."""
@@ -612,7 +647,6 @@ class SVGUI(QtWidgets.QMainWindow):
         self.dock_status_log.log_text_box.remove_sink()
         self.dock_status_log.close()
         self.dock_parameters.close()
-        self.dock_sections.close()
 
         self.sv_app.help.close()
 
@@ -671,7 +705,9 @@ class SVGUI(QtWidgets.QMainWindow):
         dlg.exec()
 
     def set_active_section_label(self, label_text: str) -> None:
-        """Writes the active section's name into the section dock, the Results page and the data table header."""
-        self.dock_sections.label_active_section.setText(f"Active Section: {label_text}")
+        """
+        Writes the active section's name onto the Results page and the data table header. The toolbar shows it as
+        the current entry of the section dropdown (`set_current_section`).
+        """
         self.ui.label_showing_section_result.setText(label_text)
         self.ui.label_showing_data_table.setText(f"Showing: {label_text}")

@@ -13,8 +13,8 @@
 
 <p>Preprocessing removes drift, noise and mains interference before peaks are detected. It is the first part of a
 <a href="configurations.html">configuration</a>: a list of filter steps followed by an optional standardization.
-<b>Run</b> in the Parameter Inputs dock (right side of the Graph page) applies the selected configuration to the
-active section: it processes the signal and then detects the peaks. The raw signal is never changed. Processing
+<b>Run</b> in the Parameter Inputs dock (right side of the Graph page) applies the configuration the dock shows to
+the active section: it processes the signal and then detects the peaks. The raw signal is never changed. Processing
 writes a processed copy, and <b>Reset Signal</b> brings the raw signal back at any time.</p>
 
 <h2 id="templates"><a name="templates"></a>Start with a template</h2>
@@ -29,39 +29,39 @@ library together with the detection method it was made for. Select the one for y
     <tr><td>ECG Emrich</td><td>ECG</td><td>Butterworth high-pass 4 Hz, order 2.</td><td>ECG_Emrich_2023</td></tr>
 </table>
 
-<p>When a template does not fit the recording, change it: the edit button next to the dropdown opens the
-configuration editor, and the changed template is saved as a configuration of your own. The steps are in
-<a href="configurations.html#create">Make your own configuration from a template</a>. The rest of this page
-describes the <b>Preprocessing</b> tab of the editor. Every input has a tooltip with its meaning, unit, default and
-range; the complete list is in the
+<p>When a template does not fit the recording, change it on the <b>Steps</b> tab below the dropdown. <b>Run</b>
+applies the changes as they are, and <b>Save</b> keeps the changed template as a configuration of your own. The
+steps are in <a href="configurations.html#create">Make your own configuration from a template</a>. The rest of this
+page describes the <b>Preprocessing</b> group of the Steps tab. Every input has a tooltip with its meaning, unit,
+default and range; the complete list is in the
 <a href="../reference/dock_parameters.html#preprocessing">Parameter Inputs reference</a>.</p>
 
 <h2 id="steps"><a name="steps"></a>Filter steps are applied from top to bottom</h2>
 
-<p>The <b>Filter Steps</b> list shows one line per step, for example:</p>
+<p>The list at the top of the <b>Preprocessing</b> group shows one line per step, for example:</p>
 
 <pre>Butterworth high-pass 0.5 Hz, order 5
 Powerline 50 Hz</pre>
 
-<p>The first step filters the raw signal, every further step the outcome of the step before. The buttons next to
+<p>The first step filters the raw signal, every further step the outcome of the step before. The buttons below
 the list change it:</p>
 
 <ul>
     <li><b>Add</b> inserts a Butterworth step with default values below the selected step.</li>
     <li><b>Remove</b> deletes the selected step.</li>
-    <li><b>Move up</b> and <b>Move down</b> change the order.</li>
+    <li><b>Move Up</b> and <b>Move Down</b> change the order.</li>
+    <li><b>Reset</b> gives the selected step the default values of its method.</li>
 </ul>
 
-<p>Select a step to edit it in the <b>Selected Step</b> group; the line in the list follows your edits. An empty
+<p>Select a step to edit it with the inputs below the buttons; the line in the list follows your edits. An empty
 list means the signal is not filtered and the detection runs on the raw signal (or on the standardized raw signal).
 The order matters for filters that are not zero-phase and wherever a later step depends on what an earlier one
 removed. A common order is: remove drift (high-pass), then mains interference (powerline), then smooth.</p>
 
 <h2 id="filter"><a name="filter"></a>Each step is one filter method</h2>
 
-<p>In the <b>Selected Step</b> group, <b>Method</b> chooses a filter of the neurokit2 library and the inputs below
-hold its settings. Each method uses a different subset of the parameters; the inputs a method does not use are
-disabled.</p>
+<p>For the selected step, <b>Method</b> chooses a filter of the neurokit2 library and the inputs below hold its
+settings. Each method uses a different subset of the parameters; only the inputs the method uses are shown.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Method</th><th>Uses</th><th>Notes</th></tr>
@@ -82,7 +82,7 @@ configuration, and the section is back at its raw signal.</p>
 
 <h2 id="standardization"><a name="standardization"></a>Standardization</h2>
 
-<p>In the <b>Standardization Parameters</b> group, <b>Method</b> rescales the filtered signal so that amplitude
+<p>In the <b>Standardization</b> group below the filter inputs, <b>Method</b> rescales the filtered signal so that amplitude
 thresholds of the detection methods behave the same across recordings. It runs after the last filter step.</p>
 <ul>
     <li><b>ZScore</b> subtracts the mean and divides by the standard deviation. With <b>Rolling Window</b> both are
@@ -92,17 +92,17 @@ thresholds of the detection methods behave the same across recordings. It runs a
         the scaling far less. It cannot be combined with a rolling window.</li>
 </ul>
 
-<h2 id="apply"><a name="apply"></a>Run, restore defaults, reset</h2>
+<h2 id="apply"><a name="apply"></a>Run, reset a step, reset the signal</h2>
 
-<p><b>Run</b> (in the dock, and in the editor) processes the signal and then detects the peaks. It always starts
+<p><b>Run</b> (Ctrl+Return) processes the signal and then detects the peaks. It always starts
 from the raw signal: earlier processing of the section and all its peaks are discarded first, then the filter
 steps and the standardization are applied in order. The detection follows on the processed signal, and the section
-takes over the rate settings of the configuration. <i>Show Section Summary</i> in the Sections dock names the
+takes over the rate settings of the configuration. <i>Show Section Summary</i> in the toolbar names the
 configuration a section was run with and lists its steps.</p>
 
-<p><b>Restore Defaults</b> in the editor puts the inputs of the visible tab back to their default values, on this
-tab those of the selected step and of the standardization, without touching the signal. <b>Reset Signal</b> in the
-dock restores the raw signal of the section and removes its peaks and its record of the configuration.</p>
+<p><b>Reset</b> below the step list puts the inputs of the selected filter step back to the default values of its
+method, without touching the signal, the other steps or the standardization. <b>Reset Signal</b> in the command bar
+of the dock restores the raw signal of the section and removes its peaks and its record of the configuration.</p>
 
 <p class="note">Processing is not possible on the base section or on a locked section. Detected peaks and manual
 edits do not survive a new run: settle the configuration first, then correct single peaks.</p>

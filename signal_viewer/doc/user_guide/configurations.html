@@ -13,7 +13,7 @@
 
 <p>A <b>configuration</b> is everything between the raw signal of a section and its result, under one name: the
 filter steps, the standardization, the detection steps with their parameters, the rate settings and, optionally, the double beat check.
-<b>Run</b> applies the configuration selected in the Parameter Inputs dock as a whole. This page shows how to make
+The Parameter Inputs dock shows the selected configuration, and <b>Run</b> applies it as a whole. This page shows how to make
 your own configuration from a template, keep it, and pass it on. It assumes you have loaded a recording and created
 a section (<a href="getting_started.html">Getting started</a>, <a href="sections.html">Working with sections</a>).</p>
 
@@ -37,35 +37,58 @@ summary of the selected configuration.</p>
 <p>Example: your ECG was recorded in North America, so the mains interference is at 60 Hz instead of 50 Hz.</p>
 
 <ol>
-    <li>Select <b>ECG NeuroKit</b> in the <b>Configuration</b> dropdown.</li>
-    <li>Press the edit button next to the dropdown. The configuration editor opens. Name and description are greyed
-        out, and a note says that changes to a template are saved as a new configuration.</li>
-    <li>On the <b>Preprocessing</b> tab, select the step <i>Powerline 50 Hz</i> in the <b>Filter Steps</b> list and
-        set <b>Powerline</b> to 60.</li>
-    <li>Press <b>Run</b>. You are asked for a name; the proposal is <i>ECG NeuroKit (custom)</i>. Enter
-        <i>ECG NeuroKit, 60 Hz mains</i> and confirm.</li>
+    <li>Select <b>ECG NeuroKit</b> in the <b>Configuration</b> dropdown. The tabs below the dropdown show its steps
+        and settings.</li>
+    <li>On the <b>Steps</b> tab, select the step <i>Powerline 50 Hz</i> in the list of the <b>Preprocessing</b>
+        group and set <b>Powerline</b> to 60. The entry in the dropdown now reads <i>ECG NeuroKit *</i>: it has
+        unsaved changes.</li>
+    <li>Press <b>Run</b> (Ctrl+Return). The active section is processed with the changed steps. Nothing is saved,
+        and no prompt appears.</li>
+    <li>Adjust a parameter and press <b>Run</b> again until the peaks fit. The plot stays free to zoom and pan in
+        between.</li>
+    <li>Press <b>Save</b> next to the dropdown. You are asked for a name; the proposal is
+        <i>ECG NeuroKit (custom)</i>. Enter <i>ECG NeuroKit, 60 Hz mains</i> and confirm.</li>
+    <li>Press <b>Run</b> once more, so the section records the saved configuration (see
+        <a href="#unsaved">below</a>).</li>
 </ol>
 
-<p>The new configuration is stored, selected in the dropdown and applied to the active section. The editor stays
-open, now showing your configuration with an editable name. Adjust a parameter and press <b>Run</b> again until the
-peaks fit; every Run saves the configuration under its name. <b>OK</b> saves and closes without running.
-<b>Cancel</b> closes and drops the edits made since the editor was opened or since the last Run.</p>
+<p>The new configuration is stored and selected in the dropdown; the template is as it was. Name and description
+are on the <b>Info</b> tab. For a template they are greyed out, for your configuration they can be changed.</p>
 
-<p>Cancelling the name prompt saves nothing and leaves the editor open. A template that you opened and did not
-change is never saved as a copy: <b>Run</b> then runs the template itself.</p>
+<p>Cancelling the name prompt saves nothing; the changes stay in the dock. A template that you did not change is
+never saved as a copy: <b>Save</b> is disabled, and <b>Run</b> runs the template itself.</p>
 
 <p>To start a configuration without changing anything yet, use <b>Duplicate</b> in the menu of the <b>...</b>
 button. It stores a copy named <i>ECG NeuroKit (copy)</i> and selects it.</p>
 
+<h2 id="unsaved"><a name="unsaved"></a>Changes stay in the dock until you save or revert them</h2>
+
+<p>Run, Update Rate, Check Double Beats and Find Peaks in Selection use what the dock shows, saved or not. Only
+<b>Save</b> writes to your library. Trying a value therefore never overwrites a configuration you tuned
+earlier.</p>
+
+<ul>
+    <li><b>A section remembers what it was run with.</b> A Run with unsaved changes to a step or a setting records
+        the configuration as <i>name</i> (modified), e.g. <i>ECG NeuroKit (modified)</i>, in the section summary
+        and the project file. Save and run again to have the section record the saved name.</li>
+    <li><b>Another configuration:</b> selecting another entry keeps the changes. The entry you left ends in *, and
+        the changes are back when you select it again.</li>
+    <li><b>Revert</b> in the menu of the <b>...</b> button discards the changes and shows the configuration as it
+        was last saved.</li>
+    <li><b>Save As...</b> in the same menu stores the changes as a new configuration and leaves the one you started
+        from as it was last saved.</li>
+    <li><b>Closing the application discards unsaved changes without a prompt.</b> Save what you want to keep.</li>
+</ul>
+
 <h2 id="edit"><a name="edit"></a>Edit, rename or delete one of your configurations</h2>
 
 <ul>
-    <li><b>Edit:</b> select it and press the edit button. <b>OK</b> and <b>Run</b> save the changes under its name.
+    <li><b>Edit:</b> select it, change it on the tabs and press <b>Save</b>. The changes are saved under its name.
         The name must not be empty and must not be the name of another configuration; otherwise a message says so
-        and the editor stays open.</li>
-    <li><b>Rename:</b> change <b>Name</b> in the editor and press <b>OK</b>.</li>
-    <li><b>Delete:</b> select it and choose <b>Delete</b> in the menu of the <b>...</b> button. After you confirm,
-        its file is removed from this computer. This cannot be undone.</li>
+        and nothing is saved.</li>
+    <li><b>Rename:</b> change <b>Name</b> on the <b>Info</b> tab and press <b>Save</b>.</li>
+    <li><b>Delete:</b> select it and choose <b>Delete...</b> in the menu of the <b>...</b> button. After you
+        confirm, its file is removed from this computer. This cannot be undone.</li>
 </ul>
 
 <p>Sections that were already processed keep their state when their configuration is edited or deleted. Each
@@ -76,28 +99,30 @@ configuration to a section, run it there again.</p>
 application starts. The folder is named in the
 <a href="../reference/configuration_file.html#library">configuration file reference</a>.</p>
 
-<h2 id="tabs"><a name="tabs"></a>What the four tabs of the editor hold</h2>
+<h2 id="tabs"><a name="tabs"></a>What the four tabs of the dock hold</h2>
 
 <ul>
-    <li><b>Preprocessing:</b> the filter steps in the order they are applied, and the standardization. See
-        <a href="preprocessing.html">Preprocessing the signal</a>.</li>
-    <li><b>Peak detection:</b> the detection steps: a detector and any number of refinements, with their parameters. See
+    <li><b>Steps:</b> two groups. <b>Preprocessing</b> holds the filter steps in the order they are applied, and
+        the standardization; see <a href="preprocessing.html">Preprocessing the signal</a>. <b>Peak detection</b>
+        holds the detection steps: a detector and any number of refinements, with their parameters; see
         <a href="peak_detection.html#steps">Detection steps</a>.</li>
     <li><b>Double beats:</b> whether the peaks are rated by the double beat check, and its windows and thresholds.
         See <a href="peak_detection.html#double-beats">Double beat check</a>. To change only these on a section
-        whose peaks you want to keep, press <b>Check Double Beats</b> in the dock instead of Run.</li>
-    <li><b>Rate calculation:</b> the rate computation method and the rolling window. See
+        whose peaks you want to keep, press <b>Check Double Beats</b> instead of Run.</li>
+    <li><b>Rate:</b> the rate method and the rolling window. See
         <a href="results.html#rate">Rate calculation</a>. To change only these on a section whose peaks you have
-        already corrected, press <b>Update Rate</b> in the dock instead of Run: Run discards manual peak edits.</li>
+        already corrected, press <b>Update Rate</b> instead of Run: Run discards manual peak edits.</li>
+    <li><b>Info:</b> the name and the description of the configuration.</li>
 </ul>
 
 <p>Every input is listed with unit, default and range in the
-<a href="../reference/dock_parameters.html#dialog">Parameter Inputs reference</a>.</p>
+<a href="../reference/dock_parameters.html#tabs">Parameter Inputs reference</a>.</p>
 
 <h2 id="export"><a name="export"></a>Export a configuration</h2>
 
 <ol>
-    <li>Select the configuration in the dropdown. Templates can be exported too.</li>
+    <li>Select the configuration in the dropdown. Templates can be exported too. The export writes the saved
+        state: press <b>Save</b> first when the entry ends in *.</li>
     <li>Choose <b>Export...</b> in the menu of the <b>...</b> button and pick a file name. The proposal for the
         example above is <code>ECG_NeuroKit_60_Hz_mains.json</code>.</li>
 </ol>

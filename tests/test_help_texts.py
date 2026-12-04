@@ -27,7 +27,7 @@ def inputs(qapp: QtWidgets.QApplication) -> ParameterInputs:
 
 
 def input_widgets(inputs: ParameterInputs) -> list[QtWidgets.QWidget]:
-    # The dialog is a child of the dock widget, so its inputs are found as well.
+    # The editor is a descendant of the dock widget, so its inputs are found as well.
     return [w for w in inputs.findChildren(QtWidgets.QWidget) if isinstance(w, INPUT_TYPES)]
 
 
@@ -58,7 +58,7 @@ def test_whats_this_links_into_the_user_guide(inputs: ParameterInputs) -> None:
 
 
 def test_spin_box_tooltip_quotes_default_range_and_unit(inputs: ParameterInputs) -> None:
-    spin = inputs.dialog.ui.sf_lower_cutoff
+    spin = inputs.editor.ui.sf_lower_cutoff
     assert "Default 0.5 Hz" in spin.toolTip()
     assert "range 0.0 to 100000.0 Hz" in spin.toolTip()
     assert spin.suffix() == " Hz"
@@ -66,11 +66,11 @@ def test_spin_box_tooltip_quotes_default_range_and_unit(inputs: ParameterInputs)
 
 
 def test_sentinel_minimum_is_explained(inputs: ParameterInputs) -> None:
-    assert "minimum value stands for" in inputs.dialog.ui.sf_window_size.toolTip()
+    assert "minimum value stands for" in inputs.editor.ui.sf_window_size.toolTip()
 
 
 def test_label_shares_the_tooltip(inputs: ParameterInputs) -> None:
-    spin = inputs.dialog.ui.sf_lower_cutoff
+    spin = inputs.editor.ui.sf_lower_cutoff
     parent = spin.parentWidget()
     assert parent is not None
     layout = parent.layout()
@@ -81,20 +81,20 @@ def test_label_shares_the_tooltip(inputs: ParameterInputs) -> None:
     # Explicit label name in `HelpText`; the dropdown itself appends the summary of the selected configuration.
     assert inputs.ui.combo_configuration.toolTip().startswith(inputs.ui.label_configuration.toolTip())
     assert inputs.ui.combo_configuration.toolTip() != inputs.ui.label_configuration.toolTip()
-    rate_method = inputs.dialog.ui.rate_method
-    assert rate_method.toolTip().startswith(inputs.dialog.ui.label_rate_method.toolTip())
+    rate_method = inputs.editor.ui.rate_method
+    assert rate_method.toolTip().startswith(inputs.editor.ui.label_rate_method.toolTip())
 
 
 def test_method_labels_carry_their_own_tooltip(inputs: ParameterInputs) -> None:
     # Both "Method" labels sit in form layouts; neither may pick up the text of the other combo box.
-    ui = inputs.dialog.ui
+    ui = inputs.editor.ui
     assert ui.sf_method.toolTip().startswith(ui.label.toolTip())
     assert ui.std_method.toolTip().startswith(ui.label_2.toolTip())
     assert ui.label.toolTip() != ui.label_2.toolTip()
 
 
 def test_combo_box_tooltip_follows_selection(inputs: ParameterInputs) -> None:
-    combo = inputs.dialog.ui.peak_method
+    combo = inputs.editor.ui.peak_method
     combo.set_current_enum(PeakDetectionAlgorithm.ECG_XQRS)
     assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) in combo.toolTip()
     combo.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
@@ -103,22 +103,22 @@ def test_combo_box_tooltip_follows_selection(inputs: ParameterInputs) -> None:
 
 def test_step_method_tooltip_describes_the_selected_refinement(inputs: ParameterInputs) -> None:
     """The same dropdown offers detectors for the first step and refinements for the others."""
-    dialog = inputs.dialog
-    combo = dialog.ui.peak_method
-    dialog.ui.peak_steps.setCurrentRow(0)
+    editor = inputs.editor
+    combo = editor.ui.peak_method
+    editor.ui.peak_steps.setCurrentRow(0)
 
-    dialog.add_peak_step()
+    editor.add_peak_step()
     assert enum_doc(PeakRefinementMethod.AmplitudeThreshold) in combo.toolTip()
     combo.set_current_enum(PeakRefinementMethod.SlopeGate)
     assert enum_doc(PeakRefinementMethod.SlopeGate) in combo.toolTip()
 
-    dialog.ui.peak_steps.setCurrentRow(0)
+    editor.ui.peak_steps.setCurrentRow(0)
     assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.toolTip()
     assert enum_doc(PeakRefinementMethod.SlopeGate) not in combo.toolTip()
 
 
 def test_value_inputs_whose_unit_follows_the_method_have_no_fixed_unit() -> None:
-    """The dialog sets their suffix (%, x MAD, none); a unit in the help text would overwrite it."""
+    """The editor sets their suffix (%, x MAD, none); a unit in the help text would overwrite it."""
     assert HELP_TEXTS["peak_threshold_value"].unit == ""
     assert HELP_TEXTS["peak_slope_rise_value"].unit == ""
 
@@ -131,14 +131,14 @@ def test_refresh_is_idempotent(inputs: ParameterInputs) -> None:
 
 
 def test_refresh_picks_up_a_changed_default(inputs: ParameterInputs) -> None:
-    spin = inputs.dialog.ui.peak_localmax_radius
+    spin = inputs.editor.ui.peak_localmax_radius
     spin.setProperty("defaultValue", 250)
     inputs.refresh_help_texts()
     assert "Default 250 samples" in spin.toolTip()
 
 
 def test_butterworth_zi_enables_cutoffs_and_order(inputs: ParameterInputs) -> None:
-    ui = inputs.dialog.ui
+    ui = inputs.editor.ui
     ui.sf_method.set_current_enum(enum_defs.FilterMethod.ButterworthZI)
     assert ui.sf_lower_cutoff.isEnabled()
     assert ui.sf_order.isEnabled()

@@ -1,11 +1,12 @@
 """
-The configuration editor: name, filter steps, standardization, detection steps, double beat check and rate settings
-of one configuration.
+The configuration editor: filter steps, standardization, detection steps, double beat check, rate settings, name and
+description of one configuration.
 
-`ParameterDialog` owns the widgets compiled from `generated/dialog_param_inputs.ui`. It shows one `ProcessingConfig`
+`ConfigEditor` owns the widgets compiled from `generated/config_editor.ui`. It shows one `ProcessingConfig`
 (`set_config`) and returns the edited one (`get_config`); it never stores a configuration and never touches data.
-`ParameterInputs` (the dock) creates exactly one instance, opens it for the configuration selected in the dropdown and
-decides what OK and Run do with the edits (`sig_commit_requested`).
+`ParameterInputs` (the dock) embeds exactly one instance below its configuration dropdown, shows the selected
+configuration in it and decides what happens with the edits: Run applies them, Save stores them. `sig_edited` tells
+the dock that an input changed.
 
 Ranges and defaults of every input come from the parameter specs in `sv_data.processing_config`, which the
 compatibility check of imported files uses as well. Help texts live in `signal_viewer.help_texts`;
@@ -17,7 +18,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 import attrs
-from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtWidgets
 from pyside_widgets import AnimatedToggleSwitch, DecimalSpinBox, EnumComboBox, ToggleSwitch
 
 from signal_viewer.enum_defs import (
@@ -30,7 +31,7 @@ from signal_viewer.enum_defs import (
     RiseThresholdMethod,
     StandardizationMethod,
 )
-from signal_viewer.generated.ui_dialog_param_inputs import Ui_paramDialog
+from signal_viewer.generated.ui_config_editor import Ui_configEditor
 from signal_viewer.help_texts import enum_doc
 from signal_viewer.sv_data.processing_config import (
     DOUBLE_BEAT_PARAMS,
@@ -102,7 +103,7 @@ def _setup_input(widget: QtWidgets.QWidget, spec: ParamSpec) -> None:
     Configures the input of one parameter from its spec and stores the default as the `defaultValue` property.
 
     The property is what `_restore_default` and the help texts (`help_texts.default_and_range`) read, so the value
-    shown in the tooltip is always the one "Restore Defaults" sets.
+    shown in the tooltip is always the one Reset and "Restore Defaults" set.
     """
     if isinstance(widget, DecimalSpinBox):
         widget.setRange(cast(float, spec.minimum), cast(float, spec.maximum))
@@ -137,31 +138,32 @@ def _write_input(widget: QtWidgets.QWidget, value: Any) -> None:
         cast(QtWidgets.QCheckBox, widget).setChecked(bool(value))
 
 
-class ParameterDialog(QtWidgets.QDialog):
+class ConfigEditor(QtWidgets.QWidget):
     """
-    The editor of one processing configuration: name and description above four tabs (Preprocessing, Peak
-    detection, Double beats, Rate calculation) and four buttons.
+    The editor of one processing configuration, as four tabs: Steps, Double beats, Rate and Info.
 
-    Preprocessing and Peak detection each show a list of steps that run from top to bottom, with the inputs of the
-    selected step next to it. The first detection step is the peak detector and stays in place; the steps below it
-    are refinements, which can be added, removed and reordered.
+    The Steps tab shows the filter steps and, below them, the detection steps. Each list runs from top to bottom
+    and has the inputs of its selected step right under it; the standardization sits between the two. The first
+    detection step is the peak detector and stays in place; the steps below it are refinements, which can be added,
+    removed and reordered. Info holds the name and the description.
 
-    - **Run** and **OK** emit `sig_commit_requested(True)` / `(False)`. The dialog does not close itself: the owner
-      saves the configuration and then calls `set_config` (Run: stay open on the saved state) or `close_committed`
-      (OK). That keeps the dialog open when saving fails or the user cancels the name prompt.
-    - **Cancel** (and closing the window) discards the edits made since the last `set_config`.
-    - **Restore Defaults** resets the inputs of the visible tab: the selected filter step and the standardization,
-      the selected detection step, the thresholds of the double beat check, or the rate settings.
+    The editor has no buttons of its own for running or saving. It emits `sig_edited` whenever an input changes;
+    the owner reads the edited state with `get_config`, asks `is_modified` whether it differs from the last
+    `set_config`, and calls `set_config` again to take the edits back or to make a saved state the new baseline.
+
+    Each step list has a Reset button that gives the selected step the defaults of its method
+    (`reset_filter_step`, `reset_peak_step`); the Double beats and Rate tabs each have a Restore Defaults button
+    (`restore_double_beat_defaults`, `restore_rate_defaults`).
 
     A template is shown with a read-only name and description; its other inputs can be changed, and the owner saves
     the result as a new configuration.
     """
 
-    sig_commit_requested = QtCore.Signal(bool)  # True: run after saving and stay open; False: save and close
+    sig_edited = QtCore.Signal()  # an input was changed by the user or by one of the editor's own buttons
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.ui = Ui_paramDialog()
+        self.ui = Ui_configEditor()
         self.ui.setupUi(self)
 
         ui = self.ui
@@ -242,8 +244,9 @@ class ParameterDialog(QtWidgets.QDialog):
         # True while the code fills the step inputs, so that filling them is not taken for an edit of the step.
         self._loading_step = False
         self._loading_peak_step = False
+        # True while `set_config` fills the inputs, so that showing a configuration is not reported as an edit.
+        self._loading_config = False
 
-        self._setup_buttons()
         self._setup_widgets()
         self.set_config(TEMPLATE_PPG_ELGENDI)
 
@@ -251,18 +254,6 @@ class ParameterDialog(QtWidgets.QDialog):
     def rate_widgets(self) -> list[QtWidgets.QWidget]:
         """The rate calculation inputs."""
         return [self.ui.rate_method, self.ui.rate_handle_incomplete, self.ui.rate_every, self.ui.rate_period]
-
-    def _setup_buttons(self) -> None:
-        # The tooltips of these buttons come from `help_texts.HELP_TEXTS`, keyed by attribute name.
-        button_box = self.ui.buttonBox
-        # Created here because a button box in Designer holds standard buttons only, and none of them is "Run".
-        self.btn_run = button_box.addButton("Run", QtWidgets.QDialogButtonBox.ButtonRole.ApplyRole)
-        self.btn_run.setIcon(QtGui.QIcon.fromTheme("Play"))
-        self.btn_run.setDefault(True)
-        self.btn_run.clicked.connect(self._on_run_clicked)
-
-        self.btn_restore_defaults = button_box.button(QtWidgets.QDialogButtonBox.StandardButton.RestoreDefaults)
-        self.btn_restore_defaults.clicked.connect(self.restore_defaults)
 
     def _setup_widgets(self) -> None:
         ui = self.ui
@@ -279,6 +270,7 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.sf_remove_step.clicked.connect(self.remove_step)
         ui.sf_move_up.clicked.connect(lambda: self.move_step(-1))
         ui.sf_move_down.clicked.connect(lambda: self.move_step(1))
+        ui.sf_reset_step.clicked.connect(self.reset_filter_step)
 
         # Standardization
         ui.std_method.setAllowNone(True)
@@ -288,6 +280,9 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.std_rolling_window.setProperty("defaultValue", False)
         ui.std_rolling_window.toggled.connect(self._on_rolling_window_toggled)
         _setup_input(ui.std_window_size, STANDARDIZATION_WINDOW)
+        ui.std_method.currentIndexChanged.connect(self._notify_edited)
+        ui.std_rolling_window.toggled.connect(self._notify_edited)
+        ui.std_window_size.valueChanged.connect(self._notify_edited)
 
         # Detection steps. The radius defaults of the local-extrema detectors and the distance default of the merge
         # step are replaced with half the sampling rate once a file is loaded (`set_default_search_radius`).
@@ -308,6 +303,7 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.peak_remove_step.clicked.connect(self.remove_peak_step)
         ui.peak_move_up.clicked.connect(lambda: self.move_peak_step(-1))
         ui.peak_move_down.clicked.connect(lambda: self.move_peak_step(1))
+        ui.peak_reset_step.clicked.connect(self.reset_peak_step)
 
         # Double beat check: off unless the configuration has the block.
         ui.db_enabled.setChecked(False)
@@ -316,6 +312,9 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.db_group.setEnabled(False)
         for spec in DOUBLE_BEAT_PARAMS:
             _setup_input(self._double_beat_inputs[spec.name], spec)
+            self._double_beat_inputs[spec.name].valueChanged.connect(self._notify_edited)
+        ui.db_enabled.toggled.connect(self._notify_edited)
+        ui.db_restore_defaults.clicked.connect(self.restore_double_beat_defaults)
 
         # Rate calculation
         ui.rate_method.set_enum_class(RateComputationMethod, doc_data=enum_doc)
@@ -325,26 +324,52 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.rate_handle_incomplete.setProperty("defaultValue", RateSettings().incomplete_windows)
         _setup_input(ui.rate_period, RATE_WINDOW_LENGTH)
         _setup_input(ui.rate_every, RATE_STEP)
+        ui.rate_method.currentIndexChanged.connect(self._notify_edited)
+        ui.rate_handle_incomplete.currentIndexChanged.connect(self._notify_edited)
+        ui.rate_period.valueChanged.connect(self._notify_edited)
+        ui.rate_every.valueChanged.connect(self._notify_edited)
+        ui.rate_restore_defaults.clicked.connect(self.restore_rate_defaults)
+
+        # Name and description
+        ui.config_name.textChanged.connect(self._notify_edited)
+        ui.config_description.textChanged.connect(self._notify_edited)
+
+    def _notify_edited(self, *_args: object) -> None:
+        """Emits `sig_edited`, unless the inputs are being filled by `set_config`."""
+        if not self._loading_config:
+            self.sig_edited.emit()
 
     # --- Showing and reading a configuration -------------------------------------------------------------------------
 
-    def open_config(self, config: ProcessingConfig, tab: QtWidgets.QWidget | None = None) -> None:
-        """Shows `config` and opens the dialog (window-modal), optionally on `tab` (one of the `ui.tab_*` pages)."""
-        self.set_config(config)
-        if tab is not None:
-            self.ui.tab_widget_params.setCurrentWidget(tab)
-        self.open()
-
     def set_config(self, config: ProcessingConfig) -> None:
         """
-        Fills every input from `config` and makes it the state that `is_modified` compares against.
+        Fills every input from `config` and makes it the state that `is_modified` compares against. Does not emit
+        `sig_edited`.
 
         Values outside an input's range or precision are clamped and rounded by the spin box when the step they
         belong to is selected.
         """
+        self._loading_config = True
+        try:
+            self._fill_inputs(config)
+        finally:
+            self._loading_config = False
+        # What the inputs show, which differs from `config` where a spin box clamped or rounded a value.
+        self._opened = self.get_config()
+
+    def load_draft(self, base: ProcessingConfig, draft: ProcessingConfig) -> None:
+        """
+        Shows `draft`, an edited state of `base` that `get_config` returned earlier, and keeps `base` as the state
+        `is_modified` compares against. Does not emit `sig_edited`.
+        """
+        self.set_config(base)
+        opened = self._opened
+        self.set_config(draft)
+        self._base, self._opened = base, opened
+
+    def _fill_inputs(self, config: ProcessingConfig) -> None:
         ui = self.ui
         self._base = config
-        self.setWindowTitle(f"Configuration: {config.name}")
 
         template = config.is_template
         ui.config_name.setText(config.name)
@@ -376,9 +401,6 @@ class ParameterDialog(QtWidgets.QDialog):
         ui.rate_every.setValue(config.rate.step)
         self._on_rate_method_changed(ui.rate_method.currentIndex())
 
-        # What the inputs show, which differs from `config` where a spin box clamped or rounded a value.
-        self._opened = self.get_config()
-
     def get_config(self) -> ProcessingConfig:
         """The configuration given to `set_config` with every field replaced by what the inputs show."""
         return attrs.evolve(
@@ -394,63 +416,64 @@ class ParameterDialog(QtWidgets.QDialog):
 
     @property
     def base_config(self) -> ProcessingConfig:
-        """The configuration the dialog was last filled from."""
+        """The configuration the editor was last filled from (`set_config`), or the `base` of `load_draft`."""
         return self._base
 
     def is_modified(self) -> bool:
         """Whether an input was changed since the last `set_config`."""
         return self.get_config() != self._opened
 
-    # --- Committing and reverting ------------------------------------------------------------------------------------
-
-    @QtCore.Slot()
-    def _on_run_clicked(self) -> None:
-        self.sig_commit_requested.emit(True)
-
-    @QtCore.Slot()
-    def accept(self) -> None:
-        """OK: asks the owner to save. The owner closes the dialog with `close_committed` when that worked."""
-        self.sig_commit_requested.emit(False)
-
-    def close_committed(self) -> None:
-        """Closes the dialog after the owner handled OK."""
-        super().accept()
-
-    @QtCore.Slot()
-    def restore_defaults(self) -> None:
+    def is_recipe_modified(self) -> bool:
         """
-        "Restore Defaults": resets the inputs of the visible tab. Does not touch the signal or the peaks.
-
-        Preprocessing: the selected filter step gets the defaults of its method and the standardization is switched
-        off; the list of steps stays. Peak detection: the selected detection step gets the defaults of its method;
-        the list of steps stays. Double beats: the window lengths and thresholds; whether the check is on stays.
-        Rate calculation: all inputs.
+        Whether a step or a setting was changed since the last `set_config`. A changed name or description does not
+        count: it changes what the configuration is called, not what it does.
         """
-        current = self.ui.tab_widget_params.currentWidget()
-        if current is self.ui.tab_processing:
-            row = self.ui.sf_steps.currentRow()
-            if 0 <= row < len(self._steps):
-                method = FilterMethod(self._steps[row].get("method", NEW_STEP_METHOD))
-                self._steps[row] = default_filter_step(method)
-                self._refresh_step_list(row)
-            self._write_standardization(None)
-        elif current is self.ui.tab_peak:
-            row = self.ui.peak_steps.currentRow()
-            if 0 <= row < len(self._peak_steps):
-                self._peak_steps[row] = self._default_peak_step(self._peak_steps[row].method)
-                self._refresh_peak_step_list(row)
-        elif current is self.ui.tab_double_beats:
-            for widget in self._double_beat_inputs.values():
-                _restore_default(widget)
-        else:
-            for widget in self.rate_widgets:
-                _restore_default(widget)
+        return not self.get_config().same_recipe(self._opened)
+
+    # --- Resetting to defaults ---------------------------------------------------------------------------------------
+    # None of these touches the signal or the peaks, and nothing is stored until the owner saves.
+
+    @QtCore.Slot()
+    def reset_filter_step(self) -> None:
+        """The Reset button of the filter steps: the selected step gets the defaults of its method. The list stays."""
+        row = self.ui.sf_steps.currentRow()
+        if not 0 <= row < len(self._steps):
+            return
+        method = FilterMethod(self._steps[row].get("method", NEW_STEP_METHOD))
+        self._steps[row] = default_filter_step(method)
+        self._refresh_step_list(row)
+        self._notify_edited()
+
+    @QtCore.Slot()
+    def reset_peak_step(self) -> None:
+        """
+        The Reset button of the detection steps: the selected step gets the defaults of its method. The list stays.
+        """
+        row = self.ui.peak_steps.currentRow()
+        if not 0 <= row < len(self._peak_steps):
+            return
+        self._peak_steps[row] = self._default_peak_step(self._peak_steps[row].method)
+        self._refresh_peak_step_list(row)
+        self._notify_edited()
+
+    @QtCore.Slot()
+    def restore_double_beat_defaults(self) -> None:
+        """
+        "Restore Defaults" of the Double beats tab: the window lengths and thresholds. Whether the check is on stays.
+        """
+        for widget in self._double_beat_inputs.values():
+            _restore_default(widget)
+
+    @QtCore.Slot()
+    def restore_rate_defaults(self) -> None:
+        """ "Restore Defaults" of the Rate tab: all four inputs."""
+        for widget in self.rate_widgets:
+            _restore_default(widget)
 
     def set_default_search_radius(self, samples: int) -> None:
         """
         Makes `samples` the default of both local-extrema radius inputs and of the merge distance: the value a new
-        step of these methods starts with and "Restore Defaults" sets. The steps of the shown configuration keep
-        their values.
+        step of these methods starts with and Reset sets. The steps of the shown configuration keep their values.
 
         The tooltips quote the default, so the caller re-applies the help texts afterwards
         (`ParameterInputs.set_default_search_radius` does).
@@ -483,9 +506,18 @@ class ParameterDialog(QtWidgets.QDialog):
         if selected:
             self._show_step(self._steps[row])
 
+    def _show_filter_inputs(self, uses: frozenset[str]) -> None:
+        """
+        Enables and shows the filter inputs named in `uses` and disables and hides the others. Hiding keeps the
+        form short; the enabled state is what tells an input apart that the method does not read.
+        """
+        for name, widget in self._filter_inputs.items():
+            widget.setEnabled(name in uses)
+            self.ui.formLayout_2.setRowVisible(widget, name in uses)
+
     def _show_step(self, step: SignalFilterKwargs) -> None:
         """
-        Fills the step inputs from `step` and enables the ones its method uses, mirroring `neurokit2.signal_filter`.
+        Fills the step inputs from `step` and shows the ones its method uses, mirroring `neurokit2.signal_filter`.
 
         A missing cutoff (`None`) is shown as 0 and the `"default"` window as the spin box minimum; `_read_step`
         translates both back.
@@ -496,8 +528,8 @@ class ParameterDialog(QtWidgets.QDialog):
         self._loading_step = True
         try:
             self.ui.sf_method.set_current_enum(method)
+            self._show_filter_inputs(uses)
             for name, widget in self._filter_inputs.items():
-                widget.setEnabled(name in uses)
                 value = values.get(name, FILTER_PARAMS[name].default) if name in uses else FILTER_PARAMS[name].default
                 if value is None:
                     value = 0
@@ -535,12 +567,11 @@ class ParameterDialog(QtWidgets.QDialog):
             return
         step = self._read_step()
         self._steps[row] = step
-        uses = FILTER_METHOD_USES[FilterMethod(step["method"])]
-        for name, widget in self._filter_inputs.items():
-            widget.setEnabled(name in uses)
+        self._show_filter_inputs(FILTER_METHOD_USES[FilterMethod(step["method"])])
         item = self.ui.sf_steps.item(row)
         if item is not None:
             item.setText(f"{row + 1}. {describe_filter_step(step)}")
+        self._notify_edited()
 
     @QtCore.Slot()
     def add_step(self) -> None:
@@ -549,6 +580,7 @@ class ParameterDialog(QtWidgets.QDialog):
         insert_at = row + 1 if 0 <= row < len(self._steps) else len(self._steps)
         self._steps.insert(insert_at, default_filter_step(NEW_STEP_METHOD))
         self._refresh_step_list(insert_at)
+        self._notify_edited()
 
     @QtCore.Slot()
     def remove_step(self) -> None:
@@ -558,6 +590,7 @@ class ParameterDialog(QtWidgets.QDialog):
             return
         del self._steps[row]
         self._refresh_step_list(row)
+        self._notify_edited()
 
     def move_step(self, offset: int) -> None:
         """Moves the selected step up (`offset=-1`) or down (`offset=1`). Steps are applied from top to bottom."""
@@ -567,6 +600,7 @@ class ParameterDialog(QtWidgets.QDialog):
             return
         self._steps[row], self._steps[target] = self._steps[target], self._steps[row]
         self._refresh_step_list(target)
+        self._notify_edited()
 
     def get_filter_steps(self) -> tuple[SignalFilterKwargs, ...]:
         """The filter steps in the order they are applied."""
@@ -666,6 +700,7 @@ class ParameterDialog(QtWidgets.QDialog):
             ui.peak_method.set_enum_class(enum_class, doc_data=enum_doc)
             ui.peak_method.set_current_enum(step.method)
             ui.stacked_widget_peak.setCurrentWidget(self._peak_pages.get(step.method, ui.page_peak_no_params))
+            self._fit_peak_stack()
             params = step.params or {}
             for spec in peak_step_specs(step.method):
                 widget = self._peak_inputs[step.method, spec.name]
@@ -676,6 +711,21 @@ class ParameterDialog(QtWidgets.QDialog):
             self._update_peak_input_states(step)
         finally:
             self._loading_peak_step = False
+
+    def _fit_peak_stack(self) -> None:
+        """
+        Gives the parameter stack the height of the page it shows. A stacked widget is as tall as its tallest
+        page otherwise, which leaves a gap under a method with few parameters. The width stays that of the widest
+        page, so the dock does not change its width with the selected step.
+        """
+        stack = self.ui.stacked_widget_peak
+        policy = QtWidgets.QSizePolicy.Policy
+        current = stack.currentWidget()
+        for index in range(stack.count()):
+            page = stack.widget(index)
+            if page is not None:
+                page.setSizePolicy(policy.Preferred, policy.Preferred if page is current else policy.Ignored)
+        stack.updateGeometry()
 
     def _update_peak_input_states(self, step: PeakStep) -> None:
         """Enables the inputs the sub-method of `step` reads and shows the unit of its value input."""
@@ -740,6 +790,7 @@ class ParameterDialog(QtWidgets.QDialog):
             if merge is not None:
                 self._peak_steps.append(merge)
         self._refresh_peak_step_list(row)
+        self._notify_edited()
 
     @QtCore.Slot()
     @QtCore.Slot(int)
@@ -760,6 +811,7 @@ class ParameterDialog(QtWidgets.QDialog):
         item = self.ui.peak_steps.item(row)
         if item is not None:
             item.setText(f"{row + 1}. {describe_peak_step(step)}")
+        self._notify_edited()
 
     def _with_start_value(self, previous: PeakStep, step: PeakStep) -> PeakStep:
         """
@@ -793,6 +845,7 @@ class ParameterDialog(QtWidgets.QDialog):
         insert_at = row + 1 if 0 <= row < len(self._peak_steps) else len(self._peak_steps)
         self._peak_steps.insert(insert_at, self._default_peak_step(NEW_PEAK_STEP_METHOD))
         self._refresh_peak_step_list(insert_at)
+        self._notify_edited()
 
     @QtCore.Slot()
     def remove_peak_step(self) -> None:
@@ -802,6 +855,7 @@ class ParameterDialog(QtWidgets.QDialog):
             return
         del self._peak_steps[row]
         self._refresh_peak_step_list(row)
+        self._notify_edited()
 
     def move_peak_step(self, offset: int) -> None:
         """
@@ -814,6 +868,7 @@ class ParameterDialog(QtWidgets.QDialog):
             return
         self._peak_steps[row], self._peak_steps[target] = self._peak_steps[target], self._peak_steps[row]
         self._refresh_peak_step_list(target)
+        self._notify_edited()
 
     def get_peak_steps(self) -> tuple[PeakStep, ...]:
         """The detection steps in the order they run."""
@@ -851,4 +906,3 @@ class ParameterDialog(QtWidgets.QDialog):
             step=self.ui.rate_every.intValue(),
             incomplete_windows=self.ui.rate_handle_incomplete.get_current_enum() or defaults.incomplete_windows,
         )
-

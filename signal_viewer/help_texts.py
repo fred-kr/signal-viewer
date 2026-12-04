@@ -1,9 +1,9 @@
 """
 User-facing help texts of the parameter dock and its configuration editor, and the code that puts them on the widgets.
 
-Every input of `ParameterInputs` and of its `ParameterDialog` has one entry in `HELP_TEXTS`, keyed by the widget's
-object name in `generated/param_inputs_new.ui` or `generated/dialog_param_inputs.ui` (or the attribute name of a
-command-bar action or dialog button). `apply_help_texts` turns an entry into the widget's tooltip and What's This
+Every input of `ParameterInputs` and of its `ConfigEditor` has one entry in `HELP_TEXTS`, keyed by the widget's
+object name in `generated/param_inputs_new.ui` or `generated/config_editor.ui` (or the attribute name of an action
+created in code). `apply_help_texts` turns an entry into the widget's tooltip and What's This
 text, repeats both on the widget's label, appends the default value and range read from the spin box itself (so the
 numbers cannot drift from the parameter specs in `sv_data.processing_config`), and shows the unit as the spin box
 suffix.
@@ -92,40 +92,52 @@ _REFERENCE_WINDOW = (
 HELP_TEXTS: dict[str, HelpText] = {
     # --- Dock ----------------------------------------------------------------------------------------------------
     "action_run": HelpText(
-        "Apply the selected configuration to the active section: reset to the raw signal, run the filter steps and "
-        "the standardization, detect peaks, compute the rate and, when the configuration has one, run the double "
-        "beat check. Earlier processing and all peaks, including manual "
-        "edits, are discarded first."
+        "Apply the configuration as the dock shows it to the active section (Ctrl+Return): reset to the raw signal, "
+        "run the filter steps and the standardization, detect peaks, compute the rate and, when the check is "
+        "switched on, run the double beat check. Earlier processing and all peaks, including manual edits, are "
+        "discarded first. Changes do not have to be saved before a run; a section processed with unsaved changes "
+        "records the configuration as '(modified)'."
     ),
     "action_update_rate": HelpText(
-        "Recompute the rate of the active section with the rate settings of the selected configuration. The "
+        "Recompute the rate of the active section with the rate settings on the Rate tab, saved or not. The "
         "processed signal, the peaks and the manual edits stay as they are."
     ),
     "action_update_double_beats": HelpText(
-        "Rate the peaks of the active section again with the double beat check of the selected configuration, "
-        "without detecting them again. Use it after changing a threshold of the check. A configuration without "
-        "the check removes the marks. No peak is changed."
+        "Rate the peaks of the active section again with the double beat check on the Double beats tab, saved or "
+        "not, without detecting them again. Use it after changing a threshold of the check. With the check "
+        "switched off the marks are removed. No peak is changed."
     ),
     "action_clear_peaks": HelpText("Remove every peak of the active section. The processed signal is kept."),
     "action_reset_data": HelpText(
         "Restore the raw signal of the active section. Every processing step and every peak is removed."
     ),
     "combo_configuration": HelpText(
-        "The processing configuration that Run applies: filter steps, standardization, detection steps, double "
-        "beat check and rate settings. Entries with a lock are built-in templates; the others are your own configurations.",
+        "The processing configuration shown below and applied by Run: filter steps, standardization, detection "
+        "steps, double beat check and rate settings. Entries with a lock are built-in templates; the others are "
+        "your own configurations. An entry ending in * has changes that are not saved; they are kept while you "
+        "look at another configuration and are lost when the application closes.",
         label="label_configuration",
     ),
-    "btn_edit_configuration": HelpText(
-        "Open the selected configuration in the editor. Changes to one of your configurations are saved under its "
-        "name. A changed template is saved as a new configuration; the template itself stays as it is."
+    "btn_save_configuration": HelpText(
+        "Save the changes made below. Changes to one of your configurations are saved under its name. A changed "
+        "template is saved as a new configuration under a name you are asked for; the template itself stays as it "
+        "is. Enabled while there are unsaved changes. Run does not need a save."
     ),
     "btn_manage_configurations": HelpText(
-        "Duplicate, delete, import or export configurations. Your configurations are stored on this computer and "
-        "are available again the next time the application starts."
+        "Save under a new name, revert, duplicate, delete, import or export configurations. Your configurations "
+        "are stored on this computer and are available again the next time the application starts."
+    ),
+    "action_save_configuration_as": HelpText(
+        "Save what is shown below as a new configuration under a name you are asked for, and select it. The "
+        "configuration you started from keeps its saved state."
+    ),
+    "action_revert_configuration": HelpText(
+        "Discard the unsaved changes and show the selected configuration as it was last saved. Does not touch the "
+        "signal or the peaks of any section."
     ),
     "action_duplicate_configuration": HelpText(
-        "Store a copy of the selected configuration under a new name. The way to start your own configuration "
-        "from a template without changing anything yet."
+        "Store a copy of the selected configuration, as it was last saved, under a new name. The way to start your "
+        "own configuration from a template without changing anything yet."
     ),
     "action_delete_configuration": HelpText(
         "Delete the selected configuration from this computer. Templates cannot be deleted. Sections already "
@@ -137,9 +149,10 @@ HELP_TEXTS: dict[str, HelpText] = {
         "import."
     ),
     "action_export_configuration": HelpText(
-        "Write the selected configuration to a JSON file that can be imported on another computer."
+        "Write the selected configuration, as it was last saved, to a JSON file that can be imported on another "
+        "computer."
     ),
-    # --- Configuration editor: name and buttons --------------------------------------------------------------------
+    # --- Configuration editor: Info tab ----------------------------------------------------------------------------
     "config_name": HelpText(
         "Name shown in the configuration dropdown. Must be unique. Read-only for a built-in template: a changed "
         "template is saved under a new name that you are asked for."
@@ -148,28 +161,22 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Free text shown in the tooltip of the configuration, e.g. the species, sensor or recording setup the "
         "configuration was tuned for."
     ),
-    "btn_run": HelpText(
-        "Save the edits and apply the configuration to the active section right away. The editor stays open, so a "
-        "parameter can be adjusted and tried again. Pressing Enter in an input does the same."
-    ),
-    "btn_restore_defaults": HelpText(
-        "Restore the default values of the inputs on the visible tab: the selected filter step and the "
-        "standardization, the selected detection step, the windows and thresholds of the double beat check, or the "
-        "rate settings. Does not touch the signal or the "
-        "peaks, and nothing is saved until OK or Run."
-    ),
-    # --- Configuration editor: Preprocessing tab -------------------------------------------------------------------
+    # --- Configuration editor: Steps tab, preprocessing ------------------------------------------------------------
     "sf_steps": HelpText(
         "The filter steps of the configuration. They are applied from top to bottom, each to the outcome of the one "
-        "before. Select a step to edit it on the right. An empty list means the signal is not filtered."
+        "before. Select a step to edit it below the list. An empty list means the signal is not filtered."
     ),
     "sf_add_step": HelpText("Add a Butterworth filter step below the selected one."),
     "sf_remove_step": HelpText("Remove the selected filter step."),
     "sf_move_up": HelpText("Move the selected filter step up, so it is applied earlier."),
     "sf_move_down": HelpText("Move the selected filter step down, so it is applied later."),
+    "sf_reset_step": HelpText(
+        "Give the selected filter step the default values of its method. The other steps and the standardization "
+        "stay as they are. Does not touch the signal or the peaks, and nothing is saved until Save."
+    ),
     "sf_method": HelpText(
-        "Filter method of the selected step. Each method uses a different subset of the filter parameters; inputs "
-        "the method does not use are disabled."
+        "Filter method of the selected step. Each method uses a different subset of the filter parameters; only "
+        "the inputs the method uses are shown."
     ),
     "sf_lower_cutoff": HelpText(
         "Lower cutoff frequency. Frequencies below it are removed (the high-pass part of a band-pass). 0 means no "
@@ -210,15 +217,15 @@ HELP_TEXTS: dict[str, HelpText] = {
         "samples is a good start.",
         unit="samples",
     ),
-    # --- Configuration editor: Peak detection tab ------------------------------------------------------------------
+    # --- Configuration editor: Steps tab, peak detection -----------------------------------------------------------
     "peak_steps": HelpText(
         "The detection steps of the configuration. The first step is the peak detector, which finds the candidate "
         "peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above "
-        "it left, from top to bottom. Select a step to edit it on the right. Find Peaks in Selection (Ctrl+F) runs "
-        "the same steps on the selected stretch of the signal only."
+        "it left, from top to bottom. Select a step to edit it below the list. Find Peaks in Selection (Ctrl+F) "
+        "runs the same steps on the selected stretch of the signal only."
     ),
     "peak_add_step": HelpText(
-        "Add an amplitude threshold below the selected step. Choose another refinement with Method on the right."
+        "Add an amplitude threshold below the selected step. Choose another refinement with Method below the list."
     ),
     "peak_remove_step": HelpText(
         "Remove the selected refinement step. The detector, the first step, cannot be removed; choose another "
@@ -226,6 +233,11 @@ HELP_TEXTS: dict[str, HelpText] = {
     ),
     "peak_move_up": HelpText("Move the selected refinement step up, so it runs earlier. The detector stays first."),
     "peak_move_down": HelpText("Move the selected refinement step down, so it runs later."),
+    "peak_reset_step": HelpText(
+        "Give the selected detection step the default values of its method. For the local-extrema radius and the "
+        "merge distance that is half the sampling rate once a file is loaded. The other steps stay as they are. "
+        "Does not touch the signal or the peaks, and nothing is saved until Save."
+    ),
     "peak_method": HelpText(
         "Method of the selected detection step. For the first step: the detector that finds the peaks. For every "
         "other step: the refinement applied to the peaks of the step above. The tooltip of each entry describes the "
@@ -442,7 +454,11 @@ HELP_TEXTS: dict[str, HelpText] = {
         "half an hour.",
         unit="s",
     ),
-    # --- Configuration editor: Rate calculation tab ----------------------------------------------------------------
+    "db_restore_defaults": HelpText(
+        "Restore the default window lengths and thresholds of the double beat check. Whether the check is switched "
+        "on stays. Does not touch the signal or the peaks, and nothing is saved until Save."
+    ),
+    # --- Configuration editor: Rate tab ----------------------------------------------------------------------------
     "rate_method": HelpText(
         "How the rate is derived from the peaks: one value per window of the rolling-window inputs below, or one "
         "value per sample from the distance between neighbouring peaks.",
@@ -463,6 +479,10 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Length of each rate window. The peaks inside it are counted and scaled to beats per minute. Longer windows "
         "give a smoother rate.",
         unit="s",
+    ),
+    "rate_restore_defaults": HelpText(
+        "Restore the default rate settings: the method, the handling of incomplete windows and both window "
+        "inputs. Does not touch the rate of any section, and nothing is saved until Save."
     ),
 }
 
@@ -521,10 +541,10 @@ def find_help_target(inputs: ParameterInputs, name: str) -> object | None:
     """
     The widget, action or button `name` refers to, or `None`.
 
-    Looked up on the dialog form, the dock form, the dialog and the dock, in that order: the forms hold the widgets by
-    object name, the two classes hold the actions and buttons created in code.
+    Looked up on the editor form, the dock form, the editor and the dock, in that order: the forms hold the widgets by
+    object name, the two classes hold the actions created in code.
     """
-    for owner in (inputs.dialog.ui, inputs.ui, inputs.dialog, inputs):
+    for owner in (inputs.editor.ui, inputs.ui, inputs.editor, inputs):
         target = getattr(owner, name, None)
         if target is not None:
             return target
@@ -582,7 +602,7 @@ def apply_help_texts(inputs: ParameterInputs) -> None:
         target = find_help_target(inputs, name)
         if target is None:
             raise AttributeError(
-                f"HELP_TEXTS names '{name}', which is not a widget, action or button of ParameterInputs or its dialog"
+                f"HELP_TEXTS names '{name}', which is not a widget or action of ParameterInputs or its editor"
             )
         anchor = anchor_for(name)
 

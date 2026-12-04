@@ -7,7 +7,7 @@ beat check. `TEMPLATES` are the three read-only configurations shipped with the 
 kept by `sv_data.config_store.ConfigStore`.
 
 This module is also the single source for every parameter's default and range (`PEAK_PARAMS`, `REFINEMENT_PARAMS`,
-`FILTER_PARAMS`, ...): `ParameterDialog` sets up its spin boxes from them, and `config_from_dict` validates a file
+`FILTER_PARAMS`, ...): `ConfigEditor` sets up its spin boxes from them, and `config_from_dict` validates a file
 against them. Reading a file never raises for bad content; it returns the configuration (or `None`) together with a
 list of `Issue`s, which is the compatibility check the GUI shows on import.
 
@@ -100,7 +100,7 @@ class ParamSpec:
     """
     Name, type, default and range of one parameter.
 
-    `step` and `decimals` are what the spin box of the parameters dialog uses. `enum_class` is set for `kind="enum"`.
+    `step` and `decimals` are what the spin box of the configuration editor uses. `enum_class` is set for `kind="enum"`.
     """
 
     name: str
@@ -234,7 +234,7 @@ FILTER_PARAMS: dict[str, ParamSpec] = {
 }
 """
 The parameters of a filter step. In a configuration a cutoff may also be `None` (no cutoff on that side; 0 in the
-dialog) and `window_size` may be `"default"` (neurokit2 chooses; the spin box minimum in the dialog).
+editor) and `window_size` may be `"default"` (neurokit2 chooses; the spin box minimum in the editor).
 """
 
 _CUTOFFS_AND_ORDER = frozenset({"lowcut", "highcut", "order"})

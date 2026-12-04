@@ -275,7 +275,7 @@ def test_a_confirmed_section_is_selected_and_editable(sv_app) -> None:
     assert not section.is_locked
     assert sv_app.gui.dock_parameters.isEnabled()
     assert not sv_app.plot.block_clicks
-    assert sv_app.gui.dock_sections.list_view.currentIndex().row() == 1, "the list shows the selection too"
+    assert sv_app.gui.combo_box_section.currentIndex() == 1, "the dropdown shows the selection too"
 
 
 def test_a_section_knows_its_distance_from_the_file_start(sv_app) -> None:

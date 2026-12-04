@@ -11,101 +11,121 @@
 
 <h1>Parameter Inputs dock</h1>
 
-<p>Every control of the dock and of the configuration editor it opens, with unit, default value and range. The dock
-is shown on the Graph page and is enabled for unlocked, user-created sections only. The same texts appear as
-tooltips; a default marked "at load" is replaced when a file is loaded. How-to:
+<p>Every control of the dock, with unit, default value and range. The dock holds the commands that process the
+active section, the configuration dropdown and, below it, the steps and settings of the selected configuration on
+four tabs. It is shown on the Graph page and is enabled for unlocked, user-created sections only. The same texts
+appear as tooltips; a default marked "at load" is replaced when a file is loaded. How-to:
 <a href="../user_guide/configurations.html">Configurations</a>,
 <a href="../user_guide/preprocessing.html">Preprocessing</a>,
 <a href="../user_guide/peak_detection.html">Peak detection</a>,
 <a href="../user_guide/peak_detection.html#double-beats">Double beat check</a>,
 <a href="../user_guide/results.html#rate">Rate calculation</a>.</p>
 
-<h2 id="dock"><a name="dock"></a>The dock</h2>
+<h2 id="dock"><a name="dock"></a>Commands and the configuration row</h2>
 
-<p>The dock holds a command bar, the configuration dropdown and two buttons next to it. All other inputs are in the
-<a href="#dialog">configuration editor</a>.</p>
+<p>The command bar at the top processes the active section. The row below it selects a configuration and saves the
+changes made to it. Every command uses the configuration as the tabs show it:
+<a href="#dialog">changes do not have to be saved first</a>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="action-run"><td><a name="action-run"></a>Run</td><td>Applies the selected configuration to the active section: resets to the raw signal, runs the filter steps and the standardization, detects peaks in the background, computes the rate and, when the configuration has one, runs the double beat check. Earlier processing and all peaks, including manual edits, are discarded first.</td></tr>
-    <tr id="action-update-rate"><td><a name="action-update-rate"></a>Update Rate</td><td>Recomputes the rate of the active section with the rate settings of the selected configuration. The processed signal, the peaks and the manual edits stay as they are.</td></tr>
+    <tr id="action-run"><td><a name="action-run"></a>Run (Ctrl+Return)</td><td>Applies the configuration as the dock shows it to the active section: resets to the raw signal, runs the filter steps and the standardization, detects peaks in the background, computes the rate and, when the check is switched on, runs the double beat check. Earlier processing and all peaks, including manual edits, are discarded first. Unsaved changes are applied as they are; the section then records the configuration as <i>name</i> (modified).</td></tr>
+    <tr id="action-update-rate"><td><a name="action-update-rate"></a>Update Rate</td><td>Recomputes the rate of the active section with the rate settings on the <a href="#rate-calculation">Rate tab</a>, saved or not. The processed signal, the peaks and the manual edits stay as they are.</td></tr>
     <tr id="action-clear-peaks"><td><a name="action-clear-peaks"></a>Clear Peaks</td><td>Removes every peak of the active section. The processed signal is kept.</td></tr>
     <tr id="action-reset-data"><td><a name="action-reset-data"></a>Reset Signal</td><td>Restores the raw signal of the active section. Every processing step and every peak is removed.</td></tr>
-    <tr id="action-update-double-beats"><td><a name="action-update-double-beats"></a>Check Double Beats</td><td>Rates the peaks of the active section again with the <a href="#double-beats">double beat check</a> of the selected configuration, without detecting them again. Use it after changing a threshold of the check. A configuration without the check removes the marks. No peak is changed. The outcome is written to the log.</td></tr>
-    <tr id="combo-configuration"><td><a name="combo-configuration"></a>Configuration</td><td>The processing configuration that Run applies: filter steps, standardization, detection steps, double beat check and rate settings. Entries with a lock are the built-in templates (PPG Elgendi, ECG NeuroKit, ECG Emrich); below them are your own configurations. Default: PPG Elgendi; the last selection is remembered. The tooltip summarizes the selected configuration.</td></tr>
-    <tr id="btn-edit-configuration"><td><a name="btn-edit-configuration"></a>Edit button (next to Configuration)</td><td>Opens the selected configuration in the editor. Changes to one of your configurations are saved under its name. A changed template is saved as a new configuration; the template itself stays as it is.</td></tr>
-    <tr id="btn-manage-configurations"><td><a name="btn-manage-configurations"></a>More button (...)</td><td>Menu with the four library actions below. Your configurations are stored on this computer and are available again the next time the application starts.</td></tr>
-    <tr id="action-duplicate-configuration"><td><a name="action-duplicate-configuration"></a>Duplicate</td><td>Stores a copy of the selected configuration under a new name (<i>name</i> (copy)) and selects it.</td></tr>
-    <tr id="action-delete-configuration"><td><a name="action-delete-configuration"></a>Delete</td><td>Deletes the selected configuration from this computer after confirmation. Disabled for templates. Sections already processed with it are not affected.</td></tr>
+    <tr id="action-update-double-beats"><td><a name="action-update-double-beats"></a>Check Double Beats</td><td>Rates the peaks of the active section again with the double beat check on the <a href="#double-beats">Double beats tab</a>, saved or not, without detecting them again. Use it after changing a threshold of the check. With the check switched off the marks are removed. No peak is changed. The outcome is written to the log.</td></tr>
+    <tr id="combo-configuration"><td><a name="combo-configuration"></a>Configuration</td><td>The processing configuration shown on the tabs and applied by Run: filter steps, standardization, detection steps, double beat check and rate settings. Entries with a lock are the built-in templates (PPG Elgendi, ECG NeuroKit, ECG Emrich); below them are your own configurations. An entry ending in * has unsaved changes. Default: PPG Elgendi; the last selection is remembered. The tooltip summarizes the selected configuration, unsaved changes included.</td></tr>
+    <tr id="btn-save-configuration"><td><a name="btn-save-configuration"></a>Save (next to Configuration)</td><td>Saves the changes made on the tabs. Changes to one of your configurations are saved under its name. A changed template is saved as a new configuration under a name you are asked for (proposal: <i>template name</i> (custom)); the template itself stays as it is. Enabled while there are unsaved changes. Run does not need a save.</td></tr>
+    <tr id="btn-manage-configurations"><td><a name="btn-manage-configurations"></a>More button (...)</td><td>Menu with the six actions below. Your configurations are stored on this computer and are available again the next time the application starts.</td></tr>
+    <tr id="action-save-configuration-as"><td><a name="action-save-configuration-as"></a>Save As...</td><td>Saves what the tabs show as a new configuration under a name you are asked for (proposal: <i>name</i> (copy), or <i>template name</i> (custom)) and selects it. The configuration you started from keeps its saved state.</td></tr>
+    <tr id="action-revert-configuration"><td><a name="action-revert-configuration"></a>Revert</td><td>Discards the unsaved changes and shows the selected configuration as it was last saved. Enabled while there are unsaved changes. Does not touch the signal or the peaks of any section.</td></tr>
+    <tr id="action-duplicate-configuration"><td><a name="action-duplicate-configuration"></a>Duplicate</td><td>Stores a copy of the selected configuration, as it was last saved, under a new name (<i>name</i> (copy)) and selects it. Unsaved changes stay with the configuration they were made to.</td></tr>
+    <tr id="action-delete-configuration"><td><a name="action-delete-configuration"></a>Delete...</td><td>Deletes the selected configuration from this computer after confirmation, together with its unsaved changes. Disabled for templates. Sections already processed with it are not affected.</td></tr>
     <tr id="action-import-configuration"><td><a name="action-import-configuration"></a>Import...</td><td>Adds the configuration from a <a href="configuration_file.html">configuration file</a> (.json), or every distinct configuration stored in a <a href="project_file.html">project file</a> (.svproj). The file is <a href="configuration_file.html#check">checked against this version</a> first. An import never replaces a configuration: a name that is taken gets a counter.</td></tr>
-    <tr id="action-export-configuration"><td><a name="action-export-configuration"></a>Export...</td><td>Writes the selected configuration to a <a href="configuration_file.html">configuration file</a>.</td></tr>
+    <tr id="action-export-configuration"><td><a name="action-export-configuration"></a>Export...</td><td>Writes the selected configuration, as it was last saved, to a <a href="configuration_file.html">configuration file</a>. Save first to export unsaved changes.</td></tr>
 </table>
 
-<h2 id="dialog"><a name="dialog"></a>The configuration editor</h2>
+<h2 id="dialog"><a name="dialog"></a>Changes stay unsaved until you press Save</h2>
 
-<p>The editor shows one configuration: its name and description, four tabs and four buttons. It blocks the main
-window while it is open; the plot behind it still updates after <b>Run</b>.</p>
+<p>The tabs show the selected configuration and take your changes. A change is used by the next command and is
+stored nowhere. Trying a value therefore never overwrites a configuration you tuned earlier, and no prompt
+interrupts a Run. The table lists what happens to unsaved changes.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
-    <tr><th>Field</th><th>Meaning</th></tr>
-    <tr id="config-name"><td><a name="config-name"></a>Name</td><td>Name shown in the configuration dropdown. Must not be empty and must be unique. Read-only for a template: a changed template is saved under a new name that you are asked for (proposal: <i>template name</i> (custom)).</td></tr>
-    <tr id="config-description"><td><a name="config-description"></a>Description</td><td>Free text shown in the tooltip of the configuration, e.g. the species, sensor or recording setup it was tuned for. Read-only for a template.</td></tr>
+    <tr><th>What you do</th><th>What happens to the unsaved changes</th></tr>
+    <tr><td>Run, Update Rate, Check Double Beats, Find Peaks in Selection (Ctrl+F)</td><td>They are applied. Nothing is saved.</td></tr>
+    <tr><td>Run after changing a step or a setting</td><td>The section records the configuration as <i>name</i> (modified), so a section summary or a project file never names a configuration the section was not processed with. A changed name or description alone does not add "(modified)".</td></tr>
+    <tr><td>Save, Save As...</td><td>They are written to the configuration library on this computer.</td></tr>
+    <tr><td>Choose another configuration</td><td>They are kept. The entry of the configuration ends in *, and the changes are back when you select it again.</td></tr>
+    <tr><td>Revert</td><td>They are discarded.</td></tr>
+    <tr><td>Duplicate, Export...</td><td>They are left out: both use the saved state.</td></tr>
+    <tr><td>Close the application</td><td>They are lost without a prompt. This is a known limitation: save what you want to keep.</td></tr>
 </table>
 
-<table border="1" cellspacing="0" cellpadding="5">
-    <tr><th>Button</th><th>What it does</th></tr>
-    <tr id="btn-run"><td><a name="btn-run"></a>Run</td><td>Saves the edits and applies the configuration to the active section, like Run in the dock. The editor stays open. Pressing Enter in an input does the same.</td></tr>
-    <tr><td>OK</td><td>Saves the edits and closes the editor. Nothing is run. An unchanged template is not saved. When the name is empty or taken, or the name prompt for a changed template is cancelled, the editor stays open and nothing is saved.</td></tr>
-    <tr><td>Cancel</td><td>Closes the editor and discards the edits made since it was opened, or since the last Run.</td></tr>
-    <tr id="btn-restore-defaults"><td><a name="btn-restore-defaults"></a>Restore Defaults</td><td>Restores the default values of the inputs on the visible tab: the selected filter step and the standardization, the selected detection step, the windows and thresholds of the double beat check, or the rate settings. Does not touch the signal or the peaks, and nothing is saved until OK or Run.</td></tr>
-</table>
+<p>Save reports a name that is empty or taken ("A configuration needs a name.", "Another configuration is already
+named '<i>name</i>'.") and saves nothing; the changes stay on the tabs. Cancelling the name prompt for a changed
+template saves nothing either.</p>
 
-<h3 id="preprocessing"><a name="preprocessing"></a>Preprocessing tab</h3>
+<p>The dock is disabled while the active section is locked or is the base section. Ctrl+Return does nothing
+then.</p>
 
-<p>The filter steps of the configuration and its standardization. <b>Filter Steps</b> lists the steps in the order
-they are applied; <b>Selected Step</b> holds the inputs of the step that is selected in the list.</p>
+<h2 id="tabs"><a name="tabs"></a>The four tabs</h2>
+
+<p><b>Steps</b> holds the filter steps with the standardization (group <a href="#preprocessing">Preprocessing</a>)
+and the detection steps (group <a href="#peak-detection">Peak detection</a>).
+<a href="#double-beats"><b>Double beats</b></a> holds the double beat check,
+<a href="#rate-calculation"><b>Rate</b></a> the rate settings and <a href="#info"><b>Info</b></a> the name and
+description. When the dock is too short for a tab, the tab scrolls.</p>
+
+<h3 id="preprocessing"><a name="preprocessing"></a>Steps tab: Preprocessing</h3>
+
+<p>The filter steps of the configuration and its standardization. The list shows the steps in the order they are
+applied. The inputs below the buttons belong to the step that is selected in the list; only the inputs its method
+uses are shown.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="sf-steps"><td><a name="sf-steps"></a>Filter Steps (list)</td><td>One line per filter step. The steps are applied from top to bottom, each to the outcome of the one before. An empty list means the signal is not filtered.</td></tr>
+    <tr id="sf-steps"><td><a name="sf-steps"></a>Filter step list</td><td>One line per filter step. The steps are applied from top to bottom, each to the outcome of the one before. An empty list means the signal is not filtered.</td></tr>
     <tr id="sf-add-step"><td><a name="sf-add-step"></a>Add</td><td>Adds a Butterworth step with the default values below the selected one and selects it.</td></tr>
     <tr id="sf-remove-step"><td><a name="sf-remove-step"></a>Remove</td><td>Removes the selected step.</td></tr>
-    <tr id="sf-move-up"><td><a name="sf-move-up"></a>Move up</td><td>Moves the selected step up, so it is applied earlier.</td></tr>
-    <tr id="sf-move-down"><td><a name="sf-move-down"></a>Move down</td><td>Moves the selected step down, so it is applied later.</td></tr>
+    <tr id="sf-move-up"><td><a name="sf-move-up"></a>Move Up</td><td>Moves the selected step up, so it is applied earlier.</td></tr>
+    <tr id="sf-move-down"><td><a name="sf-move-down"></a>Move Down</td><td>Moves the selected step down, so it is applied later.</td></tr>
+    <tr id="sf-reset-step"><td><a name="sf-reset-step"></a>Reset</td><td>Gives the selected filter step the default values of its method. The other steps and the standardization stay as they are. Does not touch the signal or the peaks, and nothing is saved until Save.</td></tr>
 </table>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Input</th><th>Unit</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
-    <tr id="sf-method"><td><a name="sf-method"></a>Method (Selected Step)</td><td></td><td>Butterworth</td><td>see <a href="../user_guide/preprocessing.html#filter">Filter steps</a></td><td>Filter method of the selected step. Inputs the method does not use are disabled, and their values are not stored in the configuration.</td></tr>
+    <tr id="sf-method"><td><a name="sf-method"></a>Method (selected filter step)</td><td></td><td>Butterworth</td><td>see <a href="../user_guide/preprocessing.html#filter">Filter steps</a></td><td>Filter method of the selected step. Inputs the method does not use are hidden, and their values are not stored in the configuration.</td></tr>
     <tr id="sf-lower-cutoff"><td><a name="sf-lower-cutoff"></a>Lower cutoff</td><td>Hz</td><td>0.5</td><td>0 to 100000</td><td>Frequencies below it are removed (high-pass part). 0 means no lower cutoff. Butterworth, Bessel, FIR.</td></tr>
     <tr id="sf-upper-cutoff"><td><a name="sf-upper-cutoff"></a>Upper cutoff</td><td>Hz</td><td>8.0</td><td>0 to 100000</td><td>Frequencies above it are removed (low-pass part). 0 means no upper cutoff. Butterworth, Bessel, FIR.</td></tr>
     <tr id="sf-order"><td><a name="sf-order"></a>Order</td><td></td><td>3</td><td>1 to 10</td><td>Filter order; higher orders cut off more sharply but can ring. For Savitzky-Golay the polynomial degree. Butterworth, Bessel, SavGol.</td></tr>
     <tr id="sf-window-size"><td><a name="sf-window-size"></a>Window Size</td><td>samples</td><td>100</td><td>5 to 1000000</td><td>Window length of the FIR filter (number of taps) and of Savitzky-Golay smoothing. The minimum value stands for the neurokit2 default, about a third of a second of samples. FIR, SavGol.</td></tr>
     <tr id="sf-powerline"><td><a name="sf-powerline"></a>Powerline</td><td>Hz</td><td>50.0</td><td>0 to 100000</td><td>Mains frequency to remove: 50 Hz in Europe, 60 Hz in North America. Powerline only.</td></tr>
-    <tr id="std-method"><td><a name="std-method"></a>Method (Standardization Parameters)</td><td></td><td>none</td><td>ZScore, ZScoreRobust</td><td>Rescales the filtered signal to zero centre and unit spread. Applied after the last filter step.</td></tr>
+    <tr id="std-method"><td><a name="std-method"></a>Method (Standardization)</td><td></td><td>none</td><td>ZScore, ZScoreRobust</td><td>Rescales the filtered signal to zero centre and unit spread. Applied after the last filter step.</td></tr>
     <tr id="std-rolling-window"><td><a name="std-rolling-window"></a>Rolling Window</td><td></td><td>off</td><td></td><td>Compute mean and standard deviation inside a moving window instead of over the whole section. Removes slow drift. ZScore only.</td></tr>
     <tr id="std-window-size"><td><a name="std-window-size"></a>Window Size (standardization)</td><td>samples</td><td>100</td><td>5 to 999999</td><td>Length of the moving window for rolling standardization. Should span several beats.</td></tr>
 </table>
 
-<h3 id="peak-detection"><a name="peak-detection"></a>Peak detection tab</h3>
+<h3 id="peak-detection"><a name="peak-detection"></a>Steps tab: Peak detection</h3>
 
-<p>The detection steps of the configuration. <b>Detection Steps</b> lists the steps in the order they run;
-<b>Selected Step</b> holds the inputs of the step that is selected in the list. The first step is the peak detector.
-Every step below it is a refinement that removes or merges peaks of the step above it. How the steps work together:
+<p>The detection steps of the configuration. The list shows the steps in the order they run. The inputs below the
+buttons belong to the step that is selected in the list. The first step is the peak detector. Every step below it
+is a refinement that removes or merges peaks of the step above it. How the steps work together:
 <a href="../user_guide/peak_detection.html#steps">Detection steps</a>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="peak-steps"><td><a name="peak-steps"></a>Detection Steps (list)</td><td>One line per detection step. The first step is the detector, which finds the candidate peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above it left, from top to bottom. Find Peaks in Selection (Ctrl+F) runs the same steps on the selected stretch of the signal only.</td></tr>
+    <tr id="peak-steps"><td><a name="peak-steps"></a>Detection step list</td><td>One line per detection step. The first step is the detector, which finds the candidate peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above it left, from top to bottom. Find Peaks in Selection (Ctrl+F) runs the same steps on the selected stretch of the signal only.</td></tr>
     <tr id="peak-add-step"><td><a name="peak-add-step"></a>Add</td><td>Adds an amplitude threshold with the default values below the selected step and selects it. Another refinement is chosen with Method. The direction of the new step is that of the detector: Down after LocalMinima, Up otherwise.</td></tr>
     <tr id="peak-remove-step"><td><a name="peak-remove-step"></a>Remove</td><td>Removes the selected refinement step. Disabled for the detector: a configuration always has one, and another one is chosen with Method.</td></tr>
     <tr id="peak-move-up"><td><a name="peak-move-up"></a>Move Up</td><td>Moves the selected refinement step up, so it runs earlier. The detector stays first.</td></tr>
     <tr id="peak-move-down"><td><a name="peak-move-down"></a>Move Down</td><td>Moves the selected refinement step down, so it runs later.</td></tr>
+    <tr id="peak-reset-step"><td><a name="peak-reset-step"></a>Reset</td><td>Gives the selected detection step the default values of its method. For the local-extrema radius and the merge distance that is half the sampling rate once a file is loaded. The other steps stay as they are. Does not touch the signal or the peaks, and nothing is saved until Save.</td></tr>
 </table>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Input</th><th>Unit</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
-    <tr id="peak-method"><td><a name="peak-method"></a>Method (Selected Step)</td><td></td><td>PPG_Elgendi (detector); AmplitudeThreshold (new refinement)</td><td>first step: see <a href="../user_guide/peak_detection.html#methods">Detectors</a>; other steps: AmplitudeThreshold, SlopeGate, MergeClosePeaks</td><td>Method of the selected step. The inputs below change with the selection. Choosing another method resets the step to the defaults of that method. Choosing LocalMaxima or LocalMinima as the detector of a list without refinements adds a MergeClosePeaks step below it.</td></tr>
+    <tr id="peak-method"><td><a name="peak-method"></a>Method (selected detection step)</td><td></td><td>PPG_Elgendi (detector); AmplitudeThreshold (new refinement)</td><td>first step: see <a href="../user_guide/peak_detection.html#methods">Detectors</a>; other steps: AmplitudeThreshold, SlopeGate, MergeClosePeaks</td><td>Method of the selected step. The inputs below change with the selection. Choosing another method resets the step to the defaults of that method. Choosing LocalMaxima or LocalMinima as the detector of a list without refinements adds a MergeClosePeaks step below it.</td></tr>
     <tr><th colspan="5">PPG_Elgendi</th></tr>
     <tr id="peak-ppg-elgendi-peakwindow"><td><a name="peak-ppg-elgendi-peakwindow"></a>Peak Window</td><td>s</td><td>0.111</td><td>0.05 to 5</td><td>Length of the moving average that smooths the squared signal to bring out systolic peaks. About the duration of one systolic peak.</td></tr>
     <tr id="peak-ppg-elgendi-beatwindow"><td><a name="peak-ppg-elgendi-beatwindow"></a>Beat Window</td><td>s</td><td>0.667</td><td>0.1 to 5</td><td>Length of the moving average that follows whole beats. About one heartbeat; forms the threshold the peak average has to exceed.</td></tr>
@@ -175,23 +195,42 @@ switches its mark off.</p>
     <tr id="db-neighbourhood"><td><a name="db-neighbourhood"></a>Neighbourhood</td><td>s</td><td>1800</td><td>60 to 86400</td><td>How far to either side the windows reach whose median peak count a window is compared with for the elevated rate mark. Windows slower than 5 peaks per minute are left out of the median; a window with fewer than 10 such neighbours is never marked.</td></tr>
 </table>
 
-<p>Like the rate settings, the check belongs to the configuration and is stored per section. <b>Run</b> gives it to
-the active section together with everything else. <b>Check Double Beats</b> in the dock gives it to the active
-section without touching its signal or peaks. A locked section keeps the marks its result was computed with.</p>
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Button</th><th>What it does</th></tr>
+    <tr id="db-restore-defaults"><td><a name="db-restore-defaults"></a>Restore Defaults</td><td>Restores the default window lengths and thresholds of the double beat check. Whether the check is switched on stays. Does not touch the signal or the peaks, and nothing is saved until Save.</td></tr>
+</table>
 
-<h3 id="rate-calculation"><a name="rate-calculation"></a>Rate calculation tab</h3>
+<p>Like the rate settings, the check belongs to the configuration and is stored per section. <b>Run</b> gives it to
+the active section together with everything else. <b>Check Double Beats</b> in the command bar gives it to the
+active section without touching its signal or peaks. A locked section keeps the marks its result was computed
+with.</p>
+
+<h3 id="rate-calculation"><a name="rate-calculation"></a>Rate tab</h3>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Input</th><th>Unit</th><th>Default</th><th>Range</th><th>Meaning</th></tr>
-    <tr id="rate-method"><td><a name="rate-method"></a>Rate Computation Method</td><td></td><td>RollingWindow</td><td>RollingWindow, Instantaneous</td><td>How the rate is derived from the peaks: one value per window of the inputs below, or one value per sample interpolated from the time between consecutive peaks. The inputs below are disabled for Instantaneous.</td></tr>
-    <tr id="rate-handle-incomplete"><td><a name="rate-handle-incomplete"></a>Incomplete window handling method</td><td></td><td>Drop</td><td>Drop, Approximate, RepeatLast</td><td>What to do with windows at the end of a section that are shorter than the window length: leave them out, scale their peak count up to a full window, or repeat the rate of the last complete window.</td></tr>
+    <tr id="rate-method"><td><a name="rate-method"></a>Rate method</td><td></td><td>RollingWindow</td><td>RollingWindow, Instantaneous</td><td>How the rate is derived from the peaks: one value per window of the inputs below, or one value per sample interpolated from the time between consecutive peaks. The inputs below are disabled for Instantaneous.</td></tr>
+    <tr id="rate-handle-incomplete"><td><a name="rate-handle-incomplete"></a>Incomplete windows</td><td></td><td>Drop</td><td>Drop, Approximate, RepeatLast</td><td>What to do with windows at the end of a section that are shorter than the window length: leave them out, scale their peak count up to a full window, or repeat the rate of the last complete window.</td></tr>
     <tr id="rate-every"><td><a name="rate-every"></a>New window every</td><td>s</td><td>10</td><td>1 to 600</td><td>Time between the starts of consecutive rate windows. Sets how many rate rows a section produces.</td></tr>
     <tr id="rate-period"><td><a name="rate-period"></a>Window Length</td><td>s</td><td>60</td><td>1 to 10000</td><td>Length of each rate window. The peaks inside are counted and scaled to beats per minute. Longer windows give a smoother rate.</td></tr>
 </table>
 
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Button</th><th>What it does</th></tr>
+    <tr id="rate-restore-defaults"><td><a name="rate-restore-defaults"></a>Restore Defaults</td><td>Restores the default rate settings: the method, the handling of incomplete windows and both window inputs. Does not touch the rate of any section, and nothing is saved until Save.</td></tr>
+</table>
+
 <p>Rate settings belong to the configuration and are stored per section. <b>Run</b> gives them to the active section
-together with everything else. <b>Update Rate</b> in the dock gives them to the active section without touching its
-signal or peaks. A locked section keeps the settings its result was computed with.</p>
+together with everything else. <b>Update Rate</b> in the command bar gives them to the active section without
+touching its signal or peaks. A locked section keeps the settings its result was computed with.</p>
+
+<h3 id="info"><a name="info"></a>Info tab</h3>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr id="config-name"><td><a name="config-name"></a>Name</td><td>Name shown in the configuration dropdown. Must not be empty and must be unique. Changing it and pressing Save renames the configuration. Read-only for a template: a changed template is saved under a new name that you are asked for (proposal: <i>template name</i> (custom)).</td></tr>
+    <tr id="config-description"><td><a name="config-description"></a>Description</td><td>Free text shown in the tooltip of the configuration, e.g. the species, sensor or recording setup it was tuned for. Read-only for a template.</td></tr>
+</table>
 
 </body>
 </html>

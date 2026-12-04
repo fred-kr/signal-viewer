@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>280</width>
+    <width>340</width>
     <height>76</height>
    </rect>
   </property>
@@ -62,13 +62,13 @@
       </widget>
      </item>
      <item>
-      <widget class="QToolButton" name="btn_edit_configuration">
+      <widget class="QToolButton" name="btn_save_configuration">
        <property name="text">
-        <string>Edit</string>
+        <string>Save</string>
        </property>
        <property name="icon">
-        <iconset theme="EditSettings" resource="../resources.qrc">
-         <normaloff>:/icons/EditSettings.svg</normaloff>:/icons/EditSettings.svg</iconset>
+        <iconset theme="Save" resource="../resources.qrc">
+         <normaloff>:/icons/Save.svg</normaloff>:/icons/Save.svg</iconset>
        </property>
       </widget>
      </item>
@@ -87,19 +87,6 @@
       </widget>
      </item>
     </layout>
-   </item>
-   <item>
-    <spacer name="verticalSpacer">
-     <property name="orientation">
-      <enum>Qt::Orientation::Vertical</enum>
-     </property>
-     <property name="sizeHint" stdset="0">
-      <size>
-       <width>20</width>
-       <height>40</height>
-      </size>
-     </property>
-    </spacer>
    </item>
   </layout>
  </widget>

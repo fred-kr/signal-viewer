@@ -16,8 +16,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel,
-    QSizePolicy, QSpacerItem, QToolButton, QVBoxLayout,
-    QWidget)
+    QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from pyside_widgets import CommandBar
 from . import rc_resources
@@ -26,7 +25,7 @@ class Ui_processingInputs(object):
     def setupUi(self, processingInputs):
         if not processingInputs.objectName():
             processingInputs.setObjectName(u"processingInputs")
-        processingInputs.resize(280, 76)
+        processingInputs.resize(340, 76)
         self.verticalLayout = QVBoxLayout(processingInputs)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.cb_processing = CommandBar(processingInputs)
@@ -61,18 +60,18 @@ class Ui_processingInputs(object):
 
         self.horizontalLayout.addWidget(self.combo_configuration)
 
-        self.btn_edit_configuration = QToolButton(processingInputs)
-        self.btn_edit_configuration.setObjectName(u"btn_edit_configuration")
+        self.btn_save_configuration = QToolButton(processingInputs)
+        self.btn_save_configuration.setObjectName(u"btn_save_configuration")
         icon = QIcon()
-        iconThemeName = u"EditSettings"
+        iconThemeName = u"Save"
         if QIcon.hasThemeIcon(iconThemeName):
             icon = QIcon.fromTheme(iconThemeName)
         else:
-            icon.addFile(u":/icons/EditSettings.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon.addFile(u":/icons/Save.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.btn_edit_configuration.setIcon(icon)
+        self.btn_save_configuration.setIcon(icon)
 
-        self.horizontalLayout.addWidget(self.btn_edit_configuration)
+        self.horizontalLayout.addWidget(self.btn_save_configuration)
 
         self.btn_manage_configurations = QToolButton(processingInputs)
         self.btn_manage_configurations.setObjectName(u"btn_manage_configurations")
@@ -91,10 +90,6 @@ class Ui_processingInputs(object):
 
         self.verticalLayout.addLayout(self.horizontalLayout)
 
-        self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-
-        self.verticalLayout.addItem(self.verticalSpacer)
-
 
         self.retranslateUi(processingInputs)
 
@@ -104,7 +99,7 @@ class Ui_processingInputs(object):
     def retranslateUi(self, processingInputs):
         processingInputs.setWindowTitle(QCoreApplication.translate("processingInputs", u"Form", None))
         self.label_configuration.setText(QCoreApplication.translate("processingInputs", u"Configuration", None))
-        self.btn_edit_configuration.setText(QCoreApplication.translate("processingInputs", u"Edit", None))
+        self.btn_save_configuration.setText(QCoreApplication.translate("processingInputs", u"Save", None))
         self.btn_manage_configurations.setText(QCoreApplication.translate("processingInputs", u"More", None))
     # retranslateUi
 

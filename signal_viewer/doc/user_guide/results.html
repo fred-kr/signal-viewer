@@ -17,9 +17,8 @@ as a plot and as tables, and the export writes the results of every locked secti
 
 <h2 id="rate"><a name="rate"></a>Rate calculation</h2>
 
-<p>The rate is derived from the peaks in one of two ways. The <b>Rate Computation Method</b> is part of the
-<a href="configurations.html">configuration</a> and is set on the <b>Rate calculation</b> tab of the configuration
-editor:</p>
+<p>The rate is derived from the peaks in one of two ways. The <b>Rate method</b> is part of the
+<a href="configurations.html">configuration</a> and is set on the <b>Rate</b> tab of the Parameter Inputs dock:</p>
 <ul>
     <li><b>Rolling window</b> (default): a window of fixed length moves along the section in fixed steps; the peaks in
         each window are counted and scaled to beats per minute. One rate value per window.</li>
@@ -32,19 +31,19 @@ editor:</p>
     <li><b>Window Length</b>: the length of each window in seconds (default 60 s). Longer windows give a smoother rate.</li>
     <li><b>New window every</b>: the step between window starts in seconds (default 10 s). It determines how many
         rate rows a section produces.</li>
-    <li><b>Incomplete window handling</b>: what to do with the windows at the end of the section that are shorter
+    <li><b>Incomplete windows</b>: what to do with the windows at the end of the section that are shorter
         than the window length. <i>Drop</i> leaves them out, <i>Approximate</i> scales their peak count up to a full
         window, <i>RepeatLast</i> repeats the rate of the last complete window.</li>
 </ul>
 <p>Every section has its own rate settings. <b>Run</b> gives the section the rate settings of the configuration,
 together with the processing and the detection. <b>Update Rate</b> in the dock gives the active section the rate
-settings of the selected configuration and recomputes its rate, without touching the signal, the peaks or the
+settings the Rate tab shows, saved or not, and recomputes its rate, without touching the signal, the peaks or the
 manual edits (the lower plot on the Graph page shows the new rate). Use it to try another window on a section whose
 peaks are already corrected:</p>
 <ol>
-    <li>Open the selected configuration with the edit button, change the inputs on the <b>Rate calculation</b> tab
-        and press <b>OK</b>.</li>
-    <li>Press <b>Update Rate</b> in the dock.</li>
+    <li>Change the inputs on the <b>Rate</b> tab of the dock.</li>
+    <li>Press <b>Update Rate</b> in the command bar of the dock.</li>
+    <li>Press <b>Save</b> to keep the settings in the configuration.</li>
 </ol>
 <p>Locked sections keep the rate settings and the result they were locked with; unlock a section to change them.</p>
 

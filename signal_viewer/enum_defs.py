@@ -136,7 +136,7 @@ class FilterMethod(DocumentedStrEnum):
     Filters of `neurokit2.signal_filter`, selectable as a filter step of a processing configuration.
 
     Which inputs a method uses is stated in `sv_data.processing_config.FILTER_METHOD_USES`; the descriptions below
-    name the same inputs so the dialog and the user guide agree.
+    name the same inputs so the tooltips and the user guide agree.
     """
 
     Butterworth = (
@@ -219,7 +219,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
 
     The two local-extrema methods work on any signal; 'PPG_Elgendi' is for photoplethysmograms; the rest are ECG
     R-peak detectors from neurokit2 (and XQRS from the WFDB package). Methods without a parameter page in the
-    parameters dialog run with their published defaults.
+    configuration editor run with their published defaults.
     """
 
     LocalMaxima = (

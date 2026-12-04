@@ -1,7 +1,7 @@
 """
 Tests that need the whole application (`SVApp` with its main window, off-screen): the warning in front of manual peak
 edits on a section that was processed with a configuration, and projects (open, save, the question about unsaved
-work, the exports of the File menu).
+work, the exports of the File menu), and the section dropdown and section commands of the toolbar.
 
 Background work runs through `SyncRunner`, so a Run has finished when the call returns. Everything that would block
 is replaced: log messages at warning level and above are collected in `App.messages` instead of being shown, the
@@ -10,10 +10,9 @@ prompts answer from fields of `App` and record that they were asked.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
-
-import json
 from typing import Literal
 
 import attrs
@@ -338,12 +337,12 @@ def test_save_as_then_save_then_open(app: App, tmp_path: Path, recording: Path) 
     assert [sv_app.gui.combo_box_channel.itemText(i) for i in range(3)] == ["time", "ppg", "temperature"]
     section = app.section
     assert section.section_id.as_num() == 1 and not section.is_locked
-    assert sv_app.gui.dock_sections.list_view.currentIndex().row() == 1
+    assert sv_app.gui.combo_box_section.currentIndex() == 1
     assert section.peaks_local.to_list() == sorted([*peaks, 7]) and section.manual_peak_edits.added == [3, 7]
     assert section.applied_config is not None and section.applied_config.name == "Sine"
     assert section.rate_data.height == result.height
     assert sv_app.data.active_section_model.df.height == N
-    assert sv_app.gui.dock_parameters.isEnabled() and sv_app.gui.dock_sections.isEnabled()
+    assert sv_app.gui.dock_parameters.isEnabled() and sv_app.gui.combo_box_section.isEnabled()
     assert project.as_posix() in sv_app.recent_data_files.get_recent_files()
 
 
@@ -535,3 +534,102 @@ def test_the_file_menu_holds_the_project_and_export_actions(app: App) -> None:
         "Raw Data of Active Channel...",
     ]
     assert gui.action_save_project.shortcut().toString() == "Ctrl+S"
+
+
+# --- The section dropdown and the section commands of the toolbar ------------------------------------------------------
+
+
+def choose_section(app: App, row: int) -> None:
+    """What the section dropdown does when the user picks the entry at `row`."""
+    combo = app.sv_app.gui.combo_box_section
+    combo.setCurrentIndex(row)
+    combo.activated.emit(row)
+
+
+def test_the_dropdown_lists_the_sections_and_shows_the_active_one(app: App) -> None:
+    combo = app.sv_app.gui.combo_box_section
+    names = [section.section_id.pretty_name() for section in app.sv_app.data.sections.all_sections]
+
+    assert [combo.itemText(row) for row in range(combo.count())] == names and len(names) == 2
+    assert combo.isEnabled()
+    assert combo.currentIndex() == 1, "the fixture made its section active behind the window's back"
+
+
+def test_choosing_an_entry_makes_that_section_active(app: App) -> None:
+    sv_app = app.sv_app
+
+    choose_section(app, 0)
+    assert app.section is sv_app.data.get_base_section()
+    assert not sv_app.gui.dock_parameters.isEnabled(), "the base section cannot be processed"
+
+    choose_section(app, 1)
+    assert app.section.section_id.as_num() == 1 and sv_app.gui.dock_parameters.isEnabled()
+
+
+def test_the_dropdown_follows_region_clicks_new_and_removed_sections(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    sv_app = app.sv_app
+    combo = sv_app.gui.combo_box_section
+    base = sv_app.data.get_base_section()
+
+    sv_app.plot.sig_section_clicked.emit(base)
+    assert app.section is base and combo.currentIndex() == 0
+
+    sv_app.gui.ui.action_create_new_section.setChecked(True)
+    monkeypatch.setattr(sv_app.plot, "get_region_bounds", lambda: (100, 899))
+    assert sv_app.plot.region_selector is not None
+    sv_app.plot.region_selector.setVisible(True)
+    sv_app.gui.ui.action_confirm_section.trigger()
+    assert combo.count() == 3 and combo.currentIndex() == 2
+    assert app.section.section_id.as_num() == 2
+
+    sv_app.gui.ui.action_remove_section.trigger()
+    assert combo.count() == 2 and combo.currentIndex() == 0
+    assert app.section is base, "Remove Section deleted the active section, not another one"
+
+
+def test_show_section_summary_shows_the_active_section(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    shown: list[str] = []
+    monkeypatch.setattr(app.sv_app.gui, "show_section_summary_box", lambda summary: shown.append(summary["name"]))
+
+    app.sv_app.gui.action_show_section_summary.trigger()
+
+    assert shown == [app.section.get_summary()["name"]]
+
+
+def test_confirm_and_cancel_are_shown_only_while_a_section_is_being_selected(app: App) -> None:
+    sv_app = app.sv_app
+    confirm, cancel = sv_app.gui.ui.action_confirm_section, sv_app.gui.ui.action_cancel_section
+    assert not confirm.isVisible() and not cancel.isVisible()
+
+    choose_section(app, 0)
+    sv_app.gui.ui.action_create_new_section.setChecked(True)
+    assert confirm.isVisible() and cancel.isVisible()
+
+    cancel.trigger()
+    assert not confirm.isVisible() and not cancel.isVisible()
+    assert not sv_app.gui.ui.action_create_new_section.isChecked()
+    assert sv_app.data.sections.rowCount() == 2, "nothing was created"
+
+
+def test_the_section_commands_need_the_graph_page_and_the_dropdown_does_not(app: App) -> None:
+    gui = app.sv_app.gui
+    assert gui.ui.tab_widget_main.currentWidget() is gui.ui.tab_edit and gui.tb_sections.isEnabled()
+
+    gui.switch_to(gui.ui.tab_export)
+    assert not gui.tb_sections.isEnabled() and gui.combo_box_section.isEnabled()
+    choose_section(app, 0)
+    assert app.section is app.sv_app.data.get_base_section(), "sections can be switched on the Results page"
+
+    gui.switch_to(gui.ui.tab_edit)
+    assert gui.tb_sections.isEnabled()
+
+
+def test_closing_the_file_empties_and_disables_the_section_controls(app: App) -> None:
+    gui = app.sv_app.gui
+
+    app.sv_app.close_file()
+
+    assert gui.combo_box_section.count() == 0 and not gui.combo_box_section.isEnabled()
+    assert not gui.tb_sections.isEnabled()
+    gui.combo_box_section.activated.emit(0)  # nothing to activate
+    assert not app.sv_app.data.has_data

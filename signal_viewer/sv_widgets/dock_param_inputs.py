@@ -1,12 +1,14 @@
 """
-The "Parameter Inputs" dock: a command bar, the configuration dropdown and the way into the configuration editor.
+The "Parameter Inputs" dock: a command bar, the configuration dropdown and, below it, the configuration editor.
 
 `ParameterInputs` owns the widgets compiled from `generated/param_inputs_new.ui`, the user's configuration library
-(`ConfigStore`) and one `ParameterDialog`, the editor. It is the only object that changes the library: it saves what
-the editor returns, duplicates, deletes, imports and exports, and reloads the dropdown after each change. Button
-presses become one signal per action carrying everything the action needs (`sig_run` the selected
-`ProcessingConfig`, `sig_update_rate` its `RateSettings`, `sig_update_double_beats` its `DoubleBeatSettings`), which
-`SVApp` forwards to the `DataController`. The widget never touches data itself.
+(`ConfigStore`) and one `ConfigEditor`, which shows the selected configuration and takes the edits. What the editor
+shows is a working copy: Run, Update Rate, Check Double Beats and Find Peaks in Selection use it as it is, and
+nothing reaches the library until Save. `ParameterInputs` is the only object that changes the library: it saves,
+duplicates, deletes, imports and exports, and reloads the dropdown after each change. Button presses become one
+signal per action carrying everything the action needs (`sig_run` a `ProcessingConfig`, `sig_update_rate` its
+`RateSettings`, `sig_update_double_beats` its `DoubleBeatSettings`), which `SVApp` forwards to the
+`DataController`. The widget never touches data itself.
 
 Help texts of every input live in `signal_viewer.help_texts` and are applied at the end of `_setup_widgets`.
 """
@@ -31,13 +33,19 @@ from signal_viewer.sv_data.processing_config import (
     slugify,
 )
 from signal_viewer.sv_data.project_file import PROJECT_SUFFIX, read_project_configurations
-from signal_viewer.sv_widgets.dlg_param_inputs import ParameterDialog
+from signal_viewer.sv_widgets.config_editor import ConfigEditor
 from signal_viewer.type_defs import PeakDetectionRequest
 
 IMPORT_FILE_FILTER = f"Configurations and projects (*.json *{PROJECT_SUFFIX});;All files (*)"
 EXPORT_FILE_FILTER = "Configuration (*.json)"
 CUSTOM_NAME_SUFFIX = " (custom)"
 """Appended to a template's name to propose a name for the configuration a changed template is saved as."""
+COPY_NAME_SUFFIX = " (copy)"
+"""Appended to a configuration's name to propose a name for Save As."""
+MODIFIED_NAME_SUFFIX = " (modified)"
+"""Appended to the name of a configuration that is applied with unsaved changes to its steps or settings."""
+MODIFIED_MARK = " *"
+"""Appended to the dropdown entry of a configuration that has unsaved changes."""
 
 
 def format_issues(issues: tuple[Issue, ...] | list[Issue]) -> str:
@@ -49,15 +57,21 @@ def format_issues(issues: tuple[Issue, ...] | list[Issue]) -> str:
 class ParameterInputs(QtWidgets.QWidget):
     """
     The widget inside `InputsDock`: Run, Update Rate, Clear Peaks, Reset Signal and Check Double Beats above the
-    configuration dropdown.
+    configuration dropdown, and below it the editor (`ConfigEditor`) with the steps and settings of the selected
+    configuration.
 
-    The dropdown lists the built-in templates (lock icon) and below them the user's configurations. Run applies the
-    selected one as a whole. The edit button opens it in the editor; the button next to it holds the library actions
-    (duplicate, delete, import, export).
+    The dropdown lists the built-in templates (lock icon) and below them the user's configurations. The editor
+    shows a working copy of the selected one. Run and the other commands apply the working copy, saved or not
+    (`config_to_apply`); a working copy whose steps or settings differ from the stored configuration is applied
+    under the name "<name> (modified)" and a new id, so a section never claims a configuration it was not
+    processed with.
 
-    Saving from the editor follows three rules (`_save_dialog_config`): a user configuration is overwritten, an
-    unchanged template is left alone, and a changed template is saved as a new configuration under a name the user is
-    asked for.
+    Save stores the working copy (`save_configuration`): a user configuration is overwritten, a changed template
+    is saved as a new configuration under a name the user is asked for. The button next to it holds Save As,
+    Revert and the library actions (duplicate, delete, import, export), which act on the stored configuration.
+
+    Unsaved changes survive choosing another configuration: they are kept as a draft per configuration and come
+    back when it is selected again. An entry with unsaved changes ends in " *". Drafts live in memory only.
 
     `store` is the configuration library; the default is the one in the application data directory.
     """
@@ -77,9 +91,22 @@ class ParameterInputs(QtWidgets.QWidget):
         self.store = store if store is not None else ConfigStore()
         self.store.log_load_issues()
 
-        # A child, so it is disabled together with the dock and found by `findChildren` (help text tests).
-        self.dialog = ParameterDialog(self)
-        self.dialog.sig_commit_requested.connect(self._on_commit_requested)
+        # Inside a scroll area, so the dock still fits a small window. A descendant of this widget either way: it
+        # is disabled together with the dock and found by `findChildren` (help text tests).
+        self.editor = ConfigEditor(self)
+        self.scroll_editor = QtWidgets.QScrollArea(self)
+        self.scroll_editor.setObjectName("scroll_editor")
+        self.scroll_editor.setWidgetResizable(True)
+        self.scroll_editor.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.scroll_editor.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_editor.setWidget(self.editor)
+        self.ui.verticalLayout.addWidget(self.scroll_editor, 1)
+        self.editor.sig_edited.connect(self._refresh_modified_state)
+
+        # Unsaved working copies of configurations other than the one the editor shows, by configuration id.
+        self._drafts: dict[str, ProcessingConfig] = {}
+        # Id of the configuration the editor shows, `None` before the first one is loaded.
+        self._shown_id: str | None = None
 
         self._configuration_tooltip = ""
         self._setup_actions()
@@ -89,6 +116,7 @@ class ParameterInputs(QtWidgets.QWidget):
         # The tooltips of these actions come from `help_texts.HELP_TEXTS`, keyed by attribute name.
         icon = QtGui.QIcon.fromTheme
         self.action_run = QtGui.QAction(icon("Play"), "Run", self)
+        self.action_run.setShortcut(QtGui.QKeySequence("Ctrl+Return"))
         self.action_run.triggered.connect(self.run)
 
         self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update Rate", self)
@@ -114,6 +142,12 @@ class ParameterInputs(QtWidgets.QWidget):
             ]
         )
 
+        self.action_save_configuration_as = QtGui.QAction(icon("SaveEdit"), "Save As...", self)
+        self.action_save_configuration_as.triggered.connect(lambda: self.save_configuration_as())
+
+        self.action_revert_configuration = QtGui.QAction(icon("ArrowReset"), "Revert", self)
+        self.action_revert_configuration.triggered.connect(self.revert_configuration)
+
         self.action_duplicate_configuration = QtGui.QAction(icon("Copy"), "Duplicate", self)
         self.action_duplicate_configuration.triggered.connect(self.duplicate_configuration)
 
@@ -128,19 +162,25 @@ class ParameterInputs(QtWidgets.QWidget):
 
         menu = QtWidgets.QMenu(self.ui.btn_manage_configurations)
         menu.setToolTipsVisible(True)
+        menu.addActions([self.action_save_configuration_as, self.action_revert_configuration])
+        menu.addSeparator()
         menu.addActions([self.action_duplicate_configuration, self.action_delete_configuration])
         menu.addSeparator()
         menu.addActions([self.action_import_configuration, self.action_export_configuration])
         self.ui.btn_manage_configurations.setMenu(menu)
 
     def _setup_widgets(self) -> None:
-        self.ui.btn_edit_configuration.clicked.connect(self.edit_configuration)
+        self.ui.btn_save_configuration.clicked.connect(lambda: self.save_configuration())
         self.ui.combo_configuration.currentIndexChanged.connect(self._on_configuration_changed)
 
-        # Before the dropdown is filled: the help texts read the ranges and defaults the dialog set, and filling the
+        # Before the dropdown is filled: the help texts read the ranges and defaults the editor set, and filling the
         # dropdown appends the summary of the selected configuration to the tooltip set here.
         self.refresh_help_texts()
         self._reload_configurations(select=Config.internal.last_configuration_id)
+
+        # A scroll area does not pass on the width its content needs, and the horizontal scroll bar is off.
+        scroll_bar_width = self.scroll_editor.verticalScrollBar().sizeHint().width()
+        self.scroll_editor.setMinimumWidth(self.editor.minimumSizeHint().width() + scroll_bar_width)
 
     def refresh_help_texts(self) -> None:
         """Re-applies tooltips and What's This texts. Call after a `defaultValue` property was changed."""
@@ -153,7 +193,7 @@ class ParameterInputs(QtWidgets.QWidget):
         Makes `samples` the default of the local-extrema radius inputs and the merge distance and updates their
         tooltips.
         """
-        self.dialog.set_default_search_radius(samples)
+        self.editor.set_default_search_radius(samples)
         self.refresh_help_texts()  # the tooltips quote the default
 
     # --- The dropdown ------------------------------------------------------------------------------------------------
@@ -163,7 +203,7 @@ class ParameterInputs(QtWidgets.QWidget):
         Fills the dropdown from the store: templates, a separator, the user's configurations.
 
         Selects the configuration with id `select`, else keeps the current selection, else falls back to the first
-        template.
+        template. The editor follows the selection (`_on_configuration_changed`).
         """
         combo = self.ui.combo_configuration
         wanted = select or combo.currentData()
@@ -196,21 +236,88 @@ class ParameterInputs(QtWidgets.QWidget):
 
     @QtCore.Slot(int)
     def _on_configuration_changed(self, index: int) -> None:
+        """
+        Another configuration was selected, or the dropdown was filled again: shows the selected configuration in
+        the editor. Unsaved changes to the one shown before are kept as its draft; a draft of the selected one comes
+        back. The editor is left alone while the selection stays the same.
+        """
         config = self.current_config()
+        previous = self._shown_id
+        if previous != config.id:
+            if previous is not None and self.store.get(previous) is not None and self.editor.is_modified():
+                self._drafts[previous] = self.editor.get_config()
+            draft = self._drafts.pop(config.id, None)
+            if draft is None:
+                self.editor.set_config(config)
+            else:
+                self.editor.load_draft(config, draft)
+            self._shown_id = config.id
+
         if Config.internal.last_configuration_id != config.id:
             Config.internal.last_configuration_id = config.id
         self.action_delete_configuration.setEnabled(not config.is_template)
+        self._refresh_modified_state()
+
+    @QtCore.Slot()
+    def _refresh_modified_state(self) -> None:
+        """Enables Save and Revert while there are unsaved changes and marks the entries that have some."""
+        modified = self.editor.is_modified()
+        self.ui.btn_save_configuration.setEnabled(modified)
+        self.action_revert_configuration.setEnabled(modified)
+
+        combo = self.ui.combo_configuration
+        for row in range(combo.count()):
+            config_id = combo.itemData(row)
+            config = self.store.get(config_id) if isinstance(config_id, str) else None
+            if config is None:
+                continue  # the separator
+            unsaved = config_id in self._drafts or (modified and config_id == self._shown_id)
+            text = config.name + (MODIFIED_MARK if unsaved else "")
+            if combo.itemText(row) != text:
+                combo.setItemText(row, text)
         self._refresh_configuration_tooltip()
 
     def _refresh_configuration_tooltip(self) -> None:
-        summary = f"<p><b>Selected:</b> {self._describe(self.current_config())}</p>"
+        note = "Unsaved changes. " if self.has_unsaved_changes() else ""
+        summary = f"<p><b>Selected:</b> {note}{self._describe(self.working_config())}</p>"
         self.ui.combo_configuration.setToolTip(self._configuration_tooltip + summary)
 
     def current_config(self) -> ProcessingConfig:
-        """The configuration selected in the dropdown."""
+        """The configuration selected in the dropdown, as it is stored in the library."""
         config_id = self.ui.combo_configuration.currentData()
         config = self.store.get(config_id) if isinstance(config_id, str) else None
         return config if config is not None else self.store.templates[0]
+
+    def working_config(self) -> ProcessingConfig:
+        """The selected configuration with the unsaved changes the editor shows."""
+        return self.editor.get_config() if self.editor.is_modified() else self.current_config()
+
+    def has_unsaved_changes(self) -> bool:
+        """Whether the editor shows changes to the selected configuration that are not saved."""
+        return self.editor.is_modified()
+
+    def config_to_apply(self) -> ProcessingConfig:
+        """
+        What Run applies: the selected configuration as stored, or, when its steps or settings were changed in the
+        editor and not saved, the changed state as a configuration of its own.
+
+        That configuration gets a new id and the name "<name> (modified)", which is what the section records. A
+        changed name or description alone does not make it one.
+        """
+        base = self.current_config()
+        if not self.editor.is_recipe_modified():
+            return base
+        edited = self.editor.get_config()
+        return attrs.evolve(
+            base.derive(f"{base.name}{MODIFIED_NAME_SUFFIX}"),
+            # A template's description says what the template does, which no longer holds for the changed state.
+            description="" if base.is_template else edited.description,
+            filters=edited.filters,
+            standardization=edited.standardization,
+            detection=edited.detection,
+            rate=edited.rate,
+            double_beat_check=edited.double_beat_check,
+        )
 
     def select_configuration(self, config_id: str) -> bool:
         """Selects the configuration with `config_id` in the dropdown. Returns whether the library holds it."""
@@ -234,67 +341,63 @@ class ParameterInputs(QtWidgets.QWidget):
 
     @QtCore.Slot()
     def run(self) -> None:
-        """ "Run": emits the selected configuration."""
-        self.sig_run.emit(self.current_config())
+        """
+        "Run" (Ctrl+Return): emits what the editor shows (`config_to_apply`). Nothing is saved. Does nothing while
+        the dock is disabled, which the shortcut would otherwise get around.
+        """
+        if self.isEnabled():
+            self.sig_run.emit(self.config_to_apply())
 
     @QtCore.Slot()
     def update_rate(self) -> None:
-        """ "Update Rate": emits the rate settings of the selected configuration."""
-        self.sig_update_rate.emit(self.current_config().rate)
+        """ "Update Rate": emits the rate settings the editor shows."""
+        self.sig_update_rate.emit(self.config_to_apply().rate)
 
     @QtCore.Slot()
     def update_double_beats(self) -> None:
-        """ "Check Double Beats": emits the double beat check of the selected configuration, `None` when it has none."""
-        self.sig_update_double_beats.emit(self.current_config().double_beat_check)
+        """ "Check Double Beats": emits the double beat check the editor shows, `None` when it is switched off."""
+        self.sig_update_double_beats.emit(self.config_to_apply().double_beat_check)
 
     def get_peak_detection_request(self) -> PeakDetectionRequest:
-        """The detection steps of the selected configuration (used by Find Peaks in Selection)."""
-        return self.current_config().detection
+        """The detection steps the editor shows (used by Find Peaks in Selection)."""
+        return self.config_to_apply().detection
 
-    # --- Editing -----------------------------------------------------------------------------------------------------
+    # --- Saving and reverting ----------------------------------------------------------------------------------------
 
-    @QtCore.Slot()
-    def edit_configuration(self) -> None:
-        """The edit button: opens the selected configuration in the editor."""
-        self.dialog.open_config(self.current_config())
-
-    @QtCore.Slot(bool)
-    def _on_commit_requested(self, run: bool) -> None:
-        """OK (`run=False`) or Run (`run=True`) in the editor: save, then close the editor or run and keep it open."""
-        saved = self._save_dialog_config()
-        if saved is None:
-            return  # nothing was saved and the editor stays open with the user's edits
-        self._reload_configurations(select=saved.id)
-        if run:
-            # The saved state is the new baseline of the editor, so Cancel only takes back what is edited after it.
-            self.dialog.set_config(saved)
-            self.sig_run.emit(saved)
-        else:
-            self.dialog.close_committed()
-
-    def _save_dialog_config(self) -> ProcessingConfig | None:
+    def save_configuration(self) -> ProcessingConfig | None:
         """
-        Stores what the editor shows and returns the stored configuration, or `None` when nothing could be stored.
+        "Save": stores what the editor shows and returns the stored configuration, or `None` when nothing was stored.
 
-        - Nothing was changed: nothing is written and the configuration the editor was opened with is returned.
+        - Nothing was changed: nothing is written and the selected configuration is returned.
         - A user configuration: overwritten under its id.
-        - A template: the user is asked for a name and a new configuration with that name is created; the template
-          itself never changes. Cancelling the prompt returns `None`.
+        - A template: the user is asked for a name and a new configuration with that name is created and selected;
+          the template itself never changes. Cancelling the prompt returns `None`.
 
-        An empty or taken name is reported in a message box and returns `None`.
+        An empty or taken name is reported in a message box and returns `None`. The edits stay in the editor then.
         """
-        base = self.dialog.base_config
-        if not self.dialog.is_modified():
-            return base
-        edited = self.dialog.get_config()
-        if base.is_template:
-            name = self._ask_new_name(self.store.unique_name(f"{base.name}{CUSTOM_NAME_SUFFIX}"))
+        if not self.editor.is_modified():
+            return self.current_config()
+        return self._store_edits(as_new=self.current_config().is_template)
+
+    def save_configuration_as(self) -> ProcessingConfig | None:
+        """
+        "Save As": stores what the editor shows as a new configuration under a name the user is asked for and
+        selects it. The configuration it started from keeps its stored state. Returns `None` when nothing was stored.
+        """
+        return self._store_edits(as_new=True)
+
+    def _store_edits(self, *, as_new: bool) -> ProcessingConfig | None:
+        base = self.current_config()
+        edited = self.editor.get_config()
+        if as_new:
+            suffix = CUSTOM_NAME_SUFFIX if base.is_template else COPY_NAME_SUFFIX
+            name = self._ask_new_name(self.store.unique_name(f"{base.name}{suffix}"))
             if name is None:
                 return None
-            # The template's description says what the template does, which no longer holds for the changed copy.
             edited = attrs.evolve(
                 base.derive(name),
-                description="",
+                # A template's description says what the template does, which no longer holds for the changed copy.
+                description="" if base.is_template else edited.description,
                 filters=edited.filters,
                 standardization=edited.standardization,
                 detection=edited.detection,
@@ -302,16 +405,31 @@ class ParameterInputs(QtWidgets.QWidget):
                 double_beat_check=edited.double_beat_check,
             )
         try:
-            return self.store.save(edited)
+            saved = self.store.save(edited)
         except (ValueError, OSError) as e:
             self._show_message("Save Configuration", f"The configuration was not saved.\n\n{e}")
             return None
+        # The saved state is the new baseline of the editor. Set before the dropdown is filled again, so that the
+        # edits are not taken for a draft of the configuration they started from.
+        self.editor.set_config(saved)
+        self._shown_id = saved.id
+        self._reload_configurations(select=saved.id)
+        return saved
+
+    @QtCore.Slot()
+    def revert_configuration(self) -> None:
+        """ "Revert": drops the unsaved changes and shows the selected configuration as it is stored."""
+        self.editor.set_config(self.current_config())
+        self._refresh_modified_state()
 
     # --- Library actions ---------------------------------------------------------------------------------------------
 
     @QtCore.Slot()
     def duplicate_configuration(self) -> None:
-        """Stores a copy of the selected configuration (template or not) and selects it."""
+        """
+        Stores a copy of the selected configuration (template or not) as it is in the library and selects it.
+        Unsaved changes stay with the configuration they were made to.
+        """
         try:
             copy = self.store.duplicate(self.current_config().id)
         except OSError as e:
@@ -332,6 +450,7 @@ class ParameterInputs(QtWidgets.QWidget):
         ):
             return
         self.store.delete(config.id)
+        self._drafts.pop(config.id, None)
         self._reload_configurations(select=config.based_on or DEFAULT_CONFIG_ID)
 
     def import_configuration(self, path: Path | str | None = None) -> list[ProcessingConfig]:
@@ -383,7 +502,10 @@ class ParameterInputs(QtWidgets.QWidget):
         return [(path.name, self.store.read_file(path))]
 
     def export_configuration(self, path: Path | str | None = None) -> Path | None:
-        """Writes the selected configuration to `path` (asked for when `None`). Returns the path written."""
+        """
+        Writes the selected configuration, as it is stored in the library, to `path` (asked for when `None`).
+        Returns the path written.
+        """
         config = self.current_config()
         if path is None:
             path = self._ask_export_path(f"{slugify(config.name)}.json")
@@ -403,10 +525,7 @@ class ParameterInputs(QtWidgets.QWidget):
 
     def _ask_new_name(self, proposal: str) -> str | None:
         name, accepted = QtWidgets.QInputDialog.getText(
-            self.dialog,
-            "Save as New Configuration",
-            "Templates cannot be changed. Name of the new configuration:",
-            text=proposal,
+            self, "Save as New Configuration", "Name of the new configuration:", text=proposal
         )
         name = name.strip()
         return name if accepted and name else None
@@ -428,8 +547,7 @@ class ParameterInputs(QtWidgets.QWidget):
         return answer == buttons.Yes
 
     def _show_message(self, title: str, text: str) -> None:
-        parent = self.dialog if self.dialog.isVisible() else self
-        QtWidgets.QMessageBox.warning(parent, title, text)
+        QtWidgets.QMessageBox.warning(self, title, text)
 
     def _show_report(self, title: str, text: str, issues: tuple[Issue, ...], *, ask: bool) -> bool:
         """Shows the findings of a compatibility check. With `ask`, returns whether the user chose to go on."""
@@ -449,8 +567,8 @@ class ParameterInputs(QtWidgets.QWidget):
 
 class InputsDock(QtWidgets.QDockWidget):
     """
-    Dock window holding `ParameterInputs`. Shown on the Graph page only; disabled while the active section is
-    locked or is the base section (`SVApp._update_lock_dependent_states`).
+    Dock window holding `ParameterInputs`. Shown on the Graph page only; disabled, editor included, while the
+    active section is locked or is the base section (`SVApp._update_lock_dependent_states`).
     """
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:

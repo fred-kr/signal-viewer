@@ -2,23 +2,41 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sections dock - SignalViewer User Guide</title>
+<title>Section toolbar - SignalViewer User Guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Sections dock</p>
+<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Section toolbar</p>
 
-<h1>Sections dock</h1>
+<h1>Section toolbar</h1>
 
-<p>Lists the sections of the active channel and holds the section commands. Shown on the Graph page; View &gt;
-Sections brings it back when closed. How-to: <a href="../user_guide/sections.html">Working with sections</a>.</p>
+<p>The <b>Section</b> drop-down in the main toolbar lists the sections of the active channel and switches between
+them. The section commands are in the toolbar next to it. The drop-down works on every page once data is loaded;
+the commands are enabled on the Graph page only. How-to:
+<a href="../user_guide/sections.html">Working with sections</a>.</p>
 
-<h2 id="command-bar"><a name="command-bar"></a>Command bar</h2>
+<h2 id="list"><a name="list"></a>Section drop-down</h2>
+
+<ul>
+    <li>The entry shown is the active section: the one the plot, the data table, the Parameter Inputs dock and the
+        Results page show.</li>
+    <li>Each entry shows the section's name, <i>Section 000 (CHANNEL)</i>, and a lock icon: closed for locked
+        sections (and the base section), open for editable ones.</li>
+    <li>Choose an entry to make that section active.</li>
+    <li>Open the list and hover an entry for a summary tooltip: size, sampling rate, bounds, peak count and
+        processing history.</li>
+    <li>The drop-down follows every other change of the active section: a click on a region of the section
+        overview, a new section, a removed section, another channel.</li>
+</ul>
+
+<h2 id="command-bar"><a name="command-bar"></a>Section commands</h2>
+
+<p>Every command acts on the active section.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Action</th><th>Enabled when</th><th>Effect</th></tr>
-    <tr><td>New Section</td><td>The base section is active</td><td>Shows the region selector on the plot and the Confirm / Cancel buttons.</td></tr>
+    <tr><td>New Section</td><td>The base section is active</td><td>Shows the region selector on the plot and the Confirm Section / Cancel Section buttons.</td></tr>
     <tr><td>Lock Section</td><td>An unlocked user section is active</td><td>Computes the final result of the section in the background and locks it. Needs at least three peaks.</td></tr>
     <tr><td>Unlock Section</td><td>A locked user section is active</td><td>Makes the section editable again; its result stays until the next change.</td></tr>
     <tr><td>Remove Section</td><td>An unlocked user section is active</td><td>Deletes the section with its peaks and results. Cannot be undone. Later sections are renumbered.</td></tr>
@@ -26,21 +44,14 @@ Sections brings it back when closed. How-to: <a href="../user_guide/sections.htm
     <tr><td>Section Overview</td><td>The base section is active</td><td>Shows the sections as coloured regions on the plot. Switched on automatically when the base section becomes active.</td></tr>
 </table>
 
-<h2 id="buttons"><a name="buttons"></a>Confirm and Cancel</h2>
+<p>In a window too narrow for all buttons, the ones that do not fit move into a menu behind the arrow button at the
+right end of the toolbar.</p>
 
-<p>Visible only while a new section is being selected. <b>Confirm</b> creates the section from the region selector's
-range and makes it active; <b>Cancel</b> drops the region.</p>
+<h2 id="buttons"><a name="buttons"></a>Confirm Section and Cancel Section</h2>
 
-<h2 id="list"><a name="list"></a>Section list</h2>
-
-<ul>
-    <li><b>Active Section</b> above the list names the section being edited.</li>
-    <li>Each entry shows the section's name, <i>Section 000 (CHANNEL)</i>, and a lock icon: closed for locked
-        sections (and the base section), open for editable ones.</li>
-    <li>Click an entry to make it active. Right-click for a context menu with Remove Section and Show Section
-        Summary.</li>
-    <li>Hover an entry for a summary tooltip: size, sampling rate, bounds, peak count and processing history.</li>
-</ul>
+<p>Shown next to New Section only while a new section is being selected. <b>Confirm Section</b> creates the section
+from the region selector's range, adds it to the drop-down and makes it active; <b>Cancel Section</b> drops the
+region.</p>
 
 </body>
 </html>

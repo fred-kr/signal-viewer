@@ -723,7 +723,7 @@
     <string>Select a range of the base section to turn into a new section</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm in the Sections dock, or Cancel.&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm Section in the toolbar, or Cancel Section.&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
@@ -759,7 +759,7 @@
     <string>Create a new section with the data of the selected region</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Creates the new section from the selected region and adds it to the Sections list.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Creates the new section from the selected region and adds it to the section dropdown and makes it the active section.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

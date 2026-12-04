@@ -149,14 +149,16 @@ class SVApp(QtCore.QObject):
 
         # Section actions
         self.gui.ui.action_create_new_section.toggled.connect(self._on_create_new_section)
-        self.gui.dock_sections.btn_confirm.clicked.connect(self._on_confirm_section)
-        self.gui.dock_sections.btn_cancel.clicked.connect(self._on_cancel_section)
+        self.gui.ui.action_confirm_section.triggered.connect(self._on_confirm_section)
+        self.gui.ui.action_cancel_section.triggered.connect(self._on_cancel_section)
         self.gui.ui.action_show_section_overview.toggled.connect(self.plot.set_regions_visible)
 
         self.gui.ui.action_toggle_auto_scaling.triggered.connect(self.plot.fit_y_axis)
 
-        self.gui.dock_sections.list_view.sig_delete_item.connect(self.delete_section)
-        self.gui.dock_sections.list_view.sig_show_summary.connect(self.show_section_summary)
+        # `activated` fires for a choice made by the user only, not when the code moves the dropdown.
+        self.gui.combo_box_section.activated.connect(self._on_section_combo_activated)
+        self.gui.ui.action_remove_section.triggered.connect(self._on_remove_active_section)
+        self.gui.action_show_section_summary.triggered.connect(self._on_show_active_section_summary)
         self.gui.ui.action_mark_section_done.triggered.connect(self._lock_section)
         self.gui.ui.action_unlock_section.triggered.connect(self._unlock_section)
 
@@ -408,9 +410,7 @@ class SVApp(QtCore.QObject):
 
         self.plot.reset()
         self.plot.bind_section_model(channel.sections)
-        self.gui.dock_sections.list_view.setModel(channel.sections)
-        # A channel remembers its active section; an opened project names one as well.
-        self.gui.dock_sections.list_view.setCurrentIndex(channel.sections.index_of(channel.active_section))
+        self.gui.set_section_model(channel.sections)
         self.result_plot.invalidate()  # its section provider now reads this channel's sections
 
     def _new_data_controller(self) -> None:
@@ -427,7 +427,6 @@ class SVApp(QtCore.QObject):
         self.data.sig_new_metadata.connect(self._bind_metadata)
         self.data.sig_new_data.connect(self._on_sig_new_data)
         self.data.sig_channel_changed.connect(self._on_channel_changed)
-        self.gui.dock_sections.list_view.pressed.connect(self.data.set_active_section)
         self.data.sig_active_section_changed.connect(self._on_active_section_changed)
         self.data.sig_section_changed.connect(self._on_section_changed)
         self.data.sig_section_changed.connect(self._on_data_changed)
@@ -450,7 +449,6 @@ class SVApp(QtCore.QObject):
             (sender.sig_task_started, self.gui.overlay_widget.show_overlay),
             (sender.sig_task_finished, self.gui.overlay_widget.hide_overlay),
             (sender.sig_task_failed, self._on_task_failed),
-            (self.gui.dock_sections.list_view.pressed, sender.set_active_section),
         ]
         safe_multi_disconnect(sender, signal_slot_pairs)
 
@@ -492,7 +490,6 @@ class SVApp(QtCore.QObject):
         # The new section becomes the active one, ready to edit; the base section stays locked.
         new_index = self.data.sections.index(self.data.sections.rowCount() - 1)
         self.data.set_active_section(new_index)
-        self.gui.dock_sections.list_view.setCurrentIndex(new_index)
 
     @QtCore.Slot()
     def _on_cancel_section(self) -> None:
@@ -511,7 +508,6 @@ class SVApp(QtCore.QObject):
         self.data.delete_section(index)  # the plot removes the region from the model's rowsAboutToBeRemoved
         self._set_dirty(True)
         self.result_plot.invalidate()
-        self.gui.dock_sections.list_view.setCurrentIndex(self.data.base_section_index)
         logger.info(f"Deleted {name}")
 
     @QtCore.Slot(QtCore.QModelIndex)
@@ -535,6 +531,9 @@ class SVApp(QtCore.QObject):
         self.gui.ui.action_show_section_overview.setEnabled(is_base_section)
         self.gui.ui.action_show_section_overview.setChecked(is_base_section)
         self.gui.set_active_section_label(section.section_id.pretty_name())
+        # Every way a section becomes active ends here: the dropdown, a click on a region, a new or deleted section,
+        # another channel, an opened project (a channel remembers its active section, a project names one).
+        self.gui.set_current_section(self.data.sections.index_of(section))
         self.gui.ui.table_view_import_data.setModel(self.data.active_section_model)
 
         # A newly active section is a complete change from the viewer's point of view.
@@ -548,7 +547,25 @@ class SVApp(QtCore.QObject):
         if not index.isValid():
             return
         self.data.set_active_section(index)
-        self.gui.dock_sections.list_view.setCurrentIndex(index)
+
+    @QtCore.Slot(int)
+    def _on_section_combo_activated(self, row: int) -> None:
+        """An entry of the section dropdown was chosen: makes that section active."""
+        if row < 0 or not self.data.has_data:
+            return
+        self.data.set_active_section(self.data.sections.index(row))
+
+    @QtCore.Slot()
+    def _on_remove_active_section(self) -> None:
+        """ "Remove Section": deletes the active section."""
+        if self.data.has_data:
+            self.delete_section(self.data.sections.index_of(self.data.active_section))
+
+    @QtCore.Slot()
+    def _on_show_active_section_summary(self) -> None:
+        """ "Show Section Summary": opens the summary of the active section."""
+        if self.data.has_data:
+            self.show_section_summary(self.data.sections.index_of(self.data.active_section))
 
     @QtCore.Slot(dict)
     def update_metadata(self, metadata_dict: MetadataDict) -> None:
@@ -766,7 +783,7 @@ class SVApp(QtCore.QObject):
         self.gui.ui.table_view_import_data.horizontalHeader().setSectionResizeMode(
             QtWidgets.QHeaderView.ResizeMode.Stretch
         )
-        self.gui.dock_sections.setEnabled(True)
+        self.gui.set_sections_enabled(True)
         self._set_metadata_editable(False)
         self.gui.set_project_actions_enabled(self.data.has_data)
         self.gui.dock_parameters.ui.set_default_search_radius(self.data.metadata.sampling_rate // 2)
@@ -789,9 +806,9 @@ class SVApp(QtCore.QObject):
         self.gui.ui.table_view_result_peaks.setModel(None)
         self.gui.ui.table_view_result_rate.setModel(None)
         self._clear_metadata_widgets()
-        self.gui.dock_sections.list_view.setModel(None)
+        self.gui.set_section_model(None)
         self.gui.dock_parameters.setEnabled(False)
-        self.gui.dock_sections.setEnabled(False)
+        self.gui.set_sections_enabled(False)
 
         with contextlib.suppress(Exception):
             self._disconnect_data_controller_signals()

@@ -697,30 +697,25 @@ def inputs(qapp: QtWidgets.QApplication, tmp_path: Path) -> Iterator[ParameterIn
     widget.deleteLater()
 
 
-def test_the_tab_sits_after_peak_detection_and_is_off_for_a_template(inputs: ParameterInputs) -> None:
-    dialog = inputs.dialog
-    tabs = dialog.ui.tab_widget_params
-    assert [tabs.tabText(i) for i in range(tabs.count())] == [
-        "Preprocessing",
-        "Peak detection",
-        "Double beats",
-        "Rate calculation",
-    ]
+def test_the_tab_sits_after_the_steps_and_is_off_for_a_template(inputs: ParameterInputs) -> None:
+    editor = inputs.editor
+    tabs = editor.ui.tab_widget_params
+    assert [tabs.tabText(i) for i in range(tabs.count())] == ["Steps", "Double beats", "Rate", "Info"]
 
-    dialog.set_config(TEMPLATE_PPG_ELGENDI)
-    assert not dialog.ui.db_enabled.isChecked()
-    assert not dialog.ui.db_group.isEnabled()
-    assert dialog.get_config().double_beat_check is None
-    assert not dialog.is_modified()
+    editor.set_config(TEMPLATE_PPG_ELGENDI)
+    assert not editor.ui.db_enabled.isChecked()
+    assert not editor.ui.db_group.isEnabled()
+    assert editor.get_config().double_beat_check is None
+    assert not editor.is_modified()
 
-    dialog.ui.db_enabled.setChecked(True)
-    assert dialog.ui.db_group.isEnabled()
-    assert dialog.get_config().double_beat_check == SETTINGS, "switching the check on starts with the defaults"
-    assert dialog.is_modified()
+    editor.ui.db_enabled.setChecked(True)
+    assert editor.ui.db_group.isEnabled()
+    assert editor.get_config().double_beat_check == SETTINGS, "switching the check on starts with the defaults"
+    assert editor.is_modified()
 
 
 def test_the_editor_shows_and_returns_the_check_of_a_configuration(inputs: ParameterInputs) -> None:
-    dialog = inputs.dialog
+    editor = inputs.editor
     check = DoubleBeatSettings(
         window_length=120.0,
         height_difference=25.0,
@@ -731,24 +726,23 @@ def test_the_editor_shows_and_returns_the_check_of_a_configuration(inputs: Param
     )
     config = spike_config(double_beat_check=check)
 
-    dialog.set_config(config)
+    editor.set_config(config)
 
-    assert dialog.ui.db_enabled.isChecked()
-    assert dialog.ui.db_irregularity.floatValue() == 75.5
-    assert dialog.get_config() == config
-    assert not dialog.is_modified()
+    assert editor.ui.db_enabled.isChecked()
+    assert editor.ui.db_irregularity.floatValue() == 75.5
+    assert editor.get_config() == config
+    assert not editor.is_modified()
 
-    dialog.ui.tab_widget_params.setCurrentWidget(dialog.ui.tab_double_beats)
-    dialog.restore_defaults()
-    assert dialog.ui.db_enabled.isChecked(), "Restore Defaults leaves the check on"
-    assert dialog.get_config().double_beat_check == SETTINGS
+    editor.ui.db_restore_defaults.click()
+    assert editor.ui.db_enabled.isChecked(), "Restore Defaults leaves the check on"
+    assert editor.get_config().double_beat_check == SETTINGS
 
-    dialog.ui.db_enabled.setChecked(False)
-    assert dialog.get_config().double_beat_check is None
+    editor.ui.db_enabled.setChecked(False)
+    assert editor.get_config().double_beat_check is None
 
 
 def test_the_legend_names_the_strips_from_the_top(inputs: ParameterInputs) -> None:
-    legend = inputs.dialog.ui.db_legend.text()
+    legend = inputs.editor.ui.db_legend.text()
     positions = []
     for color, label in reversed(DOUBLE_BEAT_STRIPS.values()):
         entry = f'color:{color.value};">\u25a0</span> {label}'
@@ -760,6 +754,7 @@ def test_the_legend_names_the_strips_from_the_top(inputs: ParameterInputs) -> No
 def test_check_double_beats_emits_the_check_of_the_selected_configuration(inputs: ParameterInputs) -> None:
     received: list[DoubleBeatSettings | None] = []
     inputs.sig_update_double_beats.connect(received.append)
+    assert inputs.select_configuration(TEMPLATE_PPG_ELGENDI.id)
 
     inputs.action_update_double_beats.trigger()
     assert received == [None], "a template has no check: the marks are removed"
@@ -774,14 +769,15 @@ def test_a_changed_template_keeps_the_check_when_saved_as_a_copy(
     inputs: ParameterInputs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(inputs, "_ask_new_name", lambda proposal: "With check")
-    inputs.dialog.set_config(TEMPLATE_PPG_ELGENDI)
-    inputs.dialog.ui.db_enabled.setChecked(True)
+    assert inputs.select_configuration(TEMPLATE_PPG_ELGENDI.id)
+    inputs.editor.ui.db_enabled.setChecked(True)
 
-    saved = inputs._save_dialog_config()
+    saved = inputs.save_configuration()
 
     assert saved is not None and saved.name == "With check"
     assert saved.double_beat_check == SETTINGS
     assert inputs.store.get(saved.id) == saved
+    assert inputs.current_config() == saved, "the new configuration is selected"
 
 
 # --- application -----------------------------------------------------------------------------------------------------

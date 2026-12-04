@@ -12,8 +12,8 @@
 <h1>Graph page</h1>
 
 <p>The editing page. It shows the active section and is where sections are created, the signal is processed and
-peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> and
-<a href="dock_parameters.html">Parameter Inputs</a> docks appear with it. How-to:
+peaks are detected and corrected. The <a href="dock_parameters.html">Parameter Inputs</a> dock appears with it,
+and the <a href="dock_sections.html">section commands</a> of the toolbar are enabled. How-to:
 <a href="../user_guide/sections.html">Working with sections</a>,
 <a href="../user_guide/peak_detection.html">Detecting and editing peaks</a>.</p>
 
@@ -22,7 +22,7 @@ peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Element</th><th>Content</th></tr>
     <tr><td>Signal plot (top)</td><td>The processed signal of the active section (blue line) and its peaks (yellow dots; red cross when hovered). While a section is being created, the grey region selector. With Section Overview on, the sections of the base section as coloured regions.</td></tr>
-    <tr><td>Lower plot</td><td>The rate in beats per minute computed from the current peaks with the <a href="dock_parameters.html#rate-calculation">Rate calculation</a> settings. Right-click it, <b>Lower plot</b>, to show the <i>Peak spacing</i> instead: the seconds since the previous peak, one dot at the later peak of each pair. Its axis ends 25 % above the 99th percentile of the spacing, and the legend counts the dots above it. Empty until a section has peaks. Shares the time axis with the signal plot. The choice is remembered (also in Settings &gt; Plot).</td></tr>
+    <tr><td>Lower plot</td><td>The rate in beats per minute computed from the current peaks with the settings of the <a href="dock_parameters.html#rate-calculation">Rate tab</a>. Right-click it, <b>Lower plot</b>, to show the <i>Peak spacing</i> instead: the seconds since the previous peak, one dot at the later peak of each pair. Its axis ends 25 % above the 99th percentile of the spacing, and the legend counts the dots above it. Empty until a section has peaks. Shares the time axis with the signal plot. The choice is remembered (also in Settings &gt; Plot).</td></tr>
     <tr><td>Time axis (top edge)</td><td>Right-click a plot, <b>Time axis</b>, to choose what it shows. <i>Time of day</i> (the default; needs a date-time column in the file): <code>HH:MM:SS.mmm</code> close up, <code>HH:MM</code>, and only the full hour (<code>06</code>, <code>18</code>) zoomed out, with the visible dates in the label. <i>Elapsed since file start</i>: <code>30 h</code>, <code>30:15</code> and <code>30:15:02.250</code>. <i>Original (since section start)</i>: days as <code>d</code>, <code>HH:MM</code>, <code>HH:MM:SS</code> or seconds, without a label. The choice applies to both plots and the result plot and is remembered (also in Settings &gt; Plot). A file without a date-time column shows the elapsed time in place of the time of day.</td></tr>
     <tr><td>Marker bands</td><td>The ranges marked with Ctrl+M, shaded red behind the curves of both plots.</td></tr>
     <tr><td>Double beat strips</td><td>Four thin strips along the bottom of both plots, shown for a section with a <a href="../user_guide/peak_detection.html#double-beats">double beat check</a>. From the top: elevated rate (grey), irregular spacing (pink), spacing pattern (green), height steps (orange). A strip is filled where its mark is set. The tooltip of a strip names its mark.</td></tr>
@@ -39,7 +39,8 @@ peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> 
     <tr><td>Click on the signal curve</td><td>Add a peak at the nearest extreme within the click radius (unlocked user sections only).</td></tr>
     <tr><td>Click on a peak dot</td><td>Remove that peak.</td></tr>
     <tr><td>Ctrl+left-drag, middle-drag</td><td>Draw a selection rectangle.</td></tr>
-    <tr><td>Ctrl+F</td><td>Detect peaks inside the rectangle with the selected method and add them.</td></tr>
+    <tr><td>Ctrl+Return</td><td>Run: apply the configuration shown in the Parameter Inputs dock to the active section (unlocked user sections only).</td></tr>
+    <tr><td>Ctrl+F</td><td>Detect peaks inside the rectangle with the detection steps shown in the Parameter Inputs dock and add them.</td></tr>
     <tr><td>Ctrl+D</td><td>Remove every peak inside the rectangle.</td></tr>
     <tr><td>Ctrl+M</td><td>Mark the time span of the rectangle (unlocked user sections only).</td></tr>
     <tr><td>Ctrl+Shift+M</td><td>Remove the markers inside the rectangle.</td></tr>
@@ -51,11 +52,14 @@ peaks are detected and corrected. The <a href="dock_sections.html">Sections</a> 
 <p>The click tolerances are settings: <i>Line click width</i> (how far from the curve a click still counts) and
 <i>Click radius</i> (how far around the click the extreme is searched). See <a href="settings.html">Settings</a>.</p>
 
-<h2 id="toolbar"><a name="toolbar"></a>Channel switcher</h2>
+<h2 id="toolbar"><a name="toolbar"></a>Channel and section drop-downs</h2>
 
 <p>The <b>Channel</b> drop-down in the main toolbar lists every numeric column of the file. Selecting one shows that
 channel with its own sections; the first switch reads the channel from the file. Sections of the other channels are
 kept. See <a href="../user_guide/sections.html#channels">Channels</a>.</p>
+
+<p>The <b>Section</b> drop-down next to it lists the sections of that channel and switches the active one. See
+<a href="dock_sections.html#list">Section drop-down</a>.</p>
 
 </body>
 </html>

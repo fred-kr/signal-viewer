@@ -25,6 +25,7 @@
                 <section title="Configurations" ref="user_guide/configurations.html">
                     <section title="Templates" ref="user_guide/configurations.html#templates"/>
                     <section title="Make your own configuration" ref="user_guide/configurations.html#create"/>
+                    <section title="Unsaved changes" ref="user_guide/configurations.html#unsaved"/>
                     <section title="Edit, rename, delete" ref="user_guide/configurations.html#edit"/>
                     <section title="Export and import" ref="user_guide/configurations.html#export"/>
                     <section title="Compatibility report" ref="user_guide/configurations.html#report"/>
@@ -65,7 +66,7 @@
                 <section title="Graph page" ref="reference/page_graph.html"/>
                 <section title="Results page" ref="reference/page_results.html"/>
                 <section title="Parameter Inputs dock" ref="reference/dock_parameters.html"/>
-                <section title="Sections dock" ref="reference/dock_sections.html"/>
+                <section title="Section toolbar" ref="reference/dock_sections.html"/>
                 <section title="Status Log dock" ref="reference/dock_log.html"/>
                 <section title="File Metadata dialog" ref="reference/dialog_metadata.html"/>
                 <section title="Settings" ref="reference/settings.html"/>
@@ -103,6 +104,9 @@
             <keyword name="Template" ref="user_guide/configurations.html#templates"/>
             <keyword name="Import configuration" ref="user_guide/configurations.html#import"/>
             <keyword name="Export configuration" ref="user_guide/configurations.html#export"/>
+            <keyword name="Save configuration" ref="user_guide/configurations.html#create"/>
+            <keyword name="Modified configuration" ref="user_guide/configurations.html#unsaved"/>
+            <keyword name="Revert configuration" ref="user_guide/configurations.html#unsaved"/>
             <keyword name="Compatibility check" ref="reference/configuration_file.html#check"/>
             <keyword name="Configuration file" ref="reference/configuration_file.html"/>
             <keyword name="Filter steps" ref="user_guide/preprocessing.html#steps"/>
@@ -179,7 +183,8 @@
             <keyword name="Toolbars" ref="reference/main_window.html#toolbars"/>
             <keyword name="What's This" ref="reference/main_window.html#help"/>
             <keyword name="Parameter Inputs" ref="reference/dock_parameters.html"/>
-            <keyword name="Sections dock" ref="reference/dock_sections.html"/>
+            <keyword name="Section toolbar" ref="reference/dock_sections.html"/>
+            <keyword name="Section drop-down" ref="reference/dock_sections.html#list"/>
             <keyword name="Status log" ref="reference/dock_log.html"/>
             <keyword name="Error messages" ref="reference/dock_log.html"/>
             <keyword name="Settings" ref="reference/settings.html"/>
