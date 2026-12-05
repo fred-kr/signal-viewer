@@ -19,8 +19,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFormLayout, QGridLayout
     QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QListView, QListWidget, QListWidgetItem, QPushButton,
     QSizePolicy, QSpacerItem, QStackedWidget, QTabWidget,
-    QTextBrowser, QTextEdit, QToolButton, QVBoxLayout,
-    QWidget)
+    QToolButton, QVBoxLayout, QWidget)
 
 from pyside_widgets import (CollapsibleWidget, DecimalSpinBox, EnumComboBox)
 from . import rc_resources
@@ -29,7 +28,7 @@ class Ui_configEditor(object):
     def setupUi(self, configEditor):
         if not configEditor.objectName():
             configEditor.setObjectName(u"configEditor")
-        configEditor.resize(351, 1072)
+        configEditor.resize(390, 1156)
         self.verticalLayout_editor = QVBoxLayout(configEditor)
         self.verticalLayout_editor.setObjectName(u"verticalLayout_editor")
         self.verticalLayout_editor.setContentsMargins(0, 0, 0, 0)
@@ -41,6 +40,11 @@ class Ui_configEditor(object):
         self.verticalLayout_tab_steps = QVBoxLayout(self.tab_steps)
         self.verticalLayout_tab_steps.setObjectName(u"verticalLayout_tab_steps")
         self.verticalLayout_tab_steps.setContentsMargins(6, 6, 6, 6)
+        self.label_8 = QLabel(self.tab_steps)
+        self.label_8.setObjectName(u"label_8")
+
+        self.verticalLayout_tab_steps.addWidget(self.label_8)
+
         self.sf_steps = QListWidget(self.tab_steps)
         self.sf_steps.setObjectName(u"sf_steps")
         self.sf_steps.setMinimumSize(QSize(0, 100))
@@ -132,12 +136,12 @@ class Ui_configEditor(object):
         self.content_2.setObjectName(u"content_2")
         self.verticalLayout = QVBoxLayout(self.content_2)
         self.verticalLayout.setObjectName(u"verticalLayout")
-        self.verticalLayout.setContentsMargins(0, 0, 0, 0)
-        self.sf_groupBox = QWidget(self.content_2)
+        self.verticalLayout.setContentsMargins(-1, 0, -1, 0)
+        self.sf_groupBox = QGroupBox(self.content_2)
         self.sf_groupBox.setObjectName(u"sf_groupBox")
+        self.sf_groupBox.setFlat(True)
         self.formLayout_2 = QFormLayout(self.sf_groupBox)
         self.formLayout_2.setObjectName(u"formLayout_2")
-        self.formLayout_2.setContentsMargins(0, 0, 0, 0)
         self.label = QLabel(self.sf_groupBox)
         self.label.setObjectName(u"label")
 
@@ -206,26 +210,24 @@ class Ui_configEditor(object):
 
         self.verticalLayout.addWidget(self.sf_groupBox)
 
-        self.std_collapsibleWidget = CollapsibleWidget(self.content_2)
-        self.std_collapsibleWidget.setObjectName(u"std_collapsibleWidget")
-        self.std_collapsibleWidget.setProperty(u"expanded", True)
-        self.content = QWidget(self.std_collapsibleWidget)
-        self.content.setObjectName(u"content")
-        self.formLayout_3 = QFormLayout(self.content)
+        self.std_groupBox = QGroupBox(self.content_2)
+        self.std_groupBox.setObjectName(u"std_groupBox")
+        self.std_groupBox.setFlat(True)
+        self.formLayout_3 = QFormLayout(self.std_groupBox)
         self.formLayout_3.setObjectName(u"formLayout_3")
-        self.label_2 = QLabel(self.content)
+        self.label_2 = QLabel(self.std_groupBox)
         self.label_2.setObjectName(u"label_2")
 
         self.formLayout_3.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_2)
 
-        self.std_method = EnumComboBox(self.content)
+        self.std_method = EnumComboBox(self.std_groupBox)
         self.std_method.setObjectName(u"std_method")
         sizePolicy.setHeightForWidth(self.std_method.sizePolicy().hasHeightForWidth())
         self.std_method.setSizePolicy(sizePolicy)
 
         self.formLayout_3.setWidget(0, QFormLayout.ItemRole.FieldRole, self.std_method)
 
-        self.label_10 = QLabel(self.content)
+        self.label_10 = QLabel(self.std_groupBox)
         self.label_10.setObjectName(u"label_10")
         sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         sizePolicy1.setHorizontalStretch(0)
@@ -236,13 +238,13 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_10)
 
-        self.std_rolling_window = QCheckBox(self.content)
+        self.std_rolling_window = QCheckBox(self.std_groupBox)
         self.std_rolling_window.setObjectName(u"std_rolling_window")
         self.std_rolling_window.setMinimumSize(QSize(0, 24))
 
         self.formLayout_3.setWidget(1, QFormLayout.ItemRole.FieldRole, self.std_rolling_window)
 
-        self.label_9 = QLabel(self.content)
+        self.label_9 = QLabel(self.std_groupBox)
         self.label_9.setObjectName(u"label_9")
         sizePolicy1.setHeightForWidth(self.label_9.sizePolicy().hasHeightForWidth())
         self.label_9.setSizePolicy(sizePolicy1)
@@ -250,7 +252,7 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_9)
 
-        self.std_window_size = DecimalSpinBox(self.content)
+        self.std_window_size = DecimalSpinBox(self.std_groupBox)
         self.std_window_size.setObjectName(u"std_window_size")
         self.std_window_size.setEnabled(False)
         sizePolicy.setHeightForWidth(self.std_window_size.sizePolicy().hasHeightForWidth())
@@ -258,13 +260,17 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(2, QFormLayout.ItemRole.FieldRole, self.std_window_size)
 
-        self.std_collapsibleWidget.set_content_widget(self.content)
 
-        self.verticalLayout.addWidget(self.std_collapsibleWidget)
+        self.verticalLayout.addWidget(self.std_groupBox)
 
         self.sf_steps_collapsible.set_content_widget(self.content_2)
 
         self.verticalLayout_tab_steps.addWidget(self.sf_steps_collapsible)
+
+        self.label_16 = QLabel(self.tab_steps)
+        self.label_16.setObjectName(u"label_16")
+
+        self.verticalLayout_tab_steps.addWidget(self.label_16)
 
         self.peak_steps = QListWidget(self.tab_steps)
         self.peak_steps.setObjectName(u"peak_steps")
@@ -322,12 +328,12 @@ class Ui_configEditor(object):
         self.content_3.setObjectName(u"content_3")
         self.verticalLayout_4 = QVBoxLayout(self.content_3)
         self.verticalLayout_4.setObjectName(u"verticalLayout_4")
-        self.verticalLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_4.setContentsMargins(-1, 0, -1, 0)
         self.groupBox_2 = QWidget(self.content_3)
         self.groupBox_2.setObjectName(u"groupBox_2")
         self.verticalLayout_3 = QVBoxLayout(self.groupBox_2)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
-        self.verticalLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_3.setContentsMargins(0, -1, 0, -1)
         self.horizontalLayout_peak_method = QHBoxLayout()
         self.horizontalLayout_peak_method.setObjectName(u"horizontalLayout_peak_method")
         self.detectionMethodLabel = QLabel(self.groupBox_2)
@@ -354,7 +360,6 @@ class Ui_configEditor(object):
         self.page_peak_ppg_elgendi.setObjectName(u"page_peak_ppg_elgendi")
         self.formLayout = QFormLayout(self.page_peak_ppg_elgendi)
         self.formLayout.setObjectName(u"formLayout")
-        self.formLayout.setContentsMargins(0, 0, 0, 0)
         self.label_11 = QLabel(self.page_peak_ppg_elgendi)
         self.label_11.setObjectName(u"label_11")
 
@@ -400,7 +405,6 @@ class Ui_configEditor(object):
         self.page_peak_localmax.setObjectName(u"page_peak_localmax")
         self.formLayout_5 = QFormLayout(self.page_peak_localmax)
         self.formLayout_5.setObjectName(u"formLayout_5")
-        self.formLayout_5.setContentsMargins(0, 0, 0, 0)
         self.label_15 = QLabel(self.page_peak_localmax)
         self.label_15.setObjectName(u"label_15")
 
@@ -411,18 +415,11 @@ class Ui_configEditor(object):
 
         self.formLayout_5.setWidget(0, QFormLayout.ItemRole.FieldRole, self.peak_localmax_radius)
 
-        self.textBrowser = QTextBrowser(self.page_peak_localmax)
-        self.textBrowser.setObjectName(u"textBrowser")
-        self.textBrowser.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
-
-        self.formLayout_5.setWidget(1, QFormLayout.ItemRole.SpanningRole, self.textBrowser)
-
         self.stacked_widget_peak.addWidget(self.page_peak_localmax)
         self.page_peak_localmin = QWidget()
         self.page_peak_localmin.setObjectName(u"page_peak_localmin")
         self.formLayout_6 = QFormLayout(self.page_peak_localmin)
         self.formLayout_6.setObjectName(u"formLayout_6")
-        self.formLayout_6.setContentsMargins(0, 0, 0, 0)
         self.label_17 = QLabel(self.page_peak_localmin)
         self.label_17.setObjectName(u"label_17")
 
@@ -433,17 +430,11 @@ class Ui_configEditor(object):
 
         self.formLayout_6.setWidget(0, QFormLayout.ItemRole.FieldRole, self.peak_localmin_radius)
 
-        self.textBrowser_2 = QTextBrowser(self.page_peak_localmin)
-        self.textBrowser_2.setObjectName(u"textBrowser_2")
-
-        self.formLayout_6.setWidget(1, QFormLayout.ItemRole.SpanningRole, self.textBrowser_2)
-
         self.stacked_widget_peak.addWidget(self.page_peak_localmin)
         self.page_peak_xqrs = QWidget()
         self.page_peak_xqrs.setObjectName(u"page_peak_xqrs")
         self.formLayout_7 = QFormLayout(self.page_peak_xqrs)
         self.formLayout_7.setObjectName(u"formLayout_7")
-        self.formLayout_7.setContentsMargins(0, 0, 0, 0)
         self.label_21 = QLabel(self.page_peak_xqrs)
         self.label_21.setObjectName(u"label_21")
 
@@ -479,7 +470,6 @@ class Ui_configEditor(object):
         self.page_peak_ecg_nk.setObjectName(u"page_peak_ecg_nk")
         self.formLayout_8 = QFormLayout(self.page_peak_ecg_nk)
         self.formLayout_8.setObjectName(u"formLayout_8")
-        self.formLayout_8.setContentsMargins(0, 0, 0, 0)
         self.label_24 = QLabel(self.page_peak_ecg_nk)
         self.label_24.setObjectName(u"label_24")
 
@@ -538,7 +528,6 @@ class Ui_configEditor(object):
         self.page_peak_ecg_gamboa.setObjectName(u"page_peak_ecg_gamboa")
         self.formLayout_9 = QFormLayout(self.page_peak_ecg_gamboa)
         self.formLayout_9.setObjectName(u"formLayout_9")
-        self.formLayout_9.setContentsMargins(0, 0, 0, 0)
         self.label_28 = QLabel(self.page_peak_ecg_gamboa)
         self.label_28.setObjectName(u"label_28")
 
@@ -554,7 +543,6 @@ class Ui_configEditor(object):
         self.page_peak_ecg_emrich.setObjectName(u"page_peak_ecg_emrich")
         self.formLayout_10 = QFormLayout(self.page_peak_ecg_emrich)
         self.formLayout_10.setObjectName(u"formLayout_10")
-        self.formLayout_10.setContentsMargins(0, 0, 0, 0)
         self.label_30 = QLabel(self.page_peak_ecg_emrich)
         self.label_30.setObjectName(u"label_30")
 
@@ -585,7 +573,6 @@ class Ui_configEditor(object):
         self.page_peak_ecg_promac.setObjectName(u"page_peak_ecg_promac")
         self.formLayout_11 = QFormLayout(self.page_peak_ecg_promac)
         self.formLayout_11.setObjectName(u"formLayout_11")
-        self.formLayout_11.setContentsMargins(0, 0, 0, 0)
         self.label_31 = QLabel(self.page_peak_ecg_promac)
         self.label_31.setObjectName(u"label_31")
 
@@ -611,7 +598,6 @@ class Ui_configEditor(object):
         self.page_peak_threshold.setObjectName(u"page_peak_threshold")
         self.formLayout_peak_threshold = QFormLayout(self.page_peak_threshold)
         self.formLayout_peak_threshold.setObjectName(u"formLayout_peak_threshold")
-        self.formLayout_peak_threshold.setContentsMargins(0, 0, 0, 0)
         self.label_peak_threshold_direction = QLabel(self.page_peak_threshold)
         self.label_peak_threshold_direction.setObjectName(u"label_peak_threshold_direction")
 
@@ -677,7 +663,6 @@ class Ui_configEditor(object):
         self.page_peak_slope.setObjectName(u"page_peak_slope")
         self.formLayout_peak_slope = QFormLayout(self.page_peak_slope)
         self.formLayout_peak_slope.setObjectName(u"formLayout_peak_slope")
-        self.formLayout_peak_slope.setContentsMargins(0, 0, 0, 0)
         self.label_peak_slope_direction = QLabel(self.page_peak_slope)
         self.label_peak_slope_direction.setObjectName(u"label_peak_slope_direction")
 
@@ -773,7 +758,6 @@ class Ui_configEditor(object):
         self.page_peak_merge.setObjectName(u"page_peak_merge")
         self.formLayout_peak_merge = QFormLayout(self.page_peak_merge)
         self.formLayout_peak_merge.setObjectName(u"formLayout_peak_merge")
-        self.formLayout_peak_merge.setContentsMargins(0, 0, 0, 0)
         self.label_peak_merge_min_distance = QLabel(self.page_peak_merge)
         self.label_peak_merge_min_distance.setObjectName(u"label_peak_merge_min_distance")
 
@@ -789,7 +773,6 @@ class Ui_configEditor(object):
         self.page_peak_no_params.setObjectName(u"page_peak_no_params")
         self.verticalLayout_2 = QVBoxLayout(self.page_peak_no_params)
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
-        self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
         self.label_32 = QLabel(self.page_peak_no_params)
         self.label_32.setObjectName(u"label_32")
         self.label_32.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -1042,61 +1025,39 @@ class Ui_configEditor(object):
 
     def retranslateUi(self, configEditor):
         configEditor.setWindowTitle(QCoreApplication.translate("configEditor", u"Configuration", None))
+        self.label_8.setText(QCoreApplication.translate("configEditor", u"<html><head/><body><p><span style=\" font-weight:700;\">Preprocessing steps</span></p></body></html>", None))
         self.sf_add_step.setText(QCoreApplication.translate("configEditor", u"Add", None))
         self.sf_remove_step.setText(QCoreApplication.translate("configEditor", u"Remove", None))
         self.sf_move_up.setText(QCoreApplication.translate("configEditor", u"Move Up", None))
         self.sf_move_down.setText(QCoreApplication.translate("configEditor", u"Move Down", None))
         self.sf_reset_step.setText(QCoreApplication.translate("configEditor", u"Reset", None))
-        self.sf_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Preprocessing", None))
+        self.sf_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Preprocessing parameters", None))
+        self.sf_groupBox.setTitle(QCoreApplication.translate("configEditor", u"Filtering ", None))
         self.label.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_3.setText(QCoreApplication.translate("configEditor", u"Lower cutoff", None))
         self.label_4.setText(QCoreApplication.translate("configEditor", u"Upper cutoff", None))
         self.label_5.setText(QCoreApplication.translate("configEditor", u"Order", None))
         self.label_6.setText(QCoreApplication.translate("configEditor", u"Window Size", None))
         self.label_7.setText(QCoreApplication.translate("configEditor", u"Powerline", None))
-        self.std_collapsibleWidget.setProperty(u"title", QCoreApplication.translate("configEditor", u"Standardization", None))
+        self.std_groupBox.setTitle(QCoreApplication.translate("configEditor", u"Standardization ", None))
         self.label_2.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_10.setText(QCoreApplication.translate("configEditor", u"Rolling Window", None))
         self.std_rolling_window.setText("")
         self.label_9.setText(QCoreApplication.translate("configEditor", u"Window Size", None))
+        self.label_16.setText(QCoreApplication.translate("configEditor", u"<html><head/><body><p><span style=\" font-weight:700;\">Peak detection steps</span></p></body></html>", None))
         self.peak_add_step.setText(QCoreApplication.translate("configEditor", u"Add", None))
         self.peak_remove_step.setText(QCoreApplication.translate("configEditor", u"Remove", None))
         self.peak_move_up.setText(QCoreApplication.translate("configEditor", u"Move Up", None))
         self.peak_move_down.setText(QCoreApplication.translate("configEditor", u"Move Down", None))
         self.peak_reset_step.setText(QCoreApplication.translate("configEditor", u"Reset", None))
-        self.peak_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Peak detection", None))
+        self.peak_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Peak detection parameters", None))
         self.detectionMethodLabel.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_11.setText(QCoreApplication.translate("configEditor", u"Peak Window", None))
         self.label_12.setText(QCoreApplication.translate("configEditor", u"Beat Window", None))
         self.label_13.setText(QCoreApplication.translate("configEditor", u"Beat Offset", None))
         self.label_14.setText(QCoreApplication.translate("configEditor", u"Minimum Delay", None))
         self.label_15.setText(QCoreApplication.translate("configEditor", u"Radius", None))
-        self.textBrowser.setMarkdown(QCoreApplication.translate("configEditor", u"Defaults to **half the sampling rate** of the signal. If this doesn't produce\n"
-"good results, try out  different values **between a quarter and triple**  the\n"
-"sampling rate, or **using a different preprocessing pipeline** (sometimes **not\n"
-"preprocessing** actually  produces better peak detection results, so try that  as\n"
-"well)\n"
-"\n"
-"", None))
-        self.textBrowser.setHtml(QCoreApplication.translate("configEditor", u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n"
-"<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\n"
-"p, li { white-space: pre-wrap; }\n"
-"hr { height: 1px; border-width: 0; }\n"
-"li.unchecked::marker { content: \"\\2610\"; }\n"
-"li.checked::marker { content: \"\\2612\"; }\n"
-"</style></head><body style=\" font-family:'Segoe UI'; font-size:9pt; font-weight:400; font-style:normal;\">\n"
-"<p style=\" margin-top:6px; margin-bottom:6px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">Defaults to <span style=\" font-weight:700;\">half the sampling rate</span> of the signal. If this doesn't produce good results, try out  different values <span style=\" font-weight:700;\">between a quarter and triple</span>  the sampling rate, or <span style=\" font-weight:700;\">using a different preprocessing pipeline</span> (sometimes <span style=\" font-weight:700;\">not preprocessing</span> actu"
-                        "ally  produces better peak detection results, so try that  as well)</p></body></html>", None))
         self.label_17.setText(QCoreApplication.translate("configEditor", u"Radius", None))
-        self.textBrowser_2.setHtml(QCoreApplication.translate("configEditor", u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\" \"http://www.w3.org/TR/REC-html40/strict.dtd\">\n"
-"<html><head><meta name=\"qrichtext\" content=\"1\" /><meta charset=\"utf-8\" /><style type=\"text/css\">\n"
-"p, li { white-space: pre-wrap; }\n"
-"hr { height: 1px; border-width: 0; }\n"
-"li.unchecked::marker { content: \"\\2610\"; }\n"
-"li.checked::marker { content: \"\\2612\"; }\n"
-"</style></head><body style=\" font-family:'Segoe UI'; font-size:9pt; font-weight:400; font-style:normal;\">\n"
-"<p style=\" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">Defaults to <span style=\" font-weight:700;\">half the sampling rate</span> of the signal. If this doesn't produce good results, try out  different values <span style=\" font-weight:700;\">between a quarter and triple</span>  the sampling rate, or <span style=\" font-weight:700;\">using a different preprocessing pipeline</span> (sometimes <span style=\" font-weight:700;\">not preprocessing</span> actu"
-                        "ally  produces better peak detection results, so try that  as well)</p></body></html>", None))
         self.label_21.setText(QCoreApplication.translate("configEditor", u"Peak Adjustment", None))
         self.label_19.setText(QCoreApplication.translate("configEditor", u"Radius", None))
         self.label_20.setText(QCoreApplication.translate("configEditor", u"Min. Distance", None))

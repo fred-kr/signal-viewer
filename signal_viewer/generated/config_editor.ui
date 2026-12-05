@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>351</width>
-    <height>1072</height>
+    <width>390</width>
+    <height>1156</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -51,6 +51,13 @@
        <property name="bottomMargin">
         <number>6</number>
        </property>
+       <item>
+        <widget class="QLabel" name="label_8">
+         <property name="text">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Preprocessing steps&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+        </widget>
+       </item>
        <item>
         <widget class="QListWidget" name="sf_steps">
          <property name="minimumSize">
@@ -151,40 +158,28 @@
        <item>
         <widget class="CollapsibleWidget" name="sf_steps_collapsible">
          <property name="title" stdset="0">
-          <string>Preprocessing</string>
+          <string>Preprocessing parameters</string>
          </property>
          <property name="expanded" stdset="0">
           <bool>true</bool>
          </property>
          <widget class="QWidget" name="content_2">
           <layout class="QVBoxLayout" name="verticalLayout">
-           <property name="leftMargin">
-            <number>0</number>
-           </property>
            <property name="topMargin">
-            <number>0</number>
-           </property>
-           <property name="rightMargin">
             <number>0</number>
            </property>
            <property name="bottomMargin">
             <number>0</number>
            </property>
            <item>
-            <widget class="QWidget" name="sf_groupBox" native="true">
+            <widget class="QGroupBox" name="sf_groupBox">
+             <property name="title">
+              <string>Filtering </string>
+             </property>
+             <property name="flat">
+              <bool>true</bool>
+             </property>
              <layout class="QFormLayout" name="formLayout_2">
-              <property name="leftMargin">
-               <number>0</number>
-              </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
-              <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
-               <number>0</number>
-              </property>
               <item row="0" column="0">
                <widget class="QLabel" name="label">
                 <property name="text">
@@ -256,102 +251,107 @@
             </widget>
            </item>
            <item>
-            <widget class="CollapsibleWidget" name="std_collapsibleWidget">
-             <property name="title" stdset="0">
-              <string>Standardization</string>
+            <widget class="QGroupBox" name="std_groupBox">
+             <property name="title">
+              <string>Standardization </string>
              </property>
-             <property name="expanded" stdset="0">
+             <property name="flat">
               <bool>true</bool>
              </property>
-             <widget class="QWidget" name="content">
-              <layout class="QFormLayout" name="formLayout_3">
-               <item row="0" column="0">
-                <widget class="QLabel" name="label_2">
-                 <property name="text">
-                  <string>Method</string>
-                 </property>
-                </widget>
-               </item>
-               <item row="0" column="1">
-                <widget class="EnumComboBox" name="std_method">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                </widget>
-               </item>
-               <item row="1" column="0">
-                <widget class="QLabel" name="label_10">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="minimumSize">
-                  <size>
-                   <width>0</width>
-                   <height>24</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string>Rolling Window</string>
-                 </property>
-                </widget>
-               </item>
-               <item row="1" column="1">
-                <widget class="QCheckBox" name="std_rolling_window">
-                 <property name="minimumSize">
-                  <size>
-                   <width>0</width>
-                   <height>24</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string/>
-                 </property>
-                </widget>
-               </item>
-               <item row="2" column="0">
-                <widget class="QLabel" name="label_9">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="minimumSize">
-                  <size>
-                   <width>0</width>
-                   <height>24</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string>Window Size</string>
-                 </property>
-                </widget>
-               </item>
-               <item row="2" column="1">
-                <widget class="DecimalSpinBox" name="std_window_size">
-                 <property name="enabled">
-                  <bool>false</bool>
-                 </property>
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                </widget>
-               </item>
-              </layout>
-             </widget>
+             <layout class="QFormLayout" name="formLayout_3">
+              <item row="0" column="0">
+               <widget class="QLabel" name="label_2">
+                <property name="text">
+                 <string>Method</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="EnumComboBox" name="std_method">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="label_10">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Rolling Window</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QCheckBox" name="std_rolling_window">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string/>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="label_9">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Window Size</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="DecimalSpinBox" name="std_window_size">
+                <property name="enabled">
+                 <bool>false</bool>
+                </property>
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </widget>
            </item>
           </layout>
          </widget>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label_16">
+         <property name="text">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Peak detection steps&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
         </widget>
        </item>
        <item>
@@ -454,20 +454,14 @@
        <item>
         <widget class="CollapsibleWidget" name="peak_steps_collapsible">
          <property name="title" stdset="0">
-          <string>Peak detection</string>
+          <string>Peak detection parameters</string>
          </property>
          <property name="expanded" stdset="0">
           <bool>true</bool>
          </property>
          <widget class="QWidget" name="content_3">
           <layout class="QVBoxLayout" name="verticalLayout_4">
-           <property name="leftMargin">
-            <number>0</number>
-           </property>
            <property name="topMargin">
-            <number>0</number>
-           </property>
-           <property name="rightMargin">
             <number>0</number>
            </property>
            <property name="bottomMargin">
@@ -479,13 +473,7 @@
               <property name="leftMargin">
                <number>0</number>
               </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
               <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
                <number>0</number>
               </property>
               <item>
@@ -515,18 +503,6 @@
                 </property>
                 <widget class="QWidget" name="page_peak_ppg_elgendi">
                  <layout class="QFormLayout" name="formLayout">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_11">
                     <property name="text">
@@ -571,18 +547,6 @@
                 </widget>
                 <widget class="QWidget" name="page_peak_localmax">
                  <layout class="QFormLayout" name="formLayout_5">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_15">
                     <property name="text">
@@ -593,48 +557,10 @@
                   <item row="0" column="1">
                    <widget class="DecimalSpinBox" name="peak_localmax_radius"/>
                   </item>
-                  <item row="1" column="0" colspan="2">
-                   <widget class="QTextBrowser" name="textBrowser">
-                    <property name="lineWrapMode">
-                     <enum>QTextEdit::LineWrapMode::WidgetWidth</enum>
-                    </property>
-                    <property name="markdown">
-                     <string>Defaults to **half the sampling rate** of the signal. If this doesn't produce
-good results, try out  different values **between a quarter and triple**  the
-sampling rate, or **using a different preprocessing pipeline** (sometimes **not
-preprocessing** actually  produces better peak detection results, so try that  as
-well)
-
-</string>
-                    </property>
-                    <property name="html">
-                     <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
-&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;meta charset=&quot;utf-8&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
-p, li { white-space: pre-wrap; }
-hr { height: 1px; border-width: 0; }
-li.unchecked::marker { content: &quot;\2610&quot;; }
-li.checked::marker { content: &quot;\2612&quot;; }
-&lt;/style&gt;&lt;/head&gt;&lt;body style=&quot; font-family:'Segoe UI'; font-size:9pt; font-weight:400; font-style:normal;&quot;&gt;
-&lt;p style=&quot; margin-top:6px; margin-bottom:6px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;Defaults to &lt;span style=&quot; font-weight:700;&quot;&gt;half the sampling rate&lt;/span&gt; of the signal. If this doesn't produce good results, try out  different values &lt;span style=&quot; font-weight:700;&quot;&gt;between a quarter and triple&lt;/span&gt;  the sampling rate, or &lt;span style=&quot; font-weight:700;&quot;&gt;using a different preprocessing pipeline&lt;/span&gt; (sometimes &lt;span style=&quot; font-weight:700;&quot;&gt;not preprocessing&lt;/span&gt; actually  produces better peak detection results, so try that  as well)&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                    </property>
-                   </widget>
-                  </item>
                  </layout>
                 </widget>
                 <widget class="QWidget" name="page_peak_localmin">
                  <layout class="QFormLayout" name="formLayout_6">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_17">
                     <property name="text">
@@ -645,36 +571,10 @@ li.checked::marker { content: &quot;\2612&quot;; }
                   <item row="0" column="1">
                    <widget class="DecimalSpinBox" name="peak_localmin_radius"/>
                   </item>
-                  <item row="1" column="0" colspan="2">
-                   <widget class="QTextBrowser" name="textBrowser_2">
-                    <property name="html">
-                     <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
-&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;meta charset=&quot;utf-8&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
-p, li { white-space: pre-wrap; }
-hr { height: 1px; border-width: 0; }
-li.unchecked::marker { content: &quot;\2610&quot;; }
-li.checked::marker { content: &quot;\2612&quot;; }
-&lt;/style&gt;&lt;/head&gt;&lt;body style=&quot; font-family:'Segoe UI'; font-size:9pt; font-weight:400; font-style:normal;&quot;&gt;
-&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;Defaults to &lt;span style=&quot; font-weight:700;&quot;&gt;half the sampling rate&lt;/span&gt; of the signal. If this doesn't produce good results, try out  different values &lt;span style=&quot; font-weight:700;&quot;&gt;between a quarter and triple&lt;/span&gt;  the sampling rate, or &lt;span style=&quot; font-weight:700;&quot;&gt;using a different preprocessing pipeline&lt;/span&gt; (sometimes &lt;span style=&quot; font-weight:700;&quot;&gt;not preprocessing&lt;/span&gt; actually  produces better peak detection results, so try that  as well)&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                    </property>
-                   </widget>
-                  </item>
                  </layout>
                 </widget>
                 <widget class="QWidget" name="page_peak_xqrs">
                  <layout class="QFormLayout" name="formLayout_7">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_21">
                     <property name="text">
@@ -709,18 +609,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_ecg_nk">
                  <layout class="QFormLayout" name="formLayout_8">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_24">
                     <property name="text">
@@ -785,18 +673,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_ecg_gamboa">
                  <layout class="QFormLayout" name="formLayout_9">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_28">
                     <property name="text">
@@ -811,18 +687,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_ecg_emrich">
                  <layout class="QFormLayout" name="formLayout_10">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_30">
                     <property name="text">
@@ -854,18 +718,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_ecg_promac">
                  <layout class="QFormLayout" name="formLayout_11">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_31">
                     <property name="text">
@@ -890,18 +742,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_threshold">
                  <layout class="QFormLayout" name="formLayout_peak_threshold">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_peak_threshold_direction">
                     <property name="text">
@@ -966,18 +806,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_slope">
                  <layout class="QFormLayout" name="formLayout_peak_slope">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_peak_slope_direction">
                     <property name="text">
@@ -1072,18 +900,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_merge">
                  <layout class="QFormLayout" name="formLayout_peak_merge">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_peak_merge_min_distance">
                     <property name="text">
@@ -1098,18 +914,6 @@ li.checked::marker { content: &quot;\2612&quot;; }
                 </widget>
                 <widget class="QWidget" name="page_peak_no_params">
                  <layout class="QVBoxLayout" name="verticalLayout_2">
-                  <property name="leftMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
                   <item>
                    <widget class="QLabel" name="label_32">
                     <property name="text">
@@ -1464,4 +1268,21 @@ li.checked::marker { content: &quot;\2612&quot;; }
   <include location="../resources.qrc"/>
  </resources>
  <connections/>
+ <designerdata>
+  <property name="gridDeltaX">
+   <number>10</number>
+  </property>
+  <property name="gridDeltaY">
+   <number>10</number>
+  </property>
+  <property name="gridSnapX">
+   <bool>true</bool>
+  </property>
+  <property name="gridSnapY">
+   <bool>true</bool>
+  </property>
+  <property name="gridVisible">
+   <bool>false</bool>
+  </property>
+ </designerdata>
 </ui>
