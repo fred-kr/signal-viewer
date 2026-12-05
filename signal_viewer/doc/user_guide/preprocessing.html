@@ -32,16 +32,16 @@ library together with the detection method it was made for. Select the one for y
 <p>When a template does not fit the recording, change it on the <b>Steps</b> tab below the dropdown. <b>Run</b>
 applies the changes as they are, and <b>Save</b> keeps the changed template as a configuration of your own. The
 steps are in <a href="configurations.html#create">Make your own configuration from a template</a>. The rest of this
-page describes the <b>Preprocessing</b> group of the Steps tab. Every input has a tooltip with its meaning, unit,
-default and range; the complete list is in the
+page describes the filter step list at the top of the Steps tab and the <b>Preprocessing</b> group below it. Every
+input has a tooltip with its meaning, unit, default and range; the complete list is in the
 <a href="../reference/dock_parameters.html#preprocessing">Parameter Inputs reference</a>.</p>
 
 <h2 id="steps"><a name="steps"></a>Filter steps are applied from top to bottom</h2>
 
-<p>The list at the top of the <b>Preprocessing</b> group shows one line per step, for example:</p>
+<p>The list at the top of the <b>Steps</b> tab shows one line per filter step, for example:</p>
 
-<pre>Butterworth high-pass 0.5 Hz, order 5
-Powerline 50 Hz</pre>
+<pre>1. Butterworth high-pass 0.5 Hz, order 5
+2. Powerline 50 Hz</pre>
 
 <p>The first step filters the raw signal, every further step the outcome of the step before. The buttons below
 the list change it:</p>
@@ -53,10 +53,15 @@ the list change it:</p>
     <li><b>Reset</b> gives the selected step the default values of its method.</li>
 </ul>
 
-<p>Select a step to edit it with the inputs below the buttons; the line in the list follows your edits. An empty
-list means the signal is not filtered and the detection runs on the raw signal (or on the standardized raw signal).
-The order matters for filters that are not zero-phase and wherever a later step depends on what an earlier one
-removed. A common order is: remove drift (high-pass), then mains interference (powerline), then smooth.</p>
+<p>Select a step to edit it with the inputs of the <b>Preprocessing</b> group below the buttons; the line in the
+list follows your edits. An empty list means the signal is not filtered and the detection runs on the raw signal
+(or on the standardized raw signal). The order matters for filters that are not zero-phase and wherever a later
+step depends on what an earlier one removed. A common order is: remove drift (high-pass), then mains interference
+(powerline), then smooth.</p>
+
+<p>A click on the title <b>Preprocessing</b> hides the inputs of the group, the standardization included, and a
+second click shows them again. Hidden inputs keep their values and are applied by <b>Run</b>. If only the title
+shows below the buttons, click it.</p>
 
 <h2 id="filter"><a name="filter"></a>Each step is one filter method</h2>
 
@@ -82,8 +87,10 @@ configuration, and the section is back at its raw signal.</p>
 
 <h2 id="standardization"><a name="standardization"></a>Standardization</h2>
 
-<p>In the <b>Standardization</b> group below the filter inputs, <b>Method</b> rescales the filtered signal so that amplitude
-thresholds of the detection methods behave the same across recordings. It runs after the last filter step.</p>
+<p>In the <b>Standardization</b> group, the last part of the Preprocessing group, <b>Method</b> rescales the
+filtered signal so that amplitude thresholds of the detection methods behave the same across recordings. It runs
+after the last filter step. The group has a title of its own to click, which hides the three standardization inputs
+and leaves the filter inputs in place.</p>
 <ul>
     <li><b>ZScore</b> subtracts the mean and divides by the standard deviation. With <b>Rolling Window</b> both are
         computed inside a moving window of <b>Window Size</b> samples, which also removes slow drift; the window

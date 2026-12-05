@@ -1785,8 +1785,8 @@ dependencies = [
 
 [[package]]
 name = "pyside-widgets"
-version = "0.7.0"
-source = { git = "https://github.com/fred-kr/pyside-widgets.git?branch=main#944ad1509bc3d9518fbf820ee4f7a2aada44ef78" }
+version = "0.7.1"
+source = { git = "https://github.com/fred-kr/pyside-widgets.git?branch=main#1fb0b7e29ad48ad4ad6eb19629b27431508c673b" }
 dependencies = [
     { name = "pyside6" },
 ]

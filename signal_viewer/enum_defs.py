@@ -17,7 +17,7 @@ class DocumentedStrEnum(enum.StrEnum):
     `StrEnum` whose members carry their own docstring.
 
     Declare a member as `NAME = ("value", "description")`. `inspect.getdoc(member)` then returns the description
-    instead of the class docstring, which is what `signal_viewer.help_texts.enum_doc` and the combo boxes rely on.
+    instead of the class docstring, which is what `signal_viewer.help_texts.enum_doc` and `enum_tooltip` rely on.
     A member declared with a bare string gets an empty docstring; `tests/test_help_texts.py` fails on those, so every
     member that reaches the GUI is described.
     """

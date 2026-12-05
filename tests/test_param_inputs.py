@@ -1173,6 +1173,64 @@ def test_set_default_search_radius_leaves_the_steps_of_the_shown_configuration(i
     assert editor.get_peak_steps()[1:] == valleys_config().detection.steps[1:]
 
 
+# --- Collapsible groups of the Steps tab -------------------------------------------------------------------------------
+
+
+def test_step_inputs_sit_in_collapsible_groups_and_the_lists_do_not(inputs: ParameterInputs) -> None:
+    """The user guide names what a click on each group title hides; the lists and their buttons are always shown."""
+    ui = inputs.editor.ui
+    preprocessing, standardization, detection = (
+        ui.sf_steps_collapsible,
+        ui.std_collapsibleWidget,
+        ui.peak_steps_collapsible,
+    )
+    groups = (preprocessing, standardization, detection)
+
+    assert [group.get_title() for group in groups] == ["Preprocessing", "Standardization", "Peak detection"]
+    assert all(group.get_expanded() for group in groups), "every group starts expanded"
+
+    assert preprocessing.isAncestorOf(ui.sf_method)
+    assert preprocessing.isAncestorOf(standardization), "the standardization hides together with the filter inputs"
+    assert standardization.isAncestorOf(ui.std_method) and not standardization.isAncestorOf(ui.sf_method)
+    assert detection.isAncestorOf(ui.peak_method) and detection.isAncestorOf(ui.stacked_widget_peak)
+
+    always_shown = (ui.sf_steps, ui.sf_add_step, ui.sf_reset_step, ui.peak_steps, ui.peak_add_step, ui.peak_reset_step)
+    assert not any(group.isAncestorOf(widget) for group in groups for widget in always_shown)
+
+
+def test_collapsing_a_group_hides_its_inputs_and_keeps_the_configuration(inputs: ParameterInputs) -> None:
+    editor = inputs.editor
+    ui = editor.ui
+    editor.set_config(TEMPLATE_ECG_NEUROKIT)
+    shown = editor.get_config()
+    edits: list[None] = []
+    editor.sig_edited.connect(lambda: edits.append(None))
+    groups = (ui.std_collapsibleWidget, ui.sf_steps_collapsible, ui.peak_steps_collapsible)
+    group_inputs = (ui.sf_method, ui.std_method, ui.peak_method)
+    assert all(widget.isVisibleTo(editor) for widget in group_inputs)
+
+    for group in groups:
+        group.collapse()
+
+    assert not any(widget.isVisibleTo(editor) for widget in group_inputs)
+    assert ui.sf_steps.isVisibleTo(editor) and ui.peak_steps.isVisibleTo(editor)
+    assert not edits, "collapsing is not an edit"
+    assert editor.get_config() == shown and not editor.is_modified()
+
+    # The lists and their buttons work while the inputs are hidden, and the hidden inputs follow the selected step.
+    ui.sf_steps.setCurrentRow(1)
+    assert ui.sf_powerline.floatValue() == 50.0
+    ui.sf_add_step.click()
+    assert len(editor.get_filter_steps()) == 3 and edits
+
+    for group in groups:
+        group.expand()
+
+    assert all(widget.isVisibleTo(editor) for widget in group_inputs)
+    assert ui.sf_method.get_current_enum() is FilterMethod.Butterworth, "the step added while the group was collapsed"
+    assert ui.sf_powerline.isHidden() and not ui.sf_lower_cutoff.isHidden()
+
+
 # --- Library actions ----------------------------------------------------------------------------------------------------
 
 

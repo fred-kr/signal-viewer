@@ -32,7 +32,7 @@ from signal_viewer.enum_defs import (
     StandardizationMethod,
 )
 from signal_viewer.generated.ui_config_editor import Ui_configEditor
-from signal_viewer.help_texts import enum_doc
+from signal_viewer.help_texts import enum_tooltip
 from signal_viewer.sv_data.processing_config import (
     DOUBLE_BEAT_PARAMS,
     FILTER_METHOD_USES,
@@ -111,7 +111,7 @@ def _setup_input(widget: QtWidgets.QWidget, spec: ParamSpec) -> None:
         widget.setDecimals(spec.decimals)
         widget.setCorrectionMode(DecimalSpinBox.CorrectionMode.CorrectToNearestValue)
     elif isinstance(widget, EnumComboBox):
-        widget.set_enum_class(spec.enum_class, doc_data=enum_doc)
+        widget.set_enum_class(spec.enum_class, doc_data=enum_tooltip)
     elif not isinstance(widget, _CHECK_TYPES):
         raise TypeError(f"No input type for parameter '{spec.name}': {type(widget).__name__}")
     widget.setProperty("defaultValue", spec.default)
@@ -142,10 +142,16 @@ class ConfigEditor(QtWidgets.QWidget):
     """
     The editor of one processing configuration, as four tabs: Steps, Double beats, Rate and Info.
 
-    The Steps tab shows the filter steps and, below them, the detection steps. Each list runs from top to bottom
-    and has the inputs of its selected step right under it; the standardization sits between the two. The first
-    detection step is the peak detector and stays in place; the steps below it are refinements, which can be added,
-    removed and reordered. Info holds the name and the description.
+    The Steps tab shows the filter step list and, further down, the detection step list. Each list runs from top to
+    bottom and has its buttons under it. Below the buttons a collapsible group (`pyside_widgets.CollapsibleWidget`)
+    holds the inputs of the selected step: "Preprocessing" for the filter steps, "Peak detection" for the detection
+    steps. The "Standardization" group is the last part of the Preprocessing group and hides together with it. The
+    first detection step is the peak detector and stays in place; the steps below it are refinements, which can be
+    added, removed and reordered. Info holds the name and the description.
+
+    Collapsing a group hides its inputs and nothing else: the lists and their buttons stay, the inputs keep their
+    values, `get_config` returns the same configuration and `sig_edited` is not emitted. Every group starts
+    expanded; the editor does not store which ones were collapsed.
 
     The editor has no buttons of its own for running or saving. It emits `sig_edited` whenever an input changes;
     the owner reads the edited state with `get_config`, asks `is_modified` whether it differs from the last
@@ -259,7 +265,7 @@ class ConfigEditor(QtWidgets.QWidget):
         ui = self.ui
 
         # Filter steps
-        ui.sf_method.set_enum_class(FilterMethod, doc_data=enum_doc)
+        ui.sf_method.set_enum_class(FilterMethod, doc_data=enum_tooltip)
         ui.sf_method.setProperty("defaultValue", NEW_STEP_METHOD)
         for name, widget in self._filter_inputs.items():
             _setup_input(widget, FILTER_PARAMS[name])
@@ -274,7 +280,7 @@ class ConfigEditor(QtWidgets.QWidget):
 
         # Standardization
         ui.std_method.setAllowNone(True)
-        ui.std_method.set_enum_class(StandardizationMethod, doc_data=enum_doc)
+        ui.std_method.set_enum_class(StandardizationMethod, doc_data=enum_tooltip)
         ui.std_method.currentIndexChanged.connect(self._on_std_method_changed)
         ui.std_rolling_window.setChecked(False)
         ui.std_rolling_window.setProperty("defaultValue", False)
@@ -286,7 +292,7 @@ class ConfigEditor(QtWidgets.QWidget):
 
         # Detection steps. The radius defaults of the local-extrema detectors and the distance default of the merge
         # step are replaced with half the sampling rate once a file is loaded (`set_default_search_radius`).
-        ui.peak_method.set_enum_class(PeakDetectionAlgorithm, doc_data=enum_doc)
+        ui.peak_method.set_enum_class(PeakDetectionAlgorithm, doc_data=enum_tooltip)
         ui.peak_method.currentIndexChanged.connect(self._on_peak_method_changed)
         for method, specs in (*PEAK_PARAMS.items(), *REFINEMENT_PARAMS.items()):
             for spec in specs:
@@ -317,10 +323,10 @@ class ConfigEditor(QtWidgets.QWidget):
         ui.db_restore_defaults.clicked.connect(self.restore_double_beat_defaults)
 
         # Rate calculation
-        ui.rate_method.set_enum_class(RateComputationMethod, doc_data=enum_doc)
+        ui.rate_method.set_enum_class(RateComputationMethod, doc_data=enum_tooltip)
         ui.rate_method.setProperty("defaultValue", RateSettings().method)
         ui.rate_method.currentIndexChanged.connect(self._on_rate_method_changed)
-        ui.rate_handle_incomplete.set_enum_class(IncompleteWindowMethod, doc_data=enum_doc)
+        ui.rate_handle_incomplete.set_enum_class(IncompleteWindowMethod, doc_data=enum_tooltip)
         ui.rate_handle_incomplete.setProperty("defaultValue", RateSettings().incomplete_windows)
         _setup_input(ui.rate_period, RATE_WINDOW_LENGTH)
         _setup_input(ui.rate_every, RATE_STEP)
@@ -697,7 +703,7 @@ class ConfigEditor(QtWidgets.QWidget):
             enum_class = PeakDetectionAlgorithm if row == 0 else PeakRefinementMethod
             if not isinstance(step.method, enum_class):
                 raise TypeError(f"Detection step {row + 1} cannot be {step.method!r}")
-            ui.peak_method.set_enum_class(enum_class, doc_data=enum_doc)
+            ui.peak_method.set_enum_class(enum_class, doc_data=enum_tooltip)
             ui.peak_method.set_current_enum(step.method)
             ui.stacked_widget_peak.setCurrentWidget(self._peak_pages.get(step.method, ui.page_peak_no_params))
             self._fit_peak_stack()

@@ -9,7 +9,7 @@ from __future__ import annotations
 import inspect
 
 import pytest
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 from pyside_widgets import DecimalSpinBox, EnumComboBox
 
 from signal_viewer import enum_defs
@@ -44,6 +44,28 @@ def test_every_input_has_a_help_text(inputs: ParameterInputs) -> None:
 def test_every_help_text_names_a_widget_or_action(inputs: ParameterInputs) -> None:
     unknown = [key for key in HELP_TEXTS if find_help_target(inputs, key) is None]
     assert not unknown
+
+
+def test_every_tooltip_is_rich_text(inputs: ParameterInputs) -> None:
+    # Qt shows a plain-text tooltip on one line, however long; only rich text is wrapped.
+    tips: dict[str, str] = {}
+    for widget in [inputs, *inputs.findChildren(QtWidgets.QWidget)]:
+        tips[f"widget {widget.objectName()}"] = widget.toolTip()
+        for action in widget.actions():
+            tips[f"action {action.text()}"] = action.toolTip()
+        if isinstance(widget, EnumComboBox):
+            for row in range(widget.count()):
+                tip = widget.itemData(row, QtCore.Qt.ItemDataRole.ToolTipRole) or ""
+                tips[f"{widget.objectName()} item {widget.itemText(row)}"] = tip
+    # A QAction without a tooltip reports its text; those are short and stay as they are.
+    plain = [where for where, tip in tips.items() if len(tip) > 60 and not QtGui.Qt.mightBeRichText(tip)]
+    assert not plain, f"plain-text tooltips: {plain}"
+
+
+def test_tooltips_are_short() -> None:
+    # The full explanation belongs in `whats_this`; a tooltip is read at a glance.
+    long = {key: len(text.tooltip) for key, text in HELP_TEXTS.items() if len(text.tooltip) > 85}
+    assert not long
 
 
 def test_reference_page_has_a_row_for_every_help_text() -> None:
@@ -93,28 +115,30 @@ def test_method_labels_carry_their_own_tooltip(inputs: ParameterInputs) -> None:
     assert ui.label.toolTip() != ui.label_2.toolTip()
 
 
-def test_combo_box_tooltip_follows_selection(inputs: ParameterInputs) -> None:
+def test_combo_box_whats_this_follows_selection(inputs: ParameterInputs) -> None:
     combo = inputs.editor.ui.peak_method
     combo.set_current_enum(PeakDetectionAlgorithm.ECG_XQRS)
-    assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) in combo.toolTip()
+    assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) in combo.whatsThis()
+    assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) not in combo.toolTip(), "the tooltip stays short"
     combo.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
-    assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.toolTip()
+    assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.whatsThis()
+    assert f'href="help:{PARAMETER_REFERENCE_PAGE}#peak-method"' in combo.whatsThis()
 
 
-def test_step_method_tooltip_describes_the_selected_refinement(inputs: ParameterInputs) -> None:
+def test_step_method_whats_this_describes_the_selected_refinement(inputs: ParameterInputs) -> None:
     """The same dropdown offers detectors for the first step and refinements for the others."""
     editor = inputs.editor
     combo = editor.ui.peak_method
     editor.ui.peak_steps.setCurrentRow(0)
 
     editor.add_peak_step()
-    assert enum_doc(PeakRefinementMethod.AmplitudeThreshold) in combo.toolTip()
+    assert enum_doc(PeakRefinementMethod.AmplitudeThreshold) in combo.whatsThis()
     combo.set_current_enum(PeakRefinementMethod.SlopeGate)
-    assert enum_doc(PeakRefinementMethod.SlopeGate) in combo.toolTip()
+    assert enum_doc(PeakRefinementMethod.SlopeGate) in combo.whatsThis()
 
     editor.ui.peak_steps.setCurrentRow(0)
-    assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.toolTip()
-    assert enum_doc(PeakRefinementMethod.SlopeGate) not in combo.toolTip()
+    assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.whatsThis()
+    assert enum_doc(PeakRefinementMethod.SlopeGate) not in combo.whatsThis()
 
 
 def test_value_inputs_whose_unit_follows_the_method_have_no_fixed_unit() -> None:

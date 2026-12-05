@@ -38,8 +38,8 @@ Afterwards you correct single peaks directly on the plot.</p>
 
 <p>The order matters, because each step sees only what the step above it left. An amplitude threshold before a merge
 step removes small peaks first, so they cannot pull a merged peak away from the real one. A threshold after a slope
-gate takes its "typical peak" from the peaks that passed the gate, not from all candidates. The list in the
-<b>Peak detection</b> group of the dock shows one line per step with its main values, for example:</p>
+gate takes its "typical peak" from the peaks that passed the gate, not from all candidates. The lower list on the
+<b>Steps</b> tab of the dock shows one line per detection step with its main values, for example:</p>
 
 <pre>1. LocalMinima, radius 60 samples
 2. Slope gate: rise of 40 % of typical within 1.5 s, valleys
@@ -56,8 +56,9 @@ the same peaks as before (see <a href="../reference/configuration_file.html#vers
 to the plot:</p>
 
 <ol>
-    <li>Open the <b>Steps</b> tab of the dock. The list in the <b>Peak detection</b> group shows the steps; the
-        inputs below its buttons belong to the step that is selected in the list.</li>
+    <li>Open the <b>Steps</b> tab of the dock. The lower list shows the detection steps; the <b>Peak detection</b>
+        group below its buttons holds the inputs of the step that is selected in the list. If only the title of
+        the group shows, click it: a click on the title hides the inputs, a second click shows them again.</li>
     <li>Select a step and change a parameter, or choose another <b>Method</b> for it. For the first step, Method
         offers the detectors; for every other step, the refinements.</li>
     <li><b>Add</b> puts a new AmplitudeThreshold below the selected step; <b>Remove</b>, <b>Move Up</b> and

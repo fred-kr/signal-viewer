@@ -21,7 +21,7 @@ from signal_viewer.constants import (
     TIMESTAMP_COL,
 )
 from signal_viewer.enum_defs import GraphLowerPanel, PointSymbols, SectionChange, SVGColors, TimeAxisMode
-from signal_viewer.help_texts import enum_doc
+from signal_viewer.help_texts import enum_tooltip
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_plots.graphic_items import (
     ClickableRegionItem,
@@ -570,7 +570,7 @@ class PlotController(QtCore.QObject):
         group.setExclusive(True)
         for panel, text in ((GraphLowerPanel.Rate, "Rate (bpm)"), (GraphLowerPanel.PeakSpacing, "Peak spacing")):
             action = QtGui.QAction(text, submenu, checkable=True)
-            action.setToolTip(enum_doc(panel))
+            action.setToolTip(enum_tooltip(panel))
             action.setChecked(panel == self._lower_panel)
             action.triggered.connect(lambda _checked=False, p=panel: self.set_lower_panel(p))
             group.addAction(action)
@@ -649,7 +649,7 @@ class PlotController(QtCore.QObject):
             (TimeAxisMode.TimeOfDay, "Time of day"),
         ):
             action = QtGui.QAction(text, submenu, checkable=True)
-            action.setToolTip(enum_doc(mode))
+            action.setToolTip(enum_tooltip(mode))
             action.triggered.connect(lambda _checked=False, m=mode: self.set_time_axis_mode(m))
             group.addAction(action)
             submenu.addAction(action)

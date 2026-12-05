@@ -21,7 +21,7 @@ from pyside_config import config_field
 from pyside_widgets import EnumComboBox
 
 from signal_viewer.enum_defs import DocumentedStrEnum, GraphLowerPanel, TextFileSeparator, TimeAxisMode
-from signal_viewer.help_texts import enum_doc
+from signal_viewer.help_texts import enum_tooltip
 from signal_viewer.utils import get_app_dir
 
 app_dir = get_app_dir()
@@ -30,7 +30,7 @@ app_dir = get_app_dir()
 def _enum_combo_box[T: DocumentedStrEnum](enum_class: type[T]) -> EnumComboBox[T]:
     """An `EnumComboBox` for a setting, with the member descriptions as item tooltips."""
     combo: EnumComboBox[T] = EnumComboBox()
-    combo.set_enum_class(enum_class, doc_data=enum_doc)
+    combo.set_enum_class(enum_class, doc_data=enum_tooltip)
     return combo
 
 
