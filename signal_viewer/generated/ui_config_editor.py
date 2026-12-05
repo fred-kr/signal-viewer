@@ -22,14 +22,14 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFormLayout, QGridLayout
     QTextBrowser, QTextEdit, QToolButton, QVBoxLayout,
     QWidget)
 
-from pyside_widgets import (DecimalSpinBox, EnumComboBox)
+from pyside_widgets import (CollapsibleWidget, DecimalSpinBox, EnumComboBox)
 from . import rc_resources
 
 class Ui_configEditor(object):
     def setupUi(self, configEditor):
         if not configEditor.objectName():
             configEditor.setObjectName(u"configEditor")
-        configEditor.resize(340, 928)
+        configEditor.resize(351, 1072)
         self.verticalLayout_editor = QVBoxLayout(configEditor)
         self.verticalLayout_editor.setObjectName(u"verticalLayout_editor")
         self.verticalLayout_editor.setContentsMargins(0, 0, 0, 0)
@@ -41,25 +41,19 @@ class Ui_configEditor(object):
         self.verticalLayout_tab_steps = QVBoxLayout(self.tab_steps)
         self.verticalLayout_tab_steps.setObjectName(u"verticalLayout_tab_steps")
         self.verticalLayout_tab_steps.setContentsMargins(6, 6, 6, 6)
-        self.sf_steps_groupBox = QGroupBox(self.tab_steps)
-        self.sf_steps_groupBox.setObjectName(u"sf_steps_groupBox")
-        self.verticalLayout_steps = QVBoxLayout(self.sf_steps_groupBox)
-        self.verticalLayout_steps.setObjectName(u"verticalLayout_steps")
-        self.verticalLayout_steps.setContentsMargins(6, 6, 6, 6)
-        self.sf_steps = QListWidget(self.sf_steps_groupBox)
+        self.sf_steps = QListWidget(self.tab_steps)
         self.sf_steps.setObjectName(u"sf_steps")
-        self.sf_steps.setMinimumSize(QSize(0, 56))
-        self.sf_steps.setMaximumSize(QSize(16777215, 90))
+        self.sf_steps.setMinimumSize(QSize(0, 100))
+        self.sf_steps.setMaximumSize(QSize(16777215, 100))
         self.sf_steps.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.sf_steps.setAlternatingRowColors(True)
         self.sf_steps.setResizeMode(QListView.ResizeMode.Adjust)
         self.sf_steps.setWordWrap(True)
 
-        self.verticalLayout_steps.addWidget(self.sf_steps)
+        self.verticalLayout_tab_steps.addWidget(self.sf_steps)
 
         self.horizontalLayout_steps = QHBoxLayout()
         self.horizontalLayout_steps.setObjectName(u"horizontalLayout_steps")
-        self.sf_add_step = QToolButton(self.sf_steps_groupBox)
+        self.sf_add_step = QToolButton(self.tab_steps)
         self.sf_add_step.setObjectName(u"sf_add_step")
         icon = QIcon()
         iconThemeName = u"Add"
@@ -72,7 +66,7 @@ class Ui_configEditor(object):
 
         self.horizontalLayout_steps.addWidget(self.sf_add_step)
 
-        self.sf_remove_step = QToolButton(self.sf_steps_groupBox)
+        self.sf_remove_step = QToolButton(self.tab_steps)
         self.sf_remove_step.setObjectName(u"sf_remove_step")
         icon1 = QIcon()
         iconThemeName = u"Delete"
@@ -85,7 +79,7 @@ class Ui_configEditor(object):
 
         self.horizontalLayout_steps.addWidget(self.sf_remove_step)
 
-        self.sf_move_up = QToolButton(self.sf_steps_groupBox)
+        self.sf_move_up = QToolButton(self.tab_steps)
         self.sf_move_up.setObjectName(u"sf_move_up")
         icon2 = QIcon()
         iconThemeName = u"ChevronUp"
@@ -98,7 +92,7 @@ class Ui_configEditor(object):
 
         self.horizontalLayout_steps.addWidget(self.sf_move_up)
 
-        self.sf_move_down = QToolButton(self.sf_steps_groupBox)
+        self.sf_move_down = QToolButton(self.tab_steps)
         self.sf_move_down.setObjectName(u"sf_move_down")
         icon3 = QIcon()
         iconThemeName = u"ChevronDown"
@@ -111,7 +105,7 @@ class Ui_configEditor(object):
 
         self.horizontalLayout_steps.addWidget(self.sf_move_down)
 
-        self.sf_reset_step = QToolButton(self.sf_steps_groupBox)
+        self.sf_reset_step = QToolButton(self.tab_steps)
         self.sf_reset_step.setObjectName(u"sf_reset_step")
         icon4 = QIcon()
         iconThemeName = u"ArrowReset"
@@ -129,9 +123,17 @@ class Ui_configEditor(object):
         self.horizontalLayout_steps.addItem(self.horizontalSpacer_steps)
 
 
-        self.verticalLayout_steps.addLayout(self.horizontalLayout_steps)
+        self.verticalLayout_tab_steps.addLayout(self.horizontalLayout_steps)
 
-        self.sf_groupBox = QWidget(self.sf_steps_groupBox)
+        self.sf_steps_collapsible = CollapsibleWidget(self.tab_steps)
+        self.sf_steps_collapsible.setObjectName(u"sf_steps_collapsible")
+        self.sf_steps_collapsible.setProperty(u"expanded", True)
+        self.content_2 = QWidget(self.sf_steps_collapsible)
+        self.content_2.setObjectName(u"content_2")
+        self.verticalLayout = QVBoxLayout(self.content_2)
+        self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setContentsMargins(0, 0, 0, 0)
+        self.sf_groupBox = QWidget(self.content_2)
         self.sf_groupBox.setObjectName(u"sf_groupBox")
         self.formLayout_2 = QFormLayout(self.sf_groupBox)
         self.formLayout_2.setObjectName(u"formLayout_2")
@@ -202,15 +204,28 @@ class Ui_configEditor(object):
         self.formLayout_2.setWidget(5, QFormLayout.ItemRole.FieldRole, self.sf_powerline)
 
 
-        self.verticalLayout_steps.addWidget(self.sf_groupBox)
+        self.verticalLayout.addWidget(self.sf_groupBox)
 
-        self.std_groupBox = QGroupBox(self.sf_steps_groupBox)
-        self.std_groupBox.setObjectName(u"std_groupBox")
-        self.std_groupBox.setFlat(True)
-        self.formLayout_3 = QFormLayout(self.std_groupBox)
+        self.std_collapsibleWidget = CollapsibleWidget(self.content_2)
+        self.std_collapsibleWidget.setObjectName(u"std_collapsibleWidget")
+        self.std_collapsibleWidget.setProperty(u"expanded", True)
+        self.content = QWidget(self.std_collapsibleWidget)
+        self.content.setObjectName(u"content")
+        self.formLayout_3 = QFormLayout(self.content)
         self.formLayout_3.setObjectName(u"formLayout_3")
-        self.formLayout_3.setContentsMargins(0, 6, 0, 0)
-        self.label_10 = QLabel(self.std_groupBox)
+        self.label_2 = QLabel(self.content)
+        self.label_2.setObjectName(u"label_2")
+
+        self.formLayout_3.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_2)
+
+        self.std_method = EnumComboBox(self.content)
+        self.std_method.setObjectName(u"std_method")
+        sizePolicy.setHeightForWidth(self.std_method.sizePolicy().hasHeightForWidth())
+        self.std_method.setSizePolicy(sizePolicy)
+
+        self.formLayout_3.setWidget(0, QFormLayout.ItemRole.FieldRole, self.std_method)
+
+        self.label_10 = QLabel(self.content)
         self.label_10.setObjectName(u"label_10")
         sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         sizePolicy1.setHorizontalStretch(0)
@@ -221,13 +236,13 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_10)
 
-        self.std_rolling_window = QCheckBox(self.std_groupBox)
+        self.std_rolling_window = QCheckBox(self.content)
         self.std_rolling_window.setObjectName(u"std_rolling_window")
         self.std_rolling_window.setMinimumSize(QSize(0, 24))
 
         self.formLayout_3.setWidget(1, QFormLayout.ItemRole.FieldRole, self.std_rolling_window)
 
-        self.label_9 = QLabel(self.std_groupBox)
+        self.label_9 = QLabel(self.content)
         self.label_9.setObjectName(u"label_9")
         sizePolicy1.setHeightForWidth(self.label_9.sizePolicy().hasHeightForWidth())
         self.label_9.setSizePolicy(sizePolicy1)
@@ -235,7 +250,7 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_9)
 
-        self.std_window_size = DecimalSpinBox(self.std_groupBox)
+        self.std_window_size = DecimalSpinBox(self.content)
         self.std_window_size.setObjectName(u"std_window_size")
         self.std_window_size.setEnabled(False)
         sizePolicy.setHeightForWidth(self.std_window_size.sizePolicy().hasHeightForWidth())
@@ -243,67 +258,51 @@ class Ui_configEditor(object):
 
         self.formLayout_3.setWidget(2, QFormLayout.ItemRole.FieldRole, self.std_window_size)
 
-        self.std_method = EnumComboBox(self.std_groupBox)
-        self.std_method.setObjectName(u"std_method")
-        sizePolicy.setHeightForWidth(self.std_method.sizePolicy().hasHeightForWidth())
-        self.std_method.setSizePolicy(sizePolicy)
+        self.std_collapsibleWidget.set_content_widget(self.content)
 
-        self.formLayout_3.setWidget(0, QFormLayout.ItemRole.FieldRole, self.std_method)
+        self.verticalLayout.addWidget(self.std_collapsibleWidget)
 
-        self.label_2 = QLabel(self.std_groupBox)
-        self.label_2.setObjectName(u"label_2")
+        self.sf_steps_collapsible.set_content_widget(self.content_2)
 
-        self.formLayout_3.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_2)
+        self.verticalLayout_tab_steps.addWidget(self.sf_steps_collapsible)
 
-
-        self.verticalLayout_steps.addWidget(self.std_groupBox)
-
-
-        self.verticalLayout_tab_steps.addWidget(self.sf_steps_groupBox)
-
-        self.peak_steps_groupBox = QGroupBox(self.tab_steps)
-        self.peak_steps_groupBox.setObjectName(u"peak_steps_groupBox")
-        self.verticalLayout_peak_steps = QVBoxLayout(self.peak_steps_groupBox)
-        self.verticalLayout_peak_steps.setObjectName(u"verticalLayout_peak_steps")
-        self.verticalLayout_peak_steps.setContentsMargins(6, 6, 6, 6)
-        self.peak_steps = QListWidget(self.peak_steps_groupBox)
+        self.peak_steps = QListWidget(self.tab_steps)
         self.peak_steps.setObjectName(u"peak_steps")
-        self.peak_steps.setMinimumSize(QSize(0, 56))
+        self.peak_steps.setMinimumSize(QSize(0, 130))
         self.peak_steps.setMaximumSize(QSize(16777215, 130))
         self.peak_steps.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.peak_steps.setAlternatingRowColors(True)
         self.peak_steps.setResizeMode(QListView.ResizeMode.Adjust)
         self.peak_steps.setWordWrap(True)
 
-        self.verticalLayout_peak_steps.addWidget(self.peak_steps)
+        self.verticalLayout_tab_steps.addWidget(self.peak_steps)
 
         self.horizontalLayout_peak_steps = QHBoxLayout()
         self.horizontalLayout_peak_steps.setObjectName(u"horizontalLayout_peak_steps")
-        self.peak_add_step = QToolButton(self.peak_steps_groupBox)
+        self.peak_add_step = QToolButton(self.tab_steps)
         self.peak_add_step.setObjectName(u"peak_add_step")
         self.peak_add_step.setIcon(icon)
 
         self.horizontalLayout_peak_steps.addWidget(self.peak_add_step)
 
-        self.peak_remove_step = QToolButton(self.peak_steps_groupBox)
+        self.peak_remove_step = QToolButton(self.tab_steps)
         self.peak_remove_step.setObjectName(u"peak_remove_step")
         self.peak_remove_step.setIcon(icon1)
 
         self.horizontalLayout_peak_steps.addWidget(self.peak_remove_step)
 
-        self.peak_move_up = QToolButton(self.peak_steps_groupBox)
+        self.peak_move_up = QToolButton(self.tab_steps)
         self.peak_move_up.setObjectName(u"peak_move_up")
         self.peak_move_up.setIcon(icon2)
 
         self.horizontalLayout_peak_steps.addWidget(self.peak_move_up)
 
-        self.peak_move_down = QToolButton(self.peak_steps_groupBox)
+        self.peak_move_down = QToolButton(self.tab_steps)
         self.peak_move_down.setObjectName(u"peak_move_down")
         self.peak_move_down.setIcon(icon3)
 
         self.horizontalLayout_peak_steps.addWidget(self.peak_move_down)
 
-        self.peak_reset_step = QToolButton(self.peak_steps_groupBox)
+        self.peak_reset_step = QToolButton(self.tab_steps)
         self.peak_reset_step.setObjectName(u"peak_reset_step")
         self.peak_reset_step.setIcon(icon4)
 
@@ -314,9 +313,17 @@ class Ui_configEditor(object):
         self.horizontalLayout_peak_steps.addItem(self.horizontalSpacer_peak_steps)
 
 
-        self.verticalLayout_peak_steps.addLayout(self.horizontalLayout_peak_steps)
+        self.verticalLayout_tab_steps.addLayout(self.horizontalLayout_peak_steps)
 
-        self.groupBox_2 = QWidget(self.peak_steps_groupBox)
+        self.peak_steps_collapsible = CollapsibleWidget(self.tab_steps)
+        self.peak_steps_collapsible.setObjectName(u"peak_steps_collapsible")
+        self.peak_steps_collapsible.setProperty(u"expanded", True)
+        self.content_3 = QWidget(self.peak_steps_collapsible)
+        self.content_3.setObjectName(u"content_3")
+        self.verticalLayout_4 = QVBoxLayout(self.content_3)
+        self.verticalLayout_4.setObjectName(u"verticalLayout_4")
+        self.verticalLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.groupBox_2 = QWidget(self.content_3)
         self.groupBox_2.setObjectName(u"groupBox_2")
         self.verticalLayout_3 = QVBoxLayout(self.groupBox_2)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
@@ -795,10 +802,11 @@ class Ui_configEditor(object):
         self.verticalLayout_3.addWidget(self.stacked_widget_peak)
 
 
-        self.verticalLayout_peak_steps.addWidget(self.groupBox_2)
+        self.verticalLayout_4.addWidget(self.groupBox_2)
 
+        self.peak_steps_collapsible.set_content_widget(self.content_3)
 
-        self.verticalLayout_tab_steps.addWidget(self.peak_steps_groupBox)
+        self.verticalLayout_tab_steps.addWidget(self.peak_steps_collapsible)
 
         self.verticalSpacer_steps = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
@@ -974,7 +982,7 @@ class Ui_configEditor(object):
 
         self.verticalSpacer_rate = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
-        self.gridLayout_4.addItem(self.verticalSpacer_rate, 4, 0, 1, 1)
+        self.gridLayout_4.addItem(self.verticalSpacer_rate, 4, 0, 1, 2)
 
         self.tab_widget_params.addTab(self.tab_rate, "")
         self.tab_info = QWidget()
@@ -1034,29 +1042,29 @@ class Ui_configEditor(object):
 
     def retranslateUi(self, configEditor):
         configEditor.setWindowTitle(QCoreApplication.translate("configEditor", u"Configuration", None))
-        self.sf_steps_groupBox.setTitle(QCoreApplication.translate("configEditor", u"Preprocessing", None))
         self.sf_add_step.setText(QCoreApplication.translate("configEditor", u"Add", None))
         self.sf_remove_step.setText(QCoreApplication.translate("configEditor", u"Remove", None))
         self.sf_move_up.setText(QCoreApplication.translate("configEditor", u"Move Up", None))
         self.sf_move_down.setText(QCoreApplication.translate("configEditor", u"Move Down", None))
         self.sf_reset_step.setText(QCoreApplication.translate("configEditor", u"Reset", None))
+        self.sf_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Preprocessing", None))
         self.label.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_3.setText(QCoreApplication.translate("configEditor", u"Lower cutoff", None))
         self.label_4.setText(QCoreApplication.translate("configEditor", u"Upper cutoff", None))
         self.label_5.setText(QCoreApplication.translate("configEditor", u"Order", None))
         self.label_6.setText(QCoreApplication.translate("configEditor", u"Window Size", None))
         self.label_7.setText(QCoreApplication.translate("configEditor", u"Powerline", None))
-        self.std_groupBox.setTitle(QCoreApplication.translate("configEditor", u"Standardization", None))
+        self.std_collapsibleWidget.setProperty(u"title", QCoreApplication.translate("configEditor", u"Standardization", None))
+        self.label_2.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_10.setText(QCoreApplication.translate("configEditor", u"Rolling Window", None))
         self.std_rolling_window.setText("")
         self.label_9.setText(QCoreApplication.translate("configEditor", u"Window Size", None))
-        self.label_2.setText(QCoreApplication.translate("configEditor", u"Method", None))
-        self.peak_steps_groupBox.setTitle(QCoreApplication.translate("configEditor", u"Peak detection", None))
         self.peak_add_step.setText(QCoreApplication.translate("configEditor", u"Add", None))
         self.peak_remove_step.setText(QCoreApplication.translate("configEditor", u"Remove", None))
         self.peak_move_up.setText(QCoreApplication.translate("configEditor", u"Move Up", None))
         self.peak_move_down.setText(QCoreApplication.translate("configEditor", u"Move Down", None))
         self.peak_reset_step.setText(QCoreApplication.translate("configEditor", u"Reset", None))
+        self.peak_steps_collapsible.setProperty(u"title", QCoreApplication.translate("configEditor", u"Peak detection", None))
         self.detectionMethodLabel.setText(QCoreApplication.translate("configEditor", u"Method", None))
         self.label_11.setText(QCoreApplication.translate("configEditor", u"Peak Window", None))
         self.label_12.setText(QCoreApplication.translate("configEditor", u"Beat Window", None))
