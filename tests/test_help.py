@@ -149,6 +149,30 @@ def test_help_window_shows_toc_and_pages(qapp: QtWidgets.QApplication) -> None:
     window.close()
 
 
+@pytest.mark.skipif(
+    "windows11" not in [key.lower() for key in QtWidgets.QStyleFactory.keys()],  # noqa: SIM118 (a static method, not a dict)
+    reason="windows11 style not available",
+)
+def test_toc_rows_are_padded_like_index_rows_under_windows11(qapp: QtWidgets.QApplication) -> None:
+    """The windows11 style pads list view rows only; `PaddedRowDelegate` pads the tree to match."""
+    window = HelpWindow(DOCDIR)
+    style = QtWidgets.QStyleFactory.create("windows11")  # the session's offscreen platform defaults to another style
+    for view in (window.toc, window.index_list):
+        view.setStyle(style)
+    first_entry = window.toc.topLevelItem(0)
+    assert first_entry is not None
+
+    toc_row = window.toc.sizeHintForRow(0)
+    index_row = window.index_list.sizeHintForRow(0)
+    plain_row = QtWidgets.QStyledItemDelegate().sizeHint(
+        QtWidgets.QStyleOptionViewItem(), window.toc.indexFromItem(first_entry)
+    )
+
+    assert toc_row == index_row
+    assert toc_row > plain_row.height(), "the padding is added on top of the style's tree row"
+    window.close()
+
+
 def test_help_controller_opens_home_page(qapp: QtWidgets.QApplication) -> None:
     controller = HelpController()
     controller.show_page()

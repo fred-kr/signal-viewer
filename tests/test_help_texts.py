@@ -120,6 +120,8 @@ def test_combo_box_whats_this_follows_selection(inputs: ParameterInputs) -> None
     combo.set_current_enum(PeakDetectionAlgorithm.ECG_XQRS)
     assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) in combo.whatsThis()
     assert enum_doc(PeakDetectionAlgorithm.ECG_XQRS) not in combo.toolTip(), "the tooltip stays short"
+    item_tip = combo.itemData(combo.currentIndex(), QtCore.Qt.ItemDataRole.ToolTipRole)
+    assert item_tip == f"<p>{PeakDetectionAlgorithm.ECG_XQRS.summary}</p>", "the entry shows the summary"
     combo.set_current_enum(PeakDetectionAlgorithm.LocalMaxima)
     assert enum_doc(PeakDetectionAlgorithm.LocalMaxima) in combo.whatsThis()
     assert f'href="help:{PARAMETER_REFERENCE_PAGE}#peak-method"' in combo.whatsThis()
@@ -186,6 +188,9 @@ def test_documented_enum_members_describe_themselves(enum_class: type[Documented
         assert doc, f"{enum_class.__name__}.{member.name} has no description"
         assert doc != class_doc, f"{enum_class.__name__}.{member.name} repeats the class docstring"
         assert "\n" not in doc, "member descriptions are single paragraphs"
+        assert len(member.summary) <= 85, (
+            f"{enum_class.__name__}.{member.name} needs a summary of at most 85 characters"
+        )
 
 
 def test_documented_enum_values_still_round_trip() -> None:

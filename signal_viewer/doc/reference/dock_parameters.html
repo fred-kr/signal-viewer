@@ -79,8 +79,8 @@ with the group <a href="#peak-detection">Peak detection</a>.
 <a href="#rate-calculation"><b>Rate</b></a> the rate settings and <a href="#info"><b>Info</b></a> the name and
 description. When the dock is too short for a tab, the tab scrolls.</p>
 
-<p id="groups"><a name="groups"></a>A click on the title of a group on the Steps tab (<b>Preprocessing</b>,
-<b>Standardization</b>, <b>Peak detection</b>) hides its inputs, which leaves more room for the rest of the tab. A
+<p id="groups"><a name="groups"></a>A click on the title of a group on the Steps tab (<b>Preprocessing
+parameters</b>, <b>Peak detection parameters</b>) hides its inputs, which leaves more room for the rest of the tab. A
 second click shows them again. Hiding changes nothing in the configuration: hidden inputs keep their values, and
 Run applies them. The step lists and their buttons are always shown. Every group is shown when the application
 starts.</p>
@@ -88,13 +88,14 @@ starts.</p>
 <h3 id="preprocessing"><a name="preprocessing"></a>Steps tab: Preprocessing</h3>
 
 <p>The filter steps of the configuration and its standardization. The upper list of the tab shows the filter steps
-in the order they are applied. The <b>Preprocessing</b> group below its buttons holds the inputs of the step that
-is selected in the list; only the inputs its method uses are shown. The <b>Standardization</b> group is the last
-part of the Preprocessing group and is hidden together with it.</p>
+in the order they are applied. The <b>Preprocessing parameters</b> group below its buttons holds, under
+<b>Filtering</b>, the inputs of the step that is selected in the list; only the inputs its method uses are shown.
+Under <b>Standardization</b>, the last part of the group, it holds the standardization, which is hidden together
+with the filter inputs.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="sf-steps"><td><a name="sf-steps"></a>Filter step list</td><td>One line per filter step. The steps are applied from top to bottom, each to the outcome of the one before. The selected step is edited in the Preprocessing group below the list. An empty list means the signal is not filtered.</td></tr>
+    <tr id="sf-steps"><td><a name="sf-steps"></a>Filter step list</td><td>One line per filter step. The steps are applied from top to bottom, each to the outcome of the one before. The selected step is edited in the Preprocessing parameters group below the list. An empty list means the signal is not filtered.</td></tr>
     <tr id="sf-add-step"><td><a name="sf-add-step"></a>Add</td><td>Adds a Butterworth step with the default values below the selected one and selects it.</td></tr>
     <tr id="sf-remove-step"><td><a name="sf-remove-step"></a>Remove</td><td>Removes the selected step.</td></tr>
     <tr id="sf-move-up"><td><a name="sf-move-up"></a>Move Up</td><td>Moves the selected step up, so it is applied earlier.</td></tr>
@@ -118,14 +119,14 @@ part of the Preprocessing group and is hidden together with it.</p>
 <h3 id="peak-detection"><a name="peak-detection"></a>Steps tab: Peak detection</h3>
 
 <p>The detection steps of the configuration. The lower list of the tab shows the detection steps in the order they
-run. The <b>Peak detection</b> group below its buttons holds the inputs of the step that is selected in the list.
+run. The <b>Peak detection parameters</b> group below its buttons holds the inputs of the step that is selected in the list.
 The first step is the peak detector. Every step below it is a refinement that removes or merges peaks of the step
 above it. How the steps work together:
 <a href="../user_guide/peak_detection.html#steps">Detection steps</a>.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Control</th><th>What it does</th></tr>
-    <tr id="peak-steps"><td><a name="peak-steps"></a>Detection step list</td><td>One line per detection step. The first step is the detector, which finds the candidate peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above it left, from top to bottom. The selected step is edited in the Peak detection group below the list. Find Peaks in Selection (Ctrl+F) runs the same steps on the selected stretch of the signal only.</td></tr>
+    <tr id="peak-steps"><td><a name="peak-steps"></a>Detection step list</td><td>One line per detection step. The first step is the detector, which finds the candidate peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above it left, from top to bottom. The selected step is edited in the Peak detection parameters group below the list. Find Peaks in Selection (Ctrl+F) runs the same steps on the selected stretch of the signal only.</td></tr>
     <tr id="peak-add-step"><td><a name="peak-add-step"></a>Add</td><td>Adds an amplitude threshold with the default values below the selected step and selects it. Another refinement is chosen with Method. The direction of the new step is that of the detector: Down after LocalMinima, Up otherwise.</td></tr>
     <tr id="peak-remove-step"><td><a name="peak-remove-step"></a>Remove</td><td>Removes the selected refinement step. Disabled for the detector: a configuration always has one, and another one is chosen with Method.</td></tr>
     <tr id="peak-move-up"><td><a name="peak-move-up"></a>Move Up</td><td>Moves the selected refinement step up, so it runs earlier. The detector stays first.</td></tr>

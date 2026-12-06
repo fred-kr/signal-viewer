@@ -80,6 +80,29 @@ def split_ref(ref: str) -> tuple[str, str]:
     return page, anchor
 
 
+class PaddedRowDelegate(QtWidgets.QStyledItemDelegate):
+    """
+    Gives tree view rows the vertical padding the windows11 style gives list view rows.
+
+    `QWindows11Style::sizeFromContents(CT_ItemViewItem)` adds `2 * contentHMargin` (12 px) to the row height of a
+    `QListView` only; a `QTreeView` row keeps the windowsvista height (18 px against 30 px at the default font), which
+    leaves the style's rounded selection highlight cramped. Other styles pad neither view, so they are left alone.
+    """
+
+    PADDING = 2 * 6
+    """`2 * contentHMargin` of `QWindows11Style` (Qt 6.12)."""
+
+    def sizeHint(
+        self, option: QtWidgets.QStyleOptionViewItem, index: QtCore.QModelIndex | QtCore.QPersistentModelIndex
+    ) -> QtCore.QSize:
+        size = super().sizeHint(option, index)
+        view = self.parent()
+        style = view.style() if isinstance(view, QtWidgets.QWidget) else QtWidgets.QApplication.style()
+        if style.name() == "windows11":
+            size.setHeight(size.height() + self.PADDING)
+        return size
+
+
 class HelpWindow(QtWidgets.QMainWindow):
     """
     Browser window for the bundled user guide: contents and index on the left, the page on the right.
@@ -106,6 +129,7 @@ class HelpWindow(QtWidgets.QMainWindow):
 
         self.toc = QtWidgets.QTreeWidget()
         self.toc.setHeaderHidden(True)
+        self.toc.setItemDelegate(PaddedRowDelegate(self.toc))
         self.toc.currentItemChanged.connect(self._on_toc_item_changed)
 
         self.index_filter = QtWidgets.QLineEdit()

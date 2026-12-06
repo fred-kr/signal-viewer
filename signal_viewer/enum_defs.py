@@ -1,9 +1,10 @@
 """
 Enumerations shared by the data layer and the GUI.
 
-The user-facing ones derive from `DocumentedStrEnum`, so every member carries a short description that the parameter
-dock shows as the tooltip of the matching combo box entry (`EnumComboBox.set_enum_class(doc_data=...)`) and that the
-user guide repeats in `doc/reference/dock_parameters.html`. Keep the two in step when a member changes.
+The user-facing ones derive from `DocumentedStrEnum`, so every member carries a description and a one-line summary.
+The summary is the tooltip of the matching combo box entry (`EnumComboBox.set_enum_class(doc_data=...)`); the
+description appears in What's This mode and the user guide repeats it in `doc/reference/dock_parameters.html`. Keep
+the two in step when a member changes.
 """
 
 import enum
@@ -16,16 +17,21 @@ class DocumentedStrEnum(enum.StrEnum):
     """
     `StrEnum` whose members carry their own docstring.
 
-    Declare a member as `NAME = ("value", "description")`. `inspect.getdoc(member)` then returns the description
-    instead of the class docstring, which is what `signal_viewer.help_texts.enum_doc` and `enum_tooltip` rely on.
-    A member declared with a bare string gets an empty docstring; `tests/test_help_texts.py` fails on those, so every
-    member that reaches the GUI is described.
+    Declare a member as `NAME = ("value", "description")`, or `NAME = ("value", "description", "summary")` when the
+    description is longer than a tooltip should be (85 characters). `inspect.getdoc(member)` then returns the
+    description instead of the class docstring, which is what `signal_viewer.help_texts.enum_doc` relies on;
+    `summary` holds the summary, or the description when none is given, for `help_texts.enum_tooltip`. A member
+    declared with a bare string gets an empty docstring; `tests/test_help_texts.py` fails on those and on long
+    descriptions without a summary, so every member that reaches the GUI is described.
     """
 
-    def __new__(cls, value: str, docstr: str = "") -> Self:
+    summary: str
+
+    def __new__(cls, value: str, docstr: str = "", summary: str = "") -> Self:
         member = str.__new__(cls, value)
         member._value_ = value
         member.__doc__ = " ".join(docstr.split())
+        member.summary = " ".join(summary.split()) or member.__doc__
         return member
 
 
@@ -38,6 +44,7 @@ class RateComputationMethod(DocumentedStrEnum):
         One rate value per sample, interpolated from the time between consecutive peaks (neurokit2 `signal_rate`).
         Follows every beat; noisy when single peaks are missed.
         """,
+        "One value per sample from the time between peaks. Follows every beat.",
     )
     RollingWindow = (
         "rolling_window",
@@ -46,6 +53,7 @@ class RateComputationMethod(DocumentedStrEnum):
         beats per minute. Window length, step and the handling of the last, shorter windows are the inputs below.
         Smoother than the instantaneous rate; the default.
         """,
+        "Peaks counted in a moving window, scaled to bpm. Smoother; the default.",
     )
 
 
@@ -58,6 +66,7 @@ class TimeAxisMode(DocumentedStrEnum):
         The time elapsed since the start of the section, as days (d), HH:MM, HH:MM:SS or seconds depending on the
         zoom. The axis has no label.
         """,
+        "Time since the start of the section.",
     )
     TimeOfDay = (
         "time_of_day",
@@ -66,10 +75,12 @@ class TimeAxisMode(DocumentedStrEnum):
         (06, 18) when zoomed out; the axis label names the visible dates. Files without a date-time column show
         the elapsed time instead. The default.
         """,
+        "Clock time from the file's date-time column. The default.",
     )
     Elapsed = (
         "elapsed",
         "Time since the start of the file: hours (30 h) when zoomed out, H:MM, and H:MM:SS.mmm close up.",
+        "Time since the start of the file.",
     )
 
 
@@ -83,6 +94,7 @@ class GraphLowerPanel(DocumentedStrEnum):
         The seconds since the previous peak, one dot at the later peak of each pair. The axis ends above the usual
         spacing, so that long pauses do not flatten the rest; the legend counts the dots above it.
         """,
+        "Seconds since the previous peak, one dot per peak.",
     )
 
 
@@ -128,6 +140,7 @@ class InputFileFormat(DocumentedStrEnum):
         European Data Format recording, read with mne. Every EDF channel is offered as a column; the sampling rate
         comes from the file header.
         """,
+        "European Data Format recording. Every channel is offered as a column.",
     )
 
 
@@ -136,7 +149,7 @@ class FilterMethod(DocumentedStrEnum):
     Filters of `neurokit2.signal_filter`, selectable as a filter step of a processing configuration.
 
     Which inputs a method uses is stated in `sv_data.processing_config.FILTER_METHOD_USES`; the descriptions below
-    name the same inputs so the tooltips and the user guide agree.
+    name the same inputs so What's This and the user guide agree.
     """
 
     Butterworth = (
@@ -145,6 +158,7 @@ class FilterMethod(DocumentedStrEnum):
         Butterworth IIR filter applied forward and backward (zero phase, second-order sections). Uses lower cutoff,
         upper cutoff and order. The usual choice for a custom band-pass.
         """,
+        "Zero-phase Butterworth filter. The usual choice for a band-pass.",
     )
     ButterworthLegacy = (
         "butterworth_ba",
@@ -152,6 +166,7 @@ class FilterMethod(DocumentedStrEnum):
         Butterworth filter in transfer-function (b, a) form, forward and backward. Numerically less stable than the
         default form at high orders; kept to reproduce older results. Uses lower cutoff, upper cutoff and order.
         """,
+        "Butterworth filter in (b, a) form. Kept to reproduce older results.",
     )
     ButterworthZI = (
         "butterworth_zi",
@@ -160,6 +175,7 @@ class FilterMethod(DocumentedStrEnum):
         phase delay but no edge artefacts; the ECG cleaning steps of Pan-Tompkins, Hamilton and Elgendi use it.
         Uses lower cutoff, upper cutoff and order.
         """,
+        "One-directional Butterworth filter: phase delay, but no edge artefacts.",
     )
     SavGol = (
         "savgol",
@@ -167,6 +183,7 @@ class FilterMethod(DocumentedStrEnum):
         Savitzky-Golay smoothing: a polynomial of the given order is fitted inside a moving window. Uses order
         (polynomial degree) and window size (samples).
         """,
+        "Savitzky-Golay smoothing: a polynomial fitted inside a moving window.",
     )
     FIR = (
         "fir",
@@ -175,6 +192,7 @@ class FilterMethod(DocumentedStrEnum):
         and window size (number of taps). The minimum window size stands for neurokit2's default, about a third of
         a second of samples.
         """,
+        "Zero-phase finite impulse response band-pass filter.",
     )
     Bessel = (
         "bessel",
@@ -182,6 +200,7 @@ class FilterMethod(DocumentedStrEnum):
         Bessel IIR filter, forward and backward. Its group delay is nearly constant, so peak shapes are distorted
         less than by a Butterworth filter of the same order. Uses lower cutoff, upper cutoff and order.
         """,
+        "Zero-phase Bessel filter. Distorts peak shapes less than Butterworth.",
     )
     Powerline = (
         "powerline",
@@ -189,6 +208,7 @@ class FilterMethod(DocumentedStrEnum):
         Removes mains interference by averaging over one period of the powerline frequency (50 Hz in Europe, 60 Hz in
         North America). Uses the powerline input only.
         """,
+        "Removes 50 Hz or 60 Hz mains interference.",
     )
 
 
@@ -201,6 +221,7 @@ class StandardizationMethod(DocumentedStrEnum):
         Z-score: subtract the mean and divide by the standard deviation. With 'Use rolling window' both are taken
         from a moving window, which removes slow baseline drift.
         """,
+        "Subtract the mean, divide by the standard deviation.",
     )
     ZScoreRobust = (
         "mad",
@@ -208,6 +229,7 @@ class StandardizationMethod(DocumentedStrEnum):
         Robust z-score: subtract the median and divide by the median absolute deviation (scaled by 1.4826). Outliers
         and artefacts influence the scaling far less. No rolling window.
         """,
+        "Subtract the median, divide by the scaled MAD. Robust to outliers.",
     )
 
 
@@ -229,6 +251,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         Signal-agnostic; works on any periodic signal whose peaks point up. Every sample of a flat top is a peak;
         a 'MergeClosePeaks' step after it turns each flat top into one peak.
         """,
+        "Highest sample within the search radius. Works on any signal.",
     )
     LocalMinima = (
         "local_minima",
@@ -236,6 +259,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         Local minima: a sample is a peak when it is the lowest value within the search radius on either side. The
         counterpart of 'LocalMaxima' for signals whose peaks point down.
         """,
+        "Lowest sample within the search radius. For peaks that point down.",
     )
     PPG_Elgendi = (
         "ppg_elgendi",
@@ -244,6 +268,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         and the highest point of each is the peak. Elgendi M, Norton I, Brearley M, Abbott D, Schuurmans D (2013),
         PLoS ONE 8(10): e76585, doi:10.1371/journal.pone.0076585.
         """,
+        "Systolic peaks of photoplethysmograms (Elgendi et al. 2013).",
     )
     ECG_Emrich_2023 = (
         "emrich2023",
@@ -252,6 +277,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         (Emrich et al. 2023, after Koka et al. 2022). Fast and sample-accurate; the 'Accelerated' option builds the
         graph from local maxima only.
         """,
+        "R-peaks from a visibility graph (FastNVG, Emrich et al. 2023). Fast.",
     )
     ECG_NeuroKit = (
         "neurokit",
@@ -260,10 +286,12 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         maximum inside each complex. neurokit2's default ECG detector; unpublished, validated in
         doi:10.21105/joss.02621.
         """,
+        "R-peaks from the smoothed gradient. neurokit2's default ECG detector.",
     )
     ECG_Gamboa_2008 = (
         "gamboa2008",
         "R-peak detector of Gamboa (2008): a histogram-based amplitude threshold followed by a gradient search.",
+        "R-peaks from a histogram-based amplitude threshold (Gamboa 2008).",
     )
     ECG_Promac = (
         "promac",
@@ -272,6 +300,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         summed; locations above a threshold of that sum are peaks. Robust but slow (runs every detector). See
         github.com/neuropsychology/NeuroKit/issues/222.
         """,
+        "Combines several R-peak detectors. Robust but slow.",
     )
     ECG_XQRS = (
         "wfdb_xqrs",
@@ -280,6 +309,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         the real extreme within a radius and removes peaks that are too close together or far from their neighbours'
         amplitude.
         """,
+        "WFDB XQRS detector with a correction of the peak positions.",
     )
     ECG_PanTompkins_1985 = ("pantompkins", "Classic R-peak detector of Pan & Tompkins (1985). No parameters.")
     ECG_Hamilton_2002 = ("hamilton2002", "R-peak detector of Hamilton (2002). No parameters.")
@@ -289,6 +319,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
     ECG_EngzeeMod_2012 = (
         "engzee2012",
         "Detector of Engelse & Zeelenberg (1979) as modified by Lourenço et al. (2012). No parameters.",
+        "Engelse & Zeelenberg, modified by Lourenço et al. (2012). No parameters.",
     )
     ECG_Manikandan_2012 = (
         "manikandan2012",
@@ -305,6 +336,7 @@ class PeakDetectionAlgorithm(DocumentedStrEnum):
         Low-complexity detector of Rodrigues et al. (2021), adapted from Sadhukhan & Mitra (2012) and
         Gutiérrez-Rivas et al. (2015). No parameters.
         """,
+        "Low-complexity detector of Rodrigues et al. (2021). No parameters.",
     )
 
 
@@ -325,6 +357,7 @@ class PeakRefinementMethod(DocumentedStrEnum):
         a fixed value or derived from the signal. Removes the noise a detector picks up during a pause of the
         heartbeat.
         """,
+        "Drop peaks below a fixed or signal-derived threshold.",
     )
     SlopeGate = (
         "slope_gate",
@@ -336,6 +369,7 @@ class PeakRefinementMethod(DocumentedStrEnum):
         rule (pair distance above 0) also keeps only the higher of two peaks closer together than that distance,
         unless they are about equally high.
         """,
+        "Keep only peaks that the signal rose to steeply from a trough.",
     )
     MergeClosePeaks = (
         "merge_close_peaks",
@@ -343,19 +377,25 @@ class PeakRefinementMethod(DocumentedStrEnum):
         Merges peaks that lie closer together than the minimum distance into one peak at their midpoint, repeatedly
         until none are left. After a local-extrema detector it turns the samples of a flat top into one peak.
         """,
+        "Merge peaks closer than the minimum distance into one.",
     )
 
 
 class PeakDirection(DocumentedStrEnum):
     """Which way the peaks of the signal point. A parameter of the refinement steps that compare peak values."""
 
-    Up = ("up", "The peaks are maxima: a larger value is a higher peak. For every detector except 'LocalMinima'.")
+    Up = (
+        "up",
+        "The peaks are maxima: a larger value is a higher peak. For every detector except 'LocalMinima'.",
+        "Peaks are maxima. For every detector except LocalMinima.",
+    )
     Down = (
         "down",
         """
         The peaks are minima. Everything is mirrored: a valley has to be deep enough, and the rise before a peak is
         the fall into the valley. For peaks found with 'LocalMinima'.
         """,
+        "Peaks are minima; everything is mirrored. For LocalMinima.",
     )
 
 
@@ -372,6 +412,7 @@ class PeakThresholdMethod(DocumentedStrEnum):
         exceed it). Simple, but has to be set anew for every recording, since the signal level depends on the
         sensor.
         """,
+        "The peak value must reach a fixed value, in signal units.",
     )
     PercentOfRange = (
         "range_percent",
@@ -380,6 +421,7 @@ class PeakThresholdMethod(DocumentedStrEnum):
         N %). Sensitive to single artefact spikes, which stretch the range; with a reference window the range is
         taken locally, which follows a drifting baseline.
         """,
+        "The peak value must lie in the top N % of the signal range.",
     )
     PercentOfTypicalPeak = (
         "typical_peak",
@@ -390,6 +432,7 @@ class PeakThresholdMethod(DocumentedStrEnum):
         good start. With a reference window the percentile is taken from the peaks within that many seconds, for a
         signal that weakens or strengthens over time.
         """,
+        "The peak value must reach N % of a typical peak. Recommended after a band-pass.",
     )
     PercentOfMedianProminence = (
         "median_prominence",
@@ -400,6 +443,7 @@ class PeakThresholdMethod(DocumentedStrEnum):
         peaks within that many seconds, which follows a signal that gets weaker or stronger over time; the window
         should be much longer than any pause, or the noise of a long pause becomes its own reference.
         """,
+        "The prominence must reach N % of the median prominence. For drifting signals.",
     )
     MedianPlusMAD = (
         "mad",
@@ -408,6 +452,7 @@ class PeakThresholdMethod(DocumentedStrEnum):
         median absolute deviation); direction 'Down': lie that far below it. A classic noise threshold; uses the
         whole section, so it does not follow a drifting baseline.
         """,
+        "The peak value must exceed the median by N robust standard deviations.",
     )
 
 
@@ -424,6 +469,7 @@ class RiseThresholdMethod(DocumentedStrEnum):
         No minimum rise: every peak that the signal reached from a trough counts, unless the minimum slope rejects
         it.
         """,
+        "No minimum rise. Only the minimum slope can reject a peak.",
     )
     FixedValue = (
         "fixed",
@@ -431,6 +477,7 @@ class RiseThresholdMethod(DocumentedStrEnum):
         The rise must reach the given value, in the units of the processed signal. Has to be set anew for every
         recording, since the signal level depends on the sensor.
         """,
+        "The rise must reach a fixed value, in signal units.",
     )
     PercentOfTypicalRise = (
         "typical_rise",
@@ -441,6 +488,7 @@ class RiseThresholdMethod(DocumentedStrEnum):
         40 % is a good start. With a reference window the percentile is taken from the peaks within that many
         seconds, for a signal that weakens or strengthens over time.
         """,
+        "The rise must reach N % of a typical beat's rise. Recommended.",
     )
 
 
@@ -459,6 +507,7 @@ class WFDBPeakDirection(DocumentedStrEnum):
         Tries 'Up' and 'Down' and keeps the one whose peaks have the larger mean absolute amplitude. Use when the
         polarity of the recording is unknown.
         """,
+        "Tries Up and Down and keeps the one with larger peaks. For unknown polarity.",
     )
 
 
@@ -679,6 +728,7 @@ class IncompleteWindowMethod(DocumentedStrEnum):
         Scale the peak count of a short window up to the full window length before converting it to beats per
         minute. The rate covers the whole section; the last values rest on fewer beats.
         """,
+        "Scale the peak count of a short window up to the full window length.",
     )
     RepeatLast = ("repeat_last", "Give every short window the rate of the last complete window.")
 

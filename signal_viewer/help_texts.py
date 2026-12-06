@@ -47,9 +47,12 @@ def enum_doc(member: object) -> str:
 
 
 def enum_tooltip(member: object) -> str:
-    """`enum_doc` as a rich-text tooltip, so Qt wraps it, or an empty string. Pass as `doc_data` to combo boxes."""
-    doc = enum_doc(member)
-    return f"<p>{doc}</p>" if doc else ""
+    """
+    The member's one-line summary (`DocumentedStrEnum.summary`) as a rich-text tooltip, so Qt wraps it, or an empty
+    string. Pass as `doc_data` to combo boxes. The full description (`enum_doc`) goes into What's This.
+    """
+    summary = getattr(member, "summary", "") or enum_doc(member)
+    return f"<p>{summary}</p>" if summary else ""
 
 
 def anchor_for(widget_name: str) -> str:
@@ -189,7 +192,7 @@ HELP_TEXTS: dict[str, HelpText] = {
     "sf_steps": HelpText(
         "Filter steps, applied from top to bottom. Select one to edit it.",
         whats_this="The filter steps of the configuration. They are applied from top to bottom, each to the outcome of the one "
-        "before. Select a step to edit it in the Preprocessing group below the list. An empty list means the signal "
+        "before. Select a step to edit it in the Preprocessing parameters group below the list. An empty list means the signal "
         "is not filtered.",
     ),
     "sf_add_step": HelpText("Add a Butterworth filter step below the selected one."),
@@ -258,7 +261,7 @@ HELP_TEXTS: dict[str, HelpText] = {
         "Detector first, then refinements, applied from top to bottom. Select one to edit it.",
         whats_this="The detection steps of the configuration. The first step is the peak detector, which finds the candidate "
         "peaks in the processed signal. Every step below it is a refinement that works on the peaks the step above "
-        "it left, from top to bottom. Select a step to edit it in the Peak detection group below the list. Find "
+        "it left, from top to bottom. Select a step to edit it in the Peak detection parameters group below the list. Find "
         "Peaks in Selection (Ctrl+F) runs the same steps on the selected stretch of the signal only.",
     ),
     "peak_add_step": HelpText(
@@ -672,9 +675,7 @@ def _bind_enum_whats_this(combo: EnumComboBox, text: HelpText, trailer: str, anc
     """
     Adds the description of the selected member to the combo box What's This text and keeps it current.
 
-    The tooltip stays short; the entries of the open dropdown carry the descriptions as their own tooltips. The
-    description is read from the selected member itself: the item's tooltip role holds it already wrapped in HTML
-    (`enum_tooltip`), which cannot be nested in a paragraph.
+    The tooltip stays short; the entries of the open dropdown carry the one-line summaries as their own tooltips.
     """
 
     def refresh(*_args: object) -> None:

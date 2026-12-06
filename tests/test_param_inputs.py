@@ -1179,19 +1179,17 @@ def test_set_default_search_radius_leaves_the_steps_of_the_shown_configuration(i
 def test_step_inputs_sit_in_collapsible_groups_and_the_lists_do_not(inputs: ParameterInputs) -> None:
     """The user guide names what a click on each group title hides; the lists and their buttons are always shown."""
     ui = inputs.editor.ui
-    preprocessing, standardization, detection = (
-        ui.sf_steps_collapsible,
-        ui.std_collapsibleWidget,
-        ui.peak_steps_collapsible,
-    )
-    groups = (preprocessing, standardization, detection)
+    preprocessing, detection = ui.sf_steps_collapsible, ui.peak_steps_collapsible
+    groups = (preprocessing, detection)
 
-    assert [group.get_title() for group in groups] == ["Preprocessing", "Standardization", "Peak detection"]
+    assert [group.get_title() for group in groups] == ["Preprocessing parameters", "Peak detection parameters"]
     assert all(group.get_expanded() for group in groups), "every group starts expanded"
 
-    assert preprocessing.isAncestorOf(ui.sf_method)
-    assert preprocessing.isAncestorOf(standardization), "the standardization hides together with the filter inputs"
-    assert standardization.isAncestorOf(ui.std_method) and not standardization.isAncestorOf(ui.sf_method)
+    # Filter inputs and standardization sit in two fixed sections of the Preprocessing group and hide together.
+    assert [ui.sf_groupBox.title().strip(), ui.std_groupBox.title().strip()] == ["Filtering", "Standardization"]
+    assert preprocessing.isAncestorOf(ui.sf_groupBox) and ui.sf_groupBox.isAncestorOf(ui.sf_method)
+    assert preprocessing.isAncestorOf(ui.std_groupBox) and ui.std_groupBox.isAncestorOf(ui.std_method)
+    assert not ui.std_groupBox.isAncestorOf(ui.sf_method)
     assert detection.isAncestorOf(ui.peak_method) and detection.isAncestorOf(ui.stacked_widget_peak)
 
     always_shown = (ui.sf_steps, ui.sf_add_step, ui.sf_reset_step, ui.peak_steps, ui.peak_add_step, ui.peak_reset_step)
@@ -1205,7 +1203,7 @@ def test_collapsing_a_group_hides_its_inputs_and_keeps_the_configuration(inputs:
     shown = editor.get_config()
     edits: list[None] = []
     editor.sig_edited.connect(lambda: edits.append(None))
-    groups = (ui.std_collapsibleWidget, ui.sf_steps_collapsible, ui.peak_steps_collapsible)
+    groups = (ui.sf_steps_collapsible, ui.peak_steps_collapsible)
     group_inputs = (ui.sf_method, ui.std_method, ui.peak_method)
     assert all(widget.isVisibleTo(editor) for widget in group_inputs)
 
