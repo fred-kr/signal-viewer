@@ -160,10 +160,10 @@ class FileListModel(QtCore.QAbstractListModel):
 
         file_path = self._recent_files[row]
 
-        if role == ItemDataRole.DisplayRole:
-            return format_file_path(file_path, max_len=70)
-        elif role in [ItemDataRole.UserRole, ItemDataRole.ToolTipRole]:
-            return file_path
+        if role in [ItemDataRole.DisplayRole, ItemDataRole.UserRole, ItemDataRole.ToolTipRole]:
+            return format_file_path(file_path)
+        # elif role in [ItemDataRole.UserRole, ItemDataRole.ToolTipRole]:
+        #     return file_path
         return None
 
     @override

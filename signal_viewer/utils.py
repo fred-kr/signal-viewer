@@ -119,12 +119,14 @@ def make_qbrush(*args: PGBrush, **kwargs: Unpack[PGBrushKwargs]) -> QtGui.QBrush
     return pg.mkBrush(*args, **kwargs)
 
 
-def format_file_path(path: str, max_len: int = 50) -> str:
+def format_file_path(path: str, max_len: int = 0) -> str:
     """Shortens `path` to fit within `max_len` characters by replacing the middle part of the path with ellipsis."""
     path_obj = Path(path).resolve()
 
     len_name = len(path_obj.name)
-    if len_name >= max_len:
+    if max_len == 0:
+        return str(path_obj)
+    elif len_name >= max_len:
         name = f"{path_obj.name[: max_len - 3]}..."
         len_prefix = 0
     else:
