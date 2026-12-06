@@ -643,7 +643,7 @@
     <string>Open the Settings dialog (Ctrl+,)</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Plot click tolerances, filter stacking, the rate computation method, table precision and the text file separator. Changes apply when you press OK.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:reference/settings.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Plot click tolerances and time axis, table precision, the text file separator, and the application style and color scheme. Changes apply when you press OK or Apply.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:reference/settings.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+,</string>

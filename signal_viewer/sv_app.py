@@ -19,7 +19,8 @@ import pyside_config as qconfig
 from loguru import logger
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.enum_defs import GraphLowerPanel, InputFileFormat, SectionChange, TimeAxisMode
+from signal_viewer import appearance
+from signal_viewer.enum_defs import AppColorScheme, GraphLowerPanel, InputFileFormat, SectionChange, TimeAxisMode
 from signal_viewer.help_texts import PARAMETER_REFERENCE_PAGE
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.data_controller import Channel, DataController
@@ -1010,6 +1011,10 @@ class SVApp(QtCore.QObject):
             self.plot.set_time_axis_mode(TimeAxisMode(str(value)))  # also redraws the result plot
         elif (group, key) == ("Plot", "graph_lower_panel") and self.plot.lower_panel != GraphLowerPanel(str(value)):
             self.plot.set_lower_panel(GraphLowerPanel(str(value)))
+        elif (group, key) == ("Appearance", "style"):
+            appearance.apply_style(str(value))
+        elif (group, key) == ("Appearance", "color_scheme"):
+            appearance.apply_color_scheme(AppColorScheme(str(value)))
 
     @QtCore.Slot()
     def update_result_views(self) -> None:

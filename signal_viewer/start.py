@@ -35,9 +35,10 @@ def gui() -> None:
     )
     parser.add_argument(
         "--style",
-        default="windows11",
-        choices=["windows11", "windowsvista", "Windows", "Fusion"],
-        help="Start the app with the selected style.",
+        help=(
+            "Qt style for this run, overriding Settings > Appearance > Style without changing it. Any name Qt offers "
+            "on this platform, e.g. Fusion, windows11, windowsvista, Windows."
+        ),
     )
     args = parser.parse_args()
 
@@ -56,7 +57,7 @@ def gui() -> None:
 
     app_name = "SignalViewer - Debug" if args.debug else "SignalViewer"
     org_name = "devduck"
-    from PySide6 import QtCore, QtGui, QtWidgets
+    from PySide6 import QtCore, QtWidgets
 
     # Set before anything that depends on QStandardPaths or QSettings. The static setters work without an
     # application instance.
@@ -103,30 +104,14 @@ def gui() -> None:
         enableExperimental=args.use_experimental,
         segmentedLineMode="auto",
     )
+    from signal_viewer import appearance
     from signal_viewer.sv_app import SVApp
+    from signal_viewer.sv_config import Config
 
     app = QtWidgets.QApplication(sys.argv)
     # Must follow the QApplication constructor: the windows11 style reads platform state in its constructor and
     # crashes (access violation, no Python traceback) when created before the application exists.
-    app.setStyle(args.style if sys.platform == "win32" else "Fusion")
-
-    import signal_viewer.generated.rc_icon_themes  # noqa: F401  registers :/icon-themes
-
-    def apply_icon_theme(scheme: QtCore.Qt.ColorScheme | None = None) -> None:
-        """Selects the icon theme that contrasts with the current color scheme and repaints every widget."""
-        if scheme is None:
-            scheme = QtGui.QGuiApplication.styleHints().colorScheme()
-        if scheme == QtCore.Qt.ColorScheme.Unknown:  # platform doesn't report one: judge by the palette
-            dark = QtGui.QGuiApplication.palette().color(QtGui.QPalette.ColorRole.Window).lightness() < 128
-        else:
-            dark = scheme == QtCore.Qt.ColorScheme.Dark
-        QtGui.QIcon.setThemeName("dark" if dark else "light")
-        for widget in QtWidgets.QApplication.allWidgets():
-            widget.update()
-
-    QtGui.QIcon.setThemeSearchPaths([":/icon-themes", *QtGui.QIcon.themeSearchPaths()])
-    apply_icon_theme()
-    app.styleHints().colorSchemeChanged.connect(apply_icon_theme)
+    appearance.install(app, args.style or Config.appearance.style, Config.appearance.color_scheme)
 
     sv_app = SVApp()
     sv_app.gui.show()

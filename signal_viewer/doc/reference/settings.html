@@ -35,6 +35,14 @@ the <code>--reset-settings</code> <a href="command_line.html">command line flag<
     <tr><td>Text file separator</td><td>Tab</td><td>Character between the fields of a <code>.txt</code> file: Tab, Space, Comma, Semicolon or Pipe. <code>.csv</code> files always use the comma and <code>.tsv</code> files the tab. Takes effect on the next file opened.</td></tr>
 </table>
 
+<h2 id="appearance"><a name="appearance"></a>Appearance</h2>
+
+<table border="1" cellspacing="0" cellpadding="5">
+    <tr><th>Setting</th><th>Default</th><th>Meaning</th></tr>
+    <tr><td>Style</td><td>windows11 on Windows, Fusion elsewhere</td><td>The Qt style that draws buttons, menus and other controls. The list holds the styles available on your platform; on Windows these are windows11, windowsvista, Windows and Fusion. Takes effect immediately. The <code>--style</code> <a href="command_line.html">command line flag</a> overrides it for one run without changing it.</td></tr>
+    <tr><td>Color scheme</td><td>System</td><td><b>System</b>: follow the light or dark mode of the operating system, including later changes. <b>Light</b> or <b>Dark</b>: always that, whatever the operating system uses. Takes effect immediately; the icons switch with it. The windowsvista style has no dark palette and stays light with <b>Dark</b>.</td></tr>
+</table>
+
 <p>The application also stores the last used folders, the last chosen sampling rate and channels (pre-selected when
 the next file has the same column), the configuration selected in the Parameter Inputs dock, the recent-files list
 and the window layout. These have no entry in the dialog.</p>

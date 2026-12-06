@@ -59,6 +59,7 @@ view, or **Shift+F1** and then click any control to read what it does. The guide
 |---|---|
 | `--debug` | Verbose logging to the terminal and to `debug.log` in the per-user app data folder (Windows: `%LOCALAPPDATA%\devduck\SignalViewer - Debug`, macOS: `~/Library/Application Support/devduck/SignalViewer - Debug`). |
 | `--no-opengl` | Disable OpenGL rendering of plots. Try this if plots stay blank. |
+| `--style NAME` | Use the Qt style `NAME` (e.g. `Fusion`) for this run without changing Settings > Appearance > Style. An unavailable name falls back to the default style. |
 | `--reset-settings` | Delete stored settings and start with defaults. |
 | `--version` | Print the version and exit. |
 | `--self-test` | Build the whole GUI off-screen and exit. Used to smoke-test packaged builds. |

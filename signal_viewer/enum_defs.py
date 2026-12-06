@@ -98,6 +98,24 @@ class GraphLowerPanel(DocumentedStrEnum):
     )
 
 
+class AppColorScheme(DocumentedStrEnum):
+    """Whether the application is drawn light or dark (Settings > Appearance). Applied by `appearance`."""
+
+    System = (
+        "system",
+        "Follow the light or dark mode of the operating system, including later changes. The default.",
+        "Follow the operating system's light or dark mode. The default.",
+    )
+    Light = ("light", "Always light, whatever the operating system uses.")
+    Dark = (
+        "dark",
+        """
+        Always dark, whatever the operating system uses. The windowsvista style has no dark palette and stays light.
+        """,
+        "Always dark. The windowsvista style stays light.",
+    )
+
+
 class TextFileSeparator(DocumentedStrEnum):
     """Field separator used when reading `.txt` files (Settings > Data). `.csv` and `.tsv` ignore it."""
 

@@ -20,7 +20,14 @@ from PySide6 import QtCore, QtWidgets
 from pyside_config import config_field
 from pyside_widgets import EnumComboBox
 
-from signal_viewer.enum_defs import DocumentedStrEnum, GraphLowerPanel, TextFileSeparator, TimeAxisMode
+from signal_viewer.appearance import DEFAULT_STYLE
+from signal_viewer.enum_defs import (
+    AppColorScheme,
+    DocumentedStrEnum,
+    GraphLowerPanel,
+    TextFileSeparator,
+    TimeAxisMode,
+)
 from signal_viewer.help_texts import enum_tooltip
 from signal_viewer.utils import get_app_dir
 
@@ -98,6 +105,42 @@ class DataConfig:
 data = qconfig.get_config(DataConfig)
 
 
+def _style_combo_box() -> QtWidgets.QComboBox:
+    """A combo box listing the Qt styles available on this platform, with the style name as item data."""
+    combo = QtWidgets.QComboBox()
+    style_names = QtWidgets.QStyleFactory.keys()
+    for name in style_names:
+        combo.addItem(name, name)
+    return combo
+
+
+@qconfig.config(group="Appearance")
+class AppearanceConfig:
+    """How the application looks. Applied by `signal_viewer.appearance`."""
+
+    style: str = config_field(
+        default=DEFAULT_STYLE,
+        label="Style",
+        editor=_style_combo_box,
+        description=(
+            "The Qt style that draws buttons, menus and other controls. The list holds the styles available on\n"
+            "this platform. The --style command line flag overrides it for one run."
+        ),
+    )
+    color_scheme: AppColorScheme = config_field(
+        default=AppColorScheme.System,
+        label="Color scheme",
+        editor=functools.partial(_enum_combo_box, AppColorScheme),
+        description=(
+            "Light, dark, or following the operating system. The windowsvista style has no dark palette and\n"
+            "stays light."
+        ),
+    )
+
+
+appearance = qconfig.get_config(AppearanceConfig)
+
+
 @qconfig.config(group="Internal", hidden=True)
 class InternalConfig:
     """State the application remembers between runs. Not shown in the Settings dialog."""
@@ -129,8 +172,12 @@ internal = qconfig.get_config(InternalConfig)
 
 
 class Config(NamedTuple):
-    """Namespace giving access to every settings group: `Config.plot`, `Config.data`, `Config.internal`."""
+    """
+    Namespace giving access to every settings group: `Config.plot`, `Config.data`, `Config.appearance`,
+    `Config.internal`.
+    """
 
     plot = plot
     data = data
+    appearance = appearance
     internal = internal

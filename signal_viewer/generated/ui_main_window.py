@@ -544,7 +544,7 @@ class Ui_MainWindow(object):
         self.action_show_settings.setToolTip(QCoreApplication.translate("MainWindow", u"Open the Settings dialog (Ctrl+,)", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(whatsthis)
-        self.action_show_settings.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Plot click tolerances, filter stacking, the rate computation method, table precision and the text file separator. Changes apply when you press OK.</p><p><a href=\"help:reference/settings.html\">Open the user guide</a></p>", None))
+        self.action_show_settings.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Plot click tolerances and time axis, table precision, the text file separator, and the application style and color scheme. Changes apply when you press OK or Apply.</p><p><a href=\"help:reference/settings.html\">Open the user guide</a></p>", None))
 #endif // QT_CONFIG(whatsthis)
 #if QT_CONFIG(shortcut)
         self.action_show_settings.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+,", None))

@@ -192,6 +192,9 @@
             <keyword name="Click radius" ref="reference/settings.html"/>
             <keyword name="Float precision" ref="reference/settings.html"/>
             <keyword name="Text file separator" ref="reference/settings.html"/>
+            <keyword name="Style" ref="reference/settings.html#appearance"/>
+            <keyword name="Color scheme" ref="reference/settings.html#appearance"/>
+            <keyword name="Dark mode" ref="reference/settings.html#appearance"/>
             <keyword name="Rate computation method" ref="user_guide/results.html#rate"/>
             <keyword name="Command line" ref="reference/command_line.html"/>
             <keyword name="Debug log" ref="reference/command_line.html"/>
