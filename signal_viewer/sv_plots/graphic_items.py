@@ -560,14 +560,38 @@ class ClickableRegionItem(pg.LinearRegionItem):
             self.setMouseHover(False)
 
 
+def pixel_runs(
+    starts: npt.NDArray[np.float64],
+    stops: npt.NDArray[np.float64],
+    left: float,
+    right: float,
+    n_px: int,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """
+    Merges the ranges `starts[i]..stops[i]` (sorted, not overlapping, stop exclusive) into runs of whole pixel
+    columns, for a view from `left` to `right` that is `n_px` columns wide.
+
+    A column belongs to a run when a range overlaps it, however little. Returns the left and the right x-value of
+    every run. So no run is narrower than one column (a range far narrower than a pixel still shows), and there are
+    at most `n_px / 2 + 1` runs however many ranges there are.
+    """
+    edges = np.linspace(left, right, max(n_px, 1) + 1)
+    # Per column: the first range that ends after its left edge, and how many ranges start before its right edge.
+    first = np.searchsorted(stops, edges[:-1], side="right")
+    n_started = np.searchsorted(starts, edges[1:], side="left")
+    change = np.diff((first < n_started).astype(np.int8), prepend=0, append=0)
+    return edges[np.flatnonzero(change == 1)], edges[np.flatnonzero(change == -1)]
+
+
 class RangeStripItem(pg.GraphicsObject):
     """
     A horizontal strip at a fixed height of a plot, filled over a list of x-ranges.
 
-    Used for the rows of the double beat track, of which a long recording has thousands of marks: one item paints all
-    of them, and only those in view. The strip keeps its place and thickness on screen (fractions of the view height),
-    whatever the y-range; its bounding rectangle (and so its tooltip) covers only its own band. Add it with
-    `ignoreBounds=True` so it does not take part in auto-ranging.
+    Used for the rows of the double beat track and for their copies along the bottom edge of the overview. A long
+    recording has thousands of marks: one item paints all of them, merged into runs of whole pixel columns
+    (`pixel_runs`), so a mark narrower than a pixel still shows as one column. The strip keeps its place and
+    thickness on screen (fractions of the view height), whatever the y-range; its bounding rectangle (and so its
+    tooltip) covers only its own band. Add it with `ignoreBounds=True` so it does not take part in auto-ranging.
     """
 
     def __init__(self, color: QtGui.QColor, bottom: float, top: float) -> None:
@@ -617,9 +641,16 @@ class RangeStripItem(pg.GraphicsObject):
         if view is None or self._starts.size == 0:
             return
         y0, height = self._band(view)
-        first = int(np.searchsorted(self._stops, view.left(), side="right"))
-        last = int(np.searchsorted(self._starts, view.right(), side="left"))
+        view_box = self.getViewBox()
+        n_px = round(view_box.width()) if view_box is not None else 1
+        lefts, rights = pixel_runs(self._starts, self._stops, view.left(), view.right(), n_px)
+        if lefts.size == 0:
+            return
         painter.setPen(QtCore.Qt.PenStyle.NoPen)
         painter.setBrush(self._brush)
-        for start, stop in zip(self._starts[first:last].tolist(), self._stops[first:last].tolist(), strict=True):
-            painter.drawRect(QtCore.QRectF(start, y0, stop - start, height))
+        painter.drawRects(
+            [
+                QtCore.QRectF(run_left, y0, run_right - run_left, height)
+                for run_left, run_right in zip(lefts.tolist(), rights.tolist(), strict=True)
+            ]
+        )

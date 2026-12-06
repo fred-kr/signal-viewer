@@ -1,10 +1,11 @@
 """
 `PlotController`: the pyqtgraph plots of the Graph page. From the top: the signal with its peaks, the double beat
 track (only for a section with a double beat check), the rate or peak spacing, and the collapsible overview of the
-whole section. The first three share the time axis.
+whole section, which repeats the double beat marks along its bottom edge. The first three share the time axis.
 """
 
 import datetime as dt
+import warnings
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, cast
 
@@ -54,14 +55,18 @@ DOUBLE_BEAT_STRIPS: dict[str, tuple[SVGColors, str, str]] = {
     RATE_ELEVATED_COL: (SVGColors.LightGrey, "elevated rate", "rate"),
 }
 """
-Colour, name (strip tooltip) and row label (left axis) of each double beat mark, from the top of the double beat
-track downwards.
+Colour, name (strip tooltip) and row label (left axis of the track) of each double beat mark, from the top
+downwards. The double beat track shows them as labelled rows, the overview as thin rows along its bottom edge.
 """
 
 TRACK_HEIGHT = 64
 """Height in pixels of the double beat track between the two plots."""
 OVERVIEW_HEIGHT = 80
-"""Height in pixels of the overview plot under the two plots."""
+"""Height in pixels of the overview plot under the two plots, for a section without a double beat check."""
+OVERVIEW_BAND_HEIGHT = 16
+"""Height in pixels the rows of the double beat marks add to the overview: 4 px per mark."""
+OVERVIEW_BAND_SHARE = OVERVIEW_BAND_HEIGHT / (OVERVIEW_HEIGHT + OVERVIEW_BAND_HEIGHT)
+"""Share of the overview's height, from its bottom edge, that those rows take. The signal is drawn above it."""
 
 
 def left_axis_width(font: QtGui.QFont | None = None) -> int:
@@ -111,6 +116,9 @@ class PlotController(QtCore.QObject):
         self.rate_marker_regions: list[pg.LinearRegionItem] = []  # the same spans on the rate (bpm) plot
         # Marks of the double beat check: one strip per mark (`DOUBLE_BEAT_STRIPS`) in the double beat track.
         self.double_beat_strips: dict[str, RangeStripItem] = {}
+        # The same marks over the whole section, as thin rows along the bottom edge of the overview.
+        self.overview_strips: dict[str, RangeStripItem] = {}
+        self._overview_band = False  # whether the overview keeps its bottom band free for those rows
         self._syncing_overview = False  # set while the overview window and the plots' x-range follow each other
         self._show_regions = False
         self._section_model: SectionListModel | None = None
@@ -139,9 +147,12 @@ class PlotController(QtCore.QObject):
         overview_widget.setFixedHeight(OVERVIEW_HEIGHT)
         overview_widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
         overview_panel = CollapsibleWidget(
-            title="Overview", content_widget=overview_widget, expanded=Config.internal.overview_expanded
+            title="Overview", content_widget=overview_widget, expanded=Config.internal.overview_expanded, animated=False
         )
-        overview_panel.setToolTip("The whole active section; the shaded window is the span shown in the plots above.")
+        overview_panel.setToolTip(
+            "The whole active section; the shaded window is the span shown in the plots above. With a double beat "
+            "check, the rows along the bottom edge are those of the double beat track."
+        )
         overview_panel.sig_expanded_changed.connect(self._on_overview_expanded_changed)
 
         widget_layout.addWidget(main_plot_widget)
@@ -205,17 +216,8 @@ class PlotController(QtCore.QObject):
         vb.setXLink("main_plot")
 
         n = len(DOUBLE_BEAT_STRIPS)
-        gap = 0.08 / n
-        ticks = []
-        for row, (name, (color, label, short)) in enumerate(DOUBLE_BEAT_STRIPS.items()):
-            bottom, top = (n - row - 1) / n, (n - row) / n
-            qcolor = color.qcolor()
-            qcolor.setAlpha(230)
-            strip = RangeStripItem(qcolor, bottom + gap, top - gap)
-            strip.setToolTip(f"Double beat check: {label}")
-            plot_item.addItem(strip, ignoreBounds=True)
-            self.double_beat_strips[name] = strip
-            ticks.append(((bottom + top) / 2, short))
+        self.double_beat_strips = self._add_double_beat_strips(plot_item, band_height=1.0, gap=0.08 / n)
+        ticks = [((n - row - 0.5) / n, short) for row, (_, _, short) in enumerate(DOUBLE_BEAT_STRIPS.values())]
         axis = plot_item.getAxis("left")
         axis.setTicks([ticks])
         axis.setStyle(tickLength=0)
@@ -225,18 +227,40 @@ class PlotController(QtCore.QObject):
             + ". A row is filled where its mark is set."
         )
 
+    @staticmethod
+    def _add_double_beat_strips(plot_item: pg.PlotItem, band_height: float, gap: float) -> dict[str, RangeStripItem]:
+        """
+        Adds one strip per mark of `DOUBLE_BEAT_STRIPS` to `plot_item`, stacked in that order from the top of a band
+        that takes `band_height` of the view height, from its bottom edge. `gap` (also a share of the view height)
+        is left free above and below every strip. Returns the strips by mark name.
+        """
+        n = len(DOUBLE_BEAT_STRIPS)
+        strips: dict[str, RangeStripItem] = {}
+        for row, (name, (color, label, _)) in enumerate(DOUBLE_BEAT_STRIPS.items()):
+            bottom, top = band_height * (n - row - 1) / n, band_height * (n - row) / n
+            qcolor = color.qcolor()
+            qcolor.setAlpha(230)
+            strip = RangeStripItem(qcolor, bottom + gap, top - gap)
+            strip.setToolTip(f"Double beat check: {label}")
+            plot_item.addItem(strip, ignoreBounds=True)
+            strips[name] = strip
+        return strips
+
     def _setup_overview(self) -> None:
         """
         The overview under the plots: the whole signal of the active section and a window over the span the plots
         show. Dragging the window (or its edges), clicking, dragging or wheeling on the overview moves the plots, and
-        the plots move the window.
+        the plots move the window. Along its bottom edge it has one thin row per double beat mark, in the order and
+        colours of the double beat track; `_set_overview_band_shown` makes room for them.
         """
         plot_item = cast(pg.PlotItem, self.pw_overview.getPlotItem())
         plot_item.hideAxis("bottom")
         plot_item.hideButtons()
         plot_item.getAxis("left").setStyle(showValues=False, tickLength=0)
         vb = cast(OverviewViewBox, plot_item.vb)
-        vb.enableAutoRange(x=False, y=True)
+        # Auto-range pads both ends alike, so it cannot keep the band of the rows free: `_fit_overview_y` sets the range.
+        vb.enableAutoRange(x=False, y=False)
+        self.overview_strips = self._add_double_beat_strips(plot_item, band_height=OVERVIEW_BAND_SHARE, gap=0.0)
 
         self.overview_curve = pg.PlotDataItem(
             pen=make_qpen(SVGColors.DodgerBlue, width=1),
@@ -467,6 +491,35 @@ class PlotController(QtCore.QObject):
             return
         self.overview_window.setBounds((0, n_samples))
         self.pw_overview.getPlotItem().vb.setXRange(0, n_samples, padding=0.0)
+        self._fit_overview_y()
+
+    def _fit_overview_y(self) -> None:
+        """
+        Fits the y-range of the overview to its signal, with 5 % of the signal's span free above and below. While the
+        rows of the double beat marks show, the signal ends above them: the bottom `OVERVIEW_BAND_SHARE` stays free.
+        """
+        y_data = self.overview_curve.yData
+        if y_data is None or y_data.size == 0:
+            return
+        with np.errstate(invalid="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # "All-NaN slice encountered"
+            low, high = float(np.nanmin(y_data)), float(np.nanmax(y_data))
+        if not (np.isfinite(low) and np.isfinite(high)):
+            return
+        span = (high - low) or 1.0
+        top = high + 0.05 * span
+        band = OVERVIEW_BAND_SHARE if self._overview_band else 0.0
+        height = 1.1 * span / (1.0 - band)
+        self.pw_overview.getPlotItem().vb.setYRange(top - height, top, padding=0.0)
+
+    def _set_overview_band_shown(self, shown: bool) -> None:
+        """
+        Shows or hides the band of the double beat rows along the bottom edge of the overview. The band adds its
+        height to the overview, so the signal above it keeps the height it has without a check.
+        """
+        self._overview_band = shown
+        self.pw_overview.setFixedHeight(OVERVIEW_HEIGHT + (OVERVIEW_BAND_HEIGHT if shown else 0))
+        self._fit_overview_y()
 
     @QtCore.Slot(int)
     def update_time_axis_scale(self, sampling_rate: int) -> None:
@@ -516,6 +569,7 @@ class PlotController(QtCore.QObject):
         # The track and the overview are separate plots, which keep their items.
         self.set_double_beat_ranges({})
         self.pw_track.setVisible(False)
+        self._set_overview_band_shown(False)
         self._set_overview_data(None)
         self._lower_panel_section = None
         self._remove_plot_data_items()
@@ -695,11 +749,14 @@ class PlotController(QtCore.QObject):
                 self._draw_lower_panel(section)
         if SectionChange.MARKERS in flags:
             self.set_marker_ranges(section.marker_ranges())
-        # The marks describe the peaks, so a peak change moves them too. The track shows only for a checked section.
+        # The marks describe the peaks, so a peak change moves them too. The track and the rows of the overview show
+        # only for a checked section.
         if flags & (SectionChange.DOUBLE_BEATS | SectionChange.PEAKS):
             checked = section.has_double_beat_check
             self.set_double_beat_ranges(section.double_beat_ranges() if checked else {})
             self.pw_track.setVisible(checked)
+            if checked != self._overview_band:
+                self._set_overview_band_shown(checked)
         if SectionChange.LOCK in flags:
             # The base section is created locked, so this also blocks edits on it.
             self.block_clicks = section.is_locked
@@ -864,12 +921,13 @@ class PlotController(QtCore.QObject):
 
     def set_double_beat_ranges(self, ranges: Mapping[str, Sequence[tuple[int, int]]]) -> None:
         """
-        Fills the rows of the double beat track (`DOUBLE_BEAT_STRIPS`) with the marks of the double beat check.
-        `ranges` maps the mark names (`constants.DOUBLE_BEAT_RESULT_COLS`) to inclusive section-index ranges; a missing
-        name clears that row. Showing or hiding the track is up to the caller.
+        Fills the rows of the double beat track and of the overview (`DOUBLE_BEAT_STRIPS`) with the marks of the
+        double beat check. `ranges` maps the mark names (`constants.DOUBLE_BEAT_RESULT_COLS`) to inclusive
+        section-index ranges; a missing name clears that row. Showing or hiding the rows is up to the caller.
         """
-        for name, strip in self.double_beat_strips.items():
-            strip.set_ranges(ranges.get(name, []))
+        for strips in (self.double_beat_strips, self.overview_strips):
+            for name, strip in strips.items():
+                strip.set_ranges(ranges.get(name, []))
 
     @staticmethod
     def _make_marker_region(start: int, stop: int) -> pg.LinearRegionItem:

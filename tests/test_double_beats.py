@@ -48,7 +48,8 @@ from signal_viewer.sv_data.processing_config import (
 from signal_viewer.sv_data.project_file import read_project, session_to_dict, write_project
 from signal_viewer.sv_data.section import Section, describe_double_beat_windows
 from signal_viewer.sv_gui import SVGUI
-from signal_viewer.sv_plots.plot_controller import DOUBLE_BEAT_STRIPS
+from signal_viewer.sv_plots.graphic_items import pixel_runs
+from signal_viewer.sv_plots.plot_controller import DOUBLE_BEAT_STRIPS, OVERVIEW_BAND_HEIGHT, OVERVIEW_HEIGHT
 from signal_viewer.sv_widgets.dock_param_inputs import ParameterInputs
 from signal_viewer.type_defs import DoubleBeatSettings, PeakDetectionRequest, PeaksLocalMaxima, PeakStep, RateSettings
 
@@ -826,6 +827,67 @@ def test_each_strip_covers_only_its_own_row(sv_app: SVApp) -> None:
     tops_down = [(rect.top() + rect.height(), rect.top()) for rect in rects]  # (upper, lower) edge, y grows upwards
     for (_, lower), (next_upper, _) in itertools.pairwise(tops_down):
         assert next_upper <= lower, "rows overlap"
+
+
+def overview_ranges(sv_app: SVApp) -> dict[str, int]:
+    """How many stretches each row along the bottom edge of the overview shows."""
+    return {name: strip.n_ranges for name, strip in sv_app.plot.overview_strips.items()}
+
+
+def test_the_overview_repeats_the_marks_and_grows_by_their_band(sv_app: SVApp) -> None:
+    plot = sv_app.plot
+    assert plot.pw_overview.maximumHeight() == OVERVIEW_HEIGHT
+
+    sv_app.data.update_double_beat_check(SETTINGS)
+    assert overview_ranges(sv_app) == strip_ranges(sv_app)
+    assert any(overview_ranges(sv_app).values())
+    assert plot.pw_overview.maximumHeight() == OVERVIEW_HEIGHT + OVERVIEW_BAND_HEIGHT
+
+    sv_app.data.set_active_section(sv_app.data.base_section_index)
+    assert not any(overview_ranges(sv_app).values())
+    assert plot.pw_overview.maximumHeight() == OVERVIEW_HEIGHT
+
+
+def test_the_overview_rows_stay_below_the_signal(sv_app: SVApp) -> None:
+    sv_app.data.update_double_beat_check(SETTINGS)
+    plot = sv_app.plot
+    lowest = float(np.nanmin(plot.overview_curve.yData))
+    rects = [strip.boundingRect() for strip in plot.overview_strips.values()]
+    assert all(rect.height() > 0 for rect in rects)
+    assert all(rect.top() + rect.height() < lowest for rect in rects)  # the upper edge: y grows upwards
+    # Without the rows the signal takes the whole height again.
+    (_, _), (bottom_with_rows, _) = plot.pw_overview.getPlotItem().vb.viewRange()
+    sv_app.gui.dock_parameters.ui.sig_update_double_beats.emit(None)
+    (_, _), (bottom_without, _) = plot.pw_overview.getPlotItem().vb.viewRange()
+    assert bottom_with_rows < bottom_without < lowest
+
+
+def runs(ranges: list[tuple[float, float]], left: float, right: float, n_px: int) -> list[tuple[float, float]]:
+    """The pixel runs of `ranges` (start, exclusive stop) as a list of `(left, right)`."""
+    starts = np.array([r[0] for r in ranges], dtype=np.float64)
+    stops = np.array([r[1] for r in ranges], dtype=np.float64)
+    lefts, rights = pixel_runs(starts, stops, left, right, n_px)
+    return list(zip(lefts.tolist(), rights.tolist(), strict=True))
+
+
+def test_a_mark_narrower_than_a_pixel_fills_one_column() -> None:
+    # 100 columns of 1000 samples each; the mark is 60 samples wide.
+    assert runs([(42_300, 42_360)], 0, 100_000, 100) == [(42_000, 43_000)]
+
+
+def test_marks_in_neighbouring_columns_merge_into_one_run() -> None:
+    assert runs([(1_100, 1_200), (2_500, 2_600), (7_000, 7_001)], 0, 10_000, 10) == [(1_000, 3_000), (7_000, 8_000)]
+
+
+def test_a_wide_mark_is_drawn_to_the_edges_of_its_columns() -> None:
+    assert runs([(250, 760)], 0, 1_000, 10) == [(200, 800)]
+
+
+def test_marks_outside_the_view_and_marks_touching_a_column_edge_draw_nothing_there() -> None:
+    assert runs([(0, 500), (9_000, 9_500)], 1_000, 2_000, 10) == []
+    # Ends exactly where column 3 begins, starts exactly where column 5 ends: neither fills a neighbour.
+    assert runs([(200, 300), (600, 700)], 0, 1_000, 10) == [(200, 300), (600, 700)]
+    assert runs([], 0, 1_000, 10) == []
 
 
 def test_check_double_beats_draws_the_strips_and_logs_the_outcome(sv_app: SVApp) -> None:
