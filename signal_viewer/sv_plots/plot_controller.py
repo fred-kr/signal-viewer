@@ -93,9 +93,7 @@ class PlotController(QtCore.QObject):
         self._time_menus: list[QtWidgets.QMenu] = []
         self._lower_panel = GraphLowerPanel(Config.plot.graph_lower_panel)
         self._lower_panel_actions: dict[GraphLowerPanel, QtGui.QAction] = {}
-        self._lower_panel_section: Section | None = (
-            None  # what the lower plot shows; redrawn when the panel is switched
-        )
+        self._lower_panel_section: Section | None = None
 
         self._setup_plot_widgets()
         self._setup_plot_items()
