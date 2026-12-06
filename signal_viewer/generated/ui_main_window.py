@@ -96,38 +96,27 @@ class Ui_MainWindow(object):
 
         self.action_create_new_section.setIcon(icon4)
         self.action_create_new_section.setMenuRole(QAction.MenuRole.NoRole)
-        self.action_toggle_auto_scaling = QAction(MainWindow)
-        self.action_toggle_auto_scaling.setObjectName(u"action_toggle_auto_scaling")
+        self.action_confirm_section = QAction(MainWindow)
+        self.action_confirm_section.setObjectName(u"action_confirm_section")
         icon5 = QIcon()
-        iconThemeName = u"AutoFitHeight"
+        iconThemeName = u"Checkmark"
         if QIcon.hasThemeIcon(iconThemeName):
             icon5 = QIcon.fromTheme(iconThemeName)
         else:
-            icon5.addFile(u"://icons/AutoFitHeight.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon5.addFile(u"://icons/Checkmark.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.action_toggle_auto_scaling.setIcon(icon5)
-        self.action_toggle_auto_scaling.setMenuRole(QAction.MenuRole.NoRole)
-        self.action_confirm_section = QAction(MainWindow)
-        self.action_confirm_section.setObjectName(u"action_confirm_section")
-        icon6 = QIcon()
-        iconThemeName = u"Checkmark"
-        if QIcon.hasThemeIcon(iconThemeName):
-            icon6 = QIcon.fromTheme(iconThemeName)
-        else:
-            icon6.addFile(u"://icons/Checkmark.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-
-        self.action_confirm_section.setIcon(icon6)
+        self.action_confirm_section.setIcon(icon5)
         self.action_confirm_section.setMenuRole(QAction.MenuRole.NoRole)
         self.action_cancel_section = QAction(MainWindow)
         self.action_cancel_section.setObjectName(u"action_cancel_section")
-        icon7 = QIcon()
+        icon6 = QIcon()
         iconThemeName = u"Dismiss"
         if QIcon.hasThemeIcon(iconThemeName):
-            icon7 = QIcon.fromTheme(iconThemeName)
+            icon6 = QIcon.fromTheme(iconThemeName)
         else:
-            icon7.addFile(u"://icons/Dismiss.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon6.addFile(u"://icons/Dismiss.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.action_cancel_section.setIcon(icon7)
+        self.action_cancel_section.setIcon(icon6)
         self.action_cancel_section.setMenuRole(QAction.MenuRole.NoRole)
         self.action_show_section_overview = QAction(MainWindow)
         self.action_show_section_overview.setObjectName(u"action_show_section_overview")
@@ -148,14 +137,14 @@ class Ui_MainWindow(object):
         self.action_unmark_selection.setMenuRole(QAction.MenuRole.ApplicationSpecificRole)
         self.action_show_user_guide = QAction(MainWindow)
         self.action_show_user_guide.setObjectName(u"action_show_user_guide")
-        icon8 = QIcon()
+        icon7 = QIcon()
         iconThemeName = u"BookQuestionMark"
         if QIcon.hasThemeIcon(iconThemeName):
-            icon8 = QIcon.fromTheme(iconThemeName)
+            icon7 = QIcon.fromTheme(iconThemeName)
         else:
-            icon8.addFile(u"://icons/BookQuestionMark.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon7.addFile(u"://icons/BookQuestionMark.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.action_show_user_guide.setIcon(icon8)
+        self.action_show_user_guide.setIcon(icon7)
         self.action_show_user_guide.setMenuRole(QAction.MenuRole.NoRole)
         self.action_about_qt = QAction(MainWindow)
         self.action_about_qt.setObjectName(u"action_about_qt")
@@ -165,25 +154,25 @@ class Ui_MainWindow(object):
         self.action_about_app.setMenuRole(QAction.MenuRole.AboutRole)
         self.action_remove_section = QAction(MainWindow)
         self.action_remove_section.setObjectName(u"action_remove_section")
-        icon9 = QIcon()
+        icon8 = QIcon()
         iconThemeName = u"SubtractCircle"
         if QIcon.hasThemeIcon(iconThemeName):
-            icon9 = QIcon.fromTheme(iconThemeName)
+            icon8 = QIcon.fromTheme(iconThemeName)
         else:
-            icon9.addFile(u"://icons/SubtractCircle.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon8.addFile(u"://icons/SubtractCircle.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.action_remove_section.setIcon(icon9)
+        self.action_remove_section.setIcon(icon8)
         self.action_remove_section.setMenuRole(QAction.MenuRole.NoRole)
         self.action_unlock_section = QAction(MainWindow)
         self.action_unlock_section.setObjectName(u"action_unlock_section")
-        icon10 = QIcon()
+        icon9 = QIcon()
         iconThemeName = u"LockOpen"
         if QIcon.hasThemeIcon(iconThemeName):
-            icon10 = QIcon.fromTheme(iconThemeName)
+            icon9 = QIcon.fromTheme(iconThemeName)
         else:
-            icon10.addFile(u"://icons/LockOpen.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+            icon9.addFile(u"://icons/LockOpen.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
 
-        self.action_unlock_section.setIcon(icon10)
+        self.action_unlock_section.setIcon(icon9)
         self.action_unlock_section.setMenuRole(QAction.MenuRole.NoRole)
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
@@ -574,13 +563,6 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(whatsthis)
         self.action_create_new_section.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm Section in the toolbar, or Cancel Section.</p><p>The region starts right after the previous section with the same length.</p><p><a href=\"help:user_guide/sections.html#create\">Open the user guide</a></p>", None))
-#endif // QT_CONFIG(whatsthis)
-        self.action_toggle_auto_scaling.setText(QCoreApplication.translate("MainWindow", u"Scale y-axis", None))
-#if QT_CONFIG(tooltip)
-        self.action_toggle_auto_scaling.setToolTip(QCoreApplication.translate("MainWindow", u"Automatically scale the y-axis to fit the currently visible data", None))
-#endif // QT_CONFIG(tooltip)
-#if QT_CONFIG(whatsthis)
-        self.action_toggle_auto_scaling.setWhatsThis(QCoreApplication.translate("MainWindow", u"<p>Rescales the signal plot so that the whole signal is visible after zooming or panning.</p><p><a href=\"help:user_guide/peak_detection.html#navigate\">Open the user guide</a></p>", None))
 #endif // QT_CONFIG(whatsthis)
         self.action_confirm_section.setText(QCoreApplication.translate("MainWindow", u"Confirm Section", None))
 #if QT_CONFIG(tooltip)

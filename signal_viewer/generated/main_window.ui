@@ -725,24 +725,6 @@
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
-  <action name="action_toggle_auto_scaling">
-   <property name="icon">
-    <iconset theme="AutoFitHeight">
-     <normaloff>://icons/AutoFitHeight.svg</normaloff>://icons/AutoFitHeight.svg</iconset>
-   </property>
-   <property name="text">
-    <string>Scale y-axis</string>
-   </property>
-   <property name="toolTip">
-    <string>Automatically scale the y-axis to fit the currently visible data</string>
-   </property>
-   <property name="whatsThis">
-    <string>&lt;p&gt;Rescales the signal plot so that the whole signal is visible after zooming or panning.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/peak_detection.html#navigate&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
-   </property>
-   <property name="menuRole">
-    <enum>QAction::MenuRole::NoRole</enum>
-   </property>
-  </action>
   <action name="action_confirm_section">
    <property name="icon">
     <iconset theme="Checkmark">
