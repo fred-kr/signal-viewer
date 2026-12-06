@@ -10,8 +10,6 @@ workers in `sv_data.workers` can run them on a snapshot of the frame.
 """
 
 import pprint
-
-# import re
 from collections.abc import Sequence
 from typing import Any, Literal, Unpack
 
@@ -21,8 +19,6 @@ import numpy.typing as npt
 import polars as pl
 import polars.selectors as ps
 from loguru import logger
-
-# import neurokit2 as
 from neurokit2.signal import signal_rate
 
 from signal_viewer.constants import (
@@ -58,7 +54,6 @@ from signal_viewer.sv_data.peak_detection import rise_before_peaks, run_peak_ste
 from signal_viewer.sv_data.processing_config import ProcessingConfig, direction_of
 from signal_viewer.sv_data.signal_processing import filter_signal, standardize_signal
 from signal_viewer.type_defs import (
-    DetailedSectionResultDict,
     DoubleBeatSettings,
     ManualPeakEditsDict,
     PeakStep,
@@ -66,7 +61,6 @@ from signal_viewer.type_defs import (
     ProcessingRequest,
     RateSettings,
     SectionMetadataDict,
-    SectionResultDict,
     SectionSummaryDict,
     SignalFilterKwargs,
     SignalStandardizeKwargs,
@@ -552,11 +546,6 @@ class SectionID(str):
     is deleted (`SectionListModel.refresh_section_ids`). Row 0 is always the base section.
     """
 
-    # def __init__(self, value: str) -> None:
-    #     if not re.match(r"^Section_[a-zA-Z0-9]+_[0-9]{3}$", value):
-    #         raise ValueError(f"SectionID must be of the form 'Section_<signal_name>_000', got '{value}'")
-    #     super().__init__()
-
     @staticmethod
     def default() -> SectionID:
         """The id a section carries until it is added to a model."""
@@ -600,9 +589,6 @@ class SectionMetadata:
             rate_computation_method=str(self.rate_computation_method),
         )
 
-    # def __repr__(self) -> str:
-    #     return pprint.pformat(self.to_dict(), indent=2, width=120, underscore_numbers=True)
-
 
 @attrs.define(repr=True)
 class SectionResult:
@@ -614,43 +600,43 @@ class SectionResult:
     rate_data: pl.DataFrame = attrs.field(factory=pl.DataFrame)
     is_locked: bool = attrs.field(default=False)
 
-    def has_peak_data(self) -> bool:
-        """Whether a peak result frame exists (the section was locked at least once)."""
-        return not self.peak_data.is_empty()
+    # def has_peak_data(self) -> bool:
+    #     """Whether a peak result frame exists (the section was locked at least once)."""
+    #     return not self.peak_data.is_empty()
 
-    def has_rate_data(self) -> bool:
-        """Whether a rate frame exists."""
-        return not self.rate_data.is_empty()
+    # def has_rate_data(self) -> bool:
+    #     """Whether a rate frame exists."""
+    #     return not self.rate_data.is_empty()
 
-    def to_dict(self) -> SectionResultDict:
-        """Both frames as structured numpy arrays."""
-        return SectionResultDict(
-            peak_data=self.peak_data.to_numpy(structured=True),
-            rate_data=self.rate_data.to_numpy(structured=True),
-        )
+    # def to_dict(self) -> SectionResultDict:
+    #     """Both frames as structured numpy arrays."""
+    #     return SectionResultDict(
+    #         peak_data=self.peak_data.to_numpy(structured=True),
+    #         rate_data=self.rate_data.to_numpy(structured=True),
+    #     )
 
 
-@attrs.define(frozen=True, repr=True)
-class DetailedSectionResult:
-    """
-    Class containing detailed information about a section. Created when a complete result is requested by the user.
-    """
+# @attrs.define(frozen=True, repr=True)
+# class DetailedSectionResult:
+#     """
+#     Class containing detailed information about a section. Created when a complete result is requested by the user.
+#     """
 
-    metadata: SectionMetadata = attrs.field()
-    section_dataframe: pl.DataFrame = attrs.field()
-    manual_peak_edits: ManualPeakEdits = attrs.field()
-    section_result: SectionResult = attrs.field()
-    rate_per_temperature: pl.DataFrame = attrs.field()
+#     metadata: SectionMetadata = attrs.field()
+#     section_dataframe: pl.DataFrame = attrs.field()
+#     manual_peak_edits: ManualPeakEdits = attrs.field()
+#     section_result: SectionResult = attrs.field()
+#     rate_per_temperature: pl.DataFrame = attrs.field()
 
-    def to_dict(self) -> DetailedSectionResultDict:
-        """Everything as plain dictionaries and structured arrays."""
-        return DetailedSectionResultDict(
-            metadata=self.metadata.to_dict(),
-            section_dataframe=self.section_dataframe.to_numpy(structured=True),
-            manual_peak_edits=self.manual_peak_edits.to_dict(),
-            section_result=self.section_result.to_dict(),
-            rate_per_temperature=self.rate_per_temperature.to_numpy(structured=True),
-        )
+#     def to_dict(self) -> DetailedSectionResultDict:
+#         """Everything as plain dictionaries and structured arrays."""
+#         return DetailedSectionResultDict(
+#             metadata=self.metadata.to_dict(),
+#             section_dataframe=self.section_dataframe.to_numpy(structured=True),
+#             manual_peak_edits=self.manual_peak_edits.to_dict(),
+#             section_result=self.section_result.to_dict(),
+#             rate_per_temperature=self.rate_per_temperature.to_numpy(structured=True),
+#         )
 
 
 class Section:
@@ -1542,22 +1528,22 @@ class Section:
         self._rate_is_synced = True
         self.set_locked(True)
 
-    def get_result(self) -> DetailedSectionResult:
-        """Everything about the section in one object; also writes the `is_manual` column into `data`."""
-        metadata = self.get_metadata()
-        self._add_manual_peak_edits_column()
-        section_df = self.data
-        manual_edits = self.manual_peak_edits
+    # def get_result(self) -> DetailedSectionResult:
+    #     """Everything about the section in one object; also writes the `is_manual` column into `data`."""
+    #     metadata = self.get_metadata()
+    #     self._add_manual_peak_edits_column()
+    #     section_df = self.data
+    #     manual_edits = self.manual_peak_edits
 
-        section_result = self._result_data
-        rate_per_temperature = self.get_mean_rate_per_temperature()
-        return DetailedSectionResult(
-            metadata=metadata,
-            section_dataframe=section_df,
-            manual_peak_edits=manual_edits,
-            section_result=section_result,
-            rate_per_temperature=rate_per_temperature,
-        )
+    #     section_result = self._result_data
+    #     rate_per_temperature = self.get_mean_rate_per_temperature()
+    #     return DetailedSectionResult(
+    #         metadata=metadata,
+    #         section_dataframe=section_df,
+    #         manual_peak_edits=manual_edits,
+    #         section_result=section_result,
+    #         rate_per_temperature=rate_per_temperature,
+    #     )
 
     def update_peak_data(
         self,

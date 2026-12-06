@@ -154,8 +154,6 @@ class SVApp(QtCore.QObject):
         self.gui.ui.action_cancel_section.triggered.connect(self._on_cancel_section)
         self.gui.ui.action_show_section_overview.toggled.connect(self.plot.set_regions_visible)
 
-        # self.gui.ui.action_toggle_auto_scaling.triggered.connect(self.plot.fit_y_axis)
-
         # `activated` fires for a choice made by the user only, not when the code moves the dropdown.
         self.gui.combo_box_section.activated.connect(self._on_section_combo_activated)
         self.gui.ui.action_remove_section.triggered.connect(self._on_remove_active_section)
@@ -539,7 +537,6 @@ class SVApp(QtCore.QObject):
 
         # A newly active section is a complete change from the viewer's point of view.
         self._on_section_changed(section, SectionChange.ALL)
-        # self.plot.fit_y_axis()
 
     @QtCore.Slot(object)
     def _on_sig_section_clicked(self, section: Section) -> None:

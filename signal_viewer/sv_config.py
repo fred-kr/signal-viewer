@@ -149,9 +149,9 @@ class InternalConfig:
         default=app_dir, description="The directory from which the last file was loaded."
     )
     last_output_dir: str = config_field(default=app_dir, description="The directory to which the last file was saved.")
-    last_sampling_rate: int = config_field(
-        default=0, description="The sampling rate from which the last file was loaded."
-    )
+    # last_sampling_rate: int = config_field(
+    #     default=0, description="The sampling rate from which the last file was loaded."
+    # )
     recent_files: list[str] = config_field(factory=list, description="List of recently opened files.")
     last_signal_column: str = config_field(default="", description="The name of the signal column in the last file.")
     last_info_column: str = config_field(default="", description="The name of the info column in the last file.")

@@ -365,14 +365,14 @@ class HelpController(QtCore.QObject):
             window.raise_()
             window.activateWindow()
 
-    def open_in_browser(self, ref: str = HOME_PAGE) -> None:
-        """Opens `ref` in the system web browser instead of the help window."""
-        page, _anchor = split_ref(ref)
-        target = self._doc_dir / page
-        if not target.is_file():
-            logger.error(f"Help page not found: {target}")
-            return
-        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(target)))
+    # def open_in_browser(self, ref: str = HOME_PAGE) -> None:
+    #     """Opens `ref` in the system web browser instead of the help window."""
+    #     page, _anchor = split_ref(ref)
+    #     target = self._doc_dir / page
+    #     if not target.is_file():
+    #         logger.error(f"Help page not found: {target}")
+    #         return
+    #     QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(target)))
 
     def close(self) -> None:
         """Closes the help window if it is open. Called when the main window closes."""

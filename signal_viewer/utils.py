@@ -7,28 +7,20 @@ column-name cleaning adapted from pyjanitor that gives every loaded column a saf
 """
 
 import datetime
-import enum
 import re
 import sys
 import unicodedata
 from collections.abc import Callable, Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Unpack
+from typing import TYPE_CHECKING, Any, Literal
 
-import numpy as np
-import numpy.typing as npt
-import pyqtgraph as pg
-from pyqtgraph.Point import Point
-from PySide6 import QtCore, QtGui, QtWidgets
-
-from signal_viewer.type_defs import PGBrush, PGBrushKwargs, PGColor, PGPen, PGPenKwargs
+from PySide6 import QtCore, QtWidgets
 
 MICRO = "\u03bc"
 
 if TYPE_CHECKING:
     from signal_viewer.sv_app import SVApp
-    from signal_viewer.sv_gui import SVGUI
 
 
 def human_readable_timedelta(
@@ -100,25 +92,6 @@ def sequence_repr(seq: Sequence[int | float]) -> str:
         return str(seq)
 
 
-def make_qcolor(*args: PGColor) -> QtGui.QColor:
-    """Creates a QColor from the provided arguments."""
-    return args[0] if isinstance(args[0], QtGui.QColor) else pg.mkColor(*args)
-
-
-def make_qpen(*args: PGPen, **kwargs: Unpack[PGPenKwargs]) -> QtGui.QPen:
-    """Creates a QPen from the provided arguments."""
-    if len(args) == 1 and isinstance(args[0], QtGui.QPen):
-        return args[0]
-    return pg.mkPen(*args, **kwargs)
-
-
-def make_qbrush(*args: PGBrush, **kwargs: Unpack[PGBrushKwargs]) -> QtGui.QBrush:
-    """Creates a QBrush from the provided arguments."""
-    if len(args) == 1 and isinstance(args[0], QtGui.QBrush):
-        return args[0]
-    return pg.mkBrush(*args, **kwargs)
-
-
 def format_file_path(path: str, max_len: int = 0) -> str:
     """Shortens `path` to fit within `max_len` characters by replacing the middle part of the path with ellipsis."""
     path_obj = Path(path).resolve()
@@ -137,16 +110,6 @@ def format_file_path(path: str, max_len: int = 0) -> str:
     return f"{prefix}.../{name}"
 
 
-def search_enum[T: enum.Enum](value: Any, enum_class: type[T]) -> T:
-    """
-    Searches for `value` in both names and values of `enum_class` and returns the corresponding enum member if found.
-    """
-    try:
-        return enum_class[value]
-    except KeyError:
-        return enum_class(value)
-
-
 def get_app() -> SVApp:
     """
     Get a reference to the `SVApp` instance.
@@ -158,11 +121,6 @@ def get_app() -> SVApp:
         raise RuntimeError("SVApp instance not found. Ensure the GUI is running and the SVGUI widget is present.")
 
 
-def get_gui() -> SVGUI:
-    """Get a reference to the `SVGUI` (main window) instance."""
-    return get_app().gui
-
-
 def app_version() -> str:
     """The installed package version, or `"unknown"` when the metadata is missing (plain checkout without install)."""
     try:
@@ -171,67 +129,13 @@ def app_version() -> str:
         return "unknown"
 
 
-def set_font(
-    widget: QtWidgets.QWidget,
-    font_size: int = 14,
-    weight: QtGui.QFont.Weight = QtGui.QFont.Weight.Normal,
-    family: str | None = None,
-) -> None:
-    """Changes size, weight and (optionally) family of the font of `widget`, in place."""
-    font = widget.font()
-    font.setPointSize(font_size)
-    font.setWeight(weight)
-    if family:
-        font.setFamily(family)
-    widget.setFont(font)
-
-
-type IsPlottable = np.float64 | np.intp | np.uintp
-
-
-def find_nearest_extrema[T: IsPlottable](
-    x_data: npt.NDArray[T],
-    y_data: npt.NDArray[T],
-    cursor_pos: Point | QtCore.QPoint | QtCore.QPointF,
-    search_radius: int,
-) -> tuple[T, T] | None:
-    """
-    Finds the data point near `cursor_pos` that a click most likely meant.
-
-    Only points within `search_radius` (in x units) of the cursor are considered. Of those, the point closest in x
-    is the default; the point closest in y replaces it when it lies closer to the cursor's y. Returns `(x, y)`, or
-    `None` when no point is within the radius.
-    """
-    cursor_x, cursor_y = cursor_pos.x(), cursor_pos.y()
-    left_idx = np.searchsorted(x_data, cursor_x - search_radius, side="left")
-    right_idx = np.searchsorted(x_data, cursor_x + search_radius, side="right")
-
-    valid_x = x_data[left_idx:right_idx]
-    valid_y = y_data[left_idx:right_idx]
-
-    x_distances = np.abs(valid_x - cursor_x)
-    y_distances = np.abs(valid_y - cursor_y)
-
-    extrema_idx = left_idx + np.argmin(x_distances)
-    extrema_val = y_data[extrema_idx]
-
-    extrema_idx_y = left_idx + np.argmin(y_distances)
-    extrema_val_y = y_data[extrema_idx_y]
-
-    if np.abs(extrema_val_y - cursor_y) < np.abs(extrema_val - cursor_y):
-        extrema_idx = extrema_idx_y
-        extrema_val = extrema_val_y
-
-    return x_data[extrema_idx], extrema_val
-
-
 def _clean_column_names(
     obj: str,
     strip_underscores: Literal["left", "right", "both", "l", "r", True] | None,
     case_type: str,
     remove_special: bool,
     strip_accents: bool,
-    truncate_limit: int,
+    # truncate_limit: int,
 ) -> str:
     """
     Function to clean the column names of a polars DataFrame.
@@ -247,7 +151,7 @@ def _clean_column_names(
         obj,
         strip_underscores=strip_underscores,
     )
-    obj = obj[:truncate_limit]
+    # obj = obj[:truncate_limit]
     return obj
 
 
@@ -299,7 +203,7 @@ def _strip_underscores_func(
     if strip_underscores not in underscore_options:
         raise ValueError(f"strip_underscores must be one of: {underscore_options}")
     if strip_underscores in {"left", "l"}:
-        return obj.strip("_")
+        return obj.lstrip("_")
     if strip_underscores in {"right", "r"}:
         return obj.rstrip("_")
     if strip_underscores in {True, "both"}:

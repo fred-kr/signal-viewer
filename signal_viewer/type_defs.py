@@ -9,63 +9,27 @@ class docstring because a `TypedDict` body may hold annotations only.
 
 import datetime
 import enum
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import attrs
-import numpy as np
-import numpy.typing as npt
 
 from signal_viewer.enum_defs import (
     IncompleteWindowMethod,
     PeakDetectionAlgorithm,
-    PeakDirection,
     PeakRefinementMethod,
-    PeakThresholdMethod,
-    PointSymbols,
     RateComputationMethod,
-    RiseThresholdMethod,
     StandardizationMethod,
-    SVGColors,
     WFDBPeakDirection,
 )
 
 if TYPE_CHECKING:
     from loguru import RecordException, RecordFile, RecordLevel, RecordProcess, RecordThread
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QBrush, QColor, QPainterPath, QPen
 
     from signal_viewer.sv_data.section import SectionID
 
-type PGColor = str | int | float | tuple[int, int, int] | tuple[int, int, int, int] | QColor | SVGColors
-"""Anything `pyqtgraph.mkColor` accepts."""
-type PGPen = PGColor | QPen | PGPenKwargs | None
-"""Anything `pyqtgraph.mkPen` accepts."""
-type PGBrush = PGColor | QBrush | PGBrushKwargs | None
-"""Anything `pyqtgraph.mkBrush` accepts."""
-
-type PGPointSymbols = PointSymbols | QPainterPath | str
-"""Scatter symbol: a `PointSymbols` name, a custom path, or a pyqtgraph symbol string."""
-
 type UpdatePeaksAction = Literal["add", "remove"]
 """What a manual peak edit does at the given indices (`Section.update_peaks`)."""
-
-
-class PGPenKwargs(TypedDict, total=False):
-    """Keyword arguments of `pyqtgraph.mkPen`."""
-
-    color: PGColor
-    width: float
-    cosmetic: bool
-    dash: Sequence[float] | None
-    style: Qt.PenStyle | None
-    hsv: tuple[float, float, float, float]
-
-
-class PGBrushKwargs(TypedDict, total=False):
-    """Keyword arguments of `pyqtgraph.mkBrush`."""
-
-    color: PGColor
 
 
 class MetadataDict(TypedDict):
@@ -178,50 +142,41 @@ type PeakDetectionAlgorithmParameters = (
 """Parameters of whichever detector a `PeakStep` names; `None` for methods without parameters."""
 
 
-class PeaksAmplitudeThreshold(TypedDict):
-    """
-    `PeakRefinementMethod.AmplitudeThreshold`. `value` is in signal units, percent or a MAD factor, depending on
-    `method`; `reference_window` in seconds (0 = the whole signal) makes the relative methods local;
-    `fixed_minimum` (0 = off) is a second threshold in signal units (a prominence for `PercentOfMedianProminence`)
-    that a peak has to pass as well; `prominence_window` in seconds is how far on either side of a peak its
-    prominence is measured.
-    """
+# class PeaksAmplitudeThreshold(TypedDict):
+#     """
+#     `PeakRefinementMethod.AmplitudeThreshold`. `value` is in signal units, percent or a MAD factor, depending on
+#     `method`; `reference_window` in seconds (0 = the whole signal) makes the relative methods local;
+#     `fixed_minimum` (0 = off) is a second threshold in signal units (a prominence for `PercentOfMedianProminence`)
+#     that a peak has to pass as well; `prominence_window` in seconds is how far on either side of a peak its
+#     prominence is measured.
+#     """
 
-    direction: PeakDirection
-    method: PeakThresholdMethod
-    value: float
-    reference_window: float
-    fixed_minimum: float
-    prominence_window: float
-
-
-class PeaksSlopeGate(TypedDict):
-    """
-    `PeakRefinementMethod.SlopeGate`. `max_rise_time` and `rise_window` (0 = the whole signal) in seconds;
-    `rise_value` in signal units or percent, depending on `rise_method`; `rise_fixed` (0 = off) a floor in signal
-    units under the percentage of `PercentOfTypicalRise`; `min_slope` in signal units per second (0 = off). The
-    pair rule: `pair_distance` in seconds (0 = off) and `pair_ratio` (0 to 1).
-    """
-
-    direction: PeakDirection
-    max_rise_time: float
-    rise_method: RiseThresholdMethod
-    rise_value: float
-    rise_window: float
-    rise_fixed: float
-    min_slope: float
-    pair_distance: float
-    pair_ratio: float
+#     direction: PeakDirection
+#     method: PeakThresholdMethod
+#     value: float
+#     reference_window: float
+#     fixed_minimum: float
+#     prominence_window: float
 
 
-class PeaksMergeClosePeaks(TypedDict):
-    """`PeakRefinementMethod.MergeClosePeaks`: `min_distance` in samples."""
+# class PeaksSlopeGate(TypedDict):
+#     """
+#     `PeakRefinementMethod.SlopeGate`. `max_rise_time` and `rise_window` (0 = the whole signal) in seconds;
+#     `rise_value` in signal units or percent, depending on `rise_method`; `rise_fixed` (0 = off) a floor in signal
+#     units under the percentage of `PercentOfTypicalRise`; `min_slope` in signal units per second (0 = off). The
+#     pair rule: `pair_distance` in seconds (0 = off) and `pair_ratio` (0 to 1).
+#     """
 
-    min_distance: int
+#     direction: PeakDirection
+#     max_rise_time: float
+#     rise_method: RiseThresholdMethod
+#     rise_value: float
+#     rise_window: float
+#     rise_fixed: float
+#     min_slope: float
+#     pair_distance: float
+#     pair_ratio: float
 
-
-type PeakRefinementParameters = PeaksAmplitudeThreshold | PeaksSlopeGate | PeaksMergeClosePeaks
-"""Parameters of whichever refinement a `PeakStep` names."""
 
 type PeakStepMethod = PeakDetectionAlgorithm | PeakRefinementMethod
 """The method of a detection step: a detector for the first step, a refinement for every later one."""
@@ -309,21 +264,21 @@ class SectionSummaryDict(TypedDict):
     processing_parameters: ProcessingParametersDict
 
 
-class SectionResultDict(TypedDict):
-    """`SectionResult.to_dict()`: the peak and rate frames as structured numpy arrays."""
+# class SectionResultDict(TypedDict):
+#     """`SectionResult.to_dict()`: the peak and rate frames as structured numpy arrays."""
 
-    peak_data: npt.NDArray[np.void]
-    rate_data: npt.NDArray[np.void]
+#     peak_data: npt.NDArray[np.void]
+#     rate_data: npt.NDArray[np.void]
 
 
-class DetailedSectionResultDict(TypedDict):
-    """`DetailedSectionResult.to_dict()`: metadata, the full section frame, manual edits and the result frames."""
+# class DetailedSectionResultDict(TypedDict):
+#     """`DetailedSectionResult.to_dict()`: metadata, the full section frame, manual edits and the result frames."""
 
-    metadata: SectionMetadataDict
-    section_dataframe: npt.NDArray[np.void]
-    manual_peak_edits: ManualPeakEditsDict
-    section_result: SectionResultDict
-    rate_per_temperature: npt.NDArray[np.void]
+#     metadata: SectionMetadataDict
+#     section_dataframe: npt.NDArray[np.void]
+#     manual_peak_edits: ManualPeakEditsDict
+#     section_result: SectionResultDict
+#     rate_per_temperature: npt.NDArray[np.void]
 
 
 class LogRecordDict(TypedDict):

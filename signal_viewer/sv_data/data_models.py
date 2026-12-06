@@ -13,8 +13,6 @@ from pathlib import Path
 from typing import Any, override
 
 import polars as pl
-
-# from janitor.polars.clean_names import _clean_column_names
 from PySide6 import QtCore, QtGui
 
 from signal_viewer.constants import COMBO_BOX_NO_SELECTION, RESERVED_COLUMN_NAMES
@@ -162,8 +160,6 @@ class FileListModel(QtCore.QAbstractListModel):
 
         if role in [ItemDataRole.DisplayRole, ItemDataRole.UserRole, ItemDataRole.ToolTipRole]:
             return format_file_path(file_path)
-        # elif role in [ItemDataRole.UserRole, ItemDataRole.ToolTipRole]:
-        #     return file_path
         return None
 
     @override
@@ -218,13 +214,13 @@ class FileListModel(QtCore.QAbstractListModel):
 
         self.sig_files_changed.emit()
 
-    def set_recent_files(self, recent_files: list[str]) -> None:
-        """Replaces the whole list."""
-        self.beginResetModel()
-        self._recent_files = recent_files
-        self.endResetModel()
+    # def set_recent_files(self, recent_files: list[str]) -> None:
+    #     """Replaces the whole list."""
+    #     self.beginResetModel()
+    #     self._recent_files = recent_files
+    #     self.endResetModel()
 
-        self.sig_files_changed.emit()
+    #     self.sig_files_changed.emit()
 
     def get_recent_files(self) -> list[str]:
         """The paths, newest first."""
@@ -292,8 +288,6 @@ class SectionListModel(QtCore.QAbstractListModel):
             return QtCore.QSize(100, 31)
         elif role == ItemDataRole.UserRole:
             return section
-        # elif role == ItemDataRole.ToolTipRole:
-        #     return
         elif role == ItemDataRole.DecorationRole:
             return QtGui.QIcon.fromTheme("LockClosed") if section.is_locked else QtGui.QIcon.fromTheme("LockOpen")
         return None
@@ -435,7 +429,6 @@ class FileMetadata:
                 case_type="lower",
                 remove_special=True,
                 strip_accents=True,
-                truncate_limit=None,
             )
             for c in self._columns
         }

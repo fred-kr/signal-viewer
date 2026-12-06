@@ -389,7 +389,9 @@ def _make_segment(section: Section, time_of_day: bool, from_section_start: bool 
 
         def marker_end(stop: int) -> float:
             # One sample past the last marked one, so a single marked sample still gets a band.
-            return float(to_axis(np.array([stop + 1]))[0]) if stop < last else float(to_axis(np.array([stop]))[0]) + step
+            return (
+                float(to_axis(np.array([stop + 1]))[0]) if stop < last else float(to_axis(np.array([stop]))[0]) + step
+            )
     else:
         start = 0 if from_section_start else section.global_bounds[0]
 
@@ -411,9 +413,7 @@ def _make_segment(section: Section, time_of_day: bool, from_section_start: bool 
         peak_amplitude=peak_df.get_column(section.processed_signal_name).to_numpy().astype(np.float64),
         peak_spacing=np.diff(peak_idx) / fs,
         info_mean=info_mean,
-        markers=[
-            (float(to_axis(np.array([first]))[0]), marker_end(stop)) for first, stop in section.marker_ranges()
-        ],
+        markers=[(float(to_axis(np.array([first]))[0]), marker_end(stop)) for first, stop in section.marker_ranges()],
     )
 
 
@@ -483,10 +483,10 @@ class ResultPlotController(QtCore.QObject):
         """The matplotlib `Figure` of the widget."""
         return self._widget.getFigure()
 
-    @property
-    def scope(self) -> ResultPlotScope:
-        """Whether the active section or every locked section is drawn."""
-        return self._scope
+    # @property
+    # def scope(self) -> ResultPlotScope:
+    #     """Whether the active section or every locked section is drawn."""
+    #     return self._scope
 
     def set_section(self, section: Section | None) -> None:
         """Set the active section and redraw if the widget is visible."""
@@ -516,10 +516,10 @@ class ResultPlotController(QtCore.QObject):
         self._lower_panel = panel
         self.invalidate()
 
-    @property
-    def fit_model(self) -> ResultFitModel:
-        """The model fitted into the rate-vs-info panel."""
-        return self._fit_model
+    # @property
+    # def fit_model(self) -> ResultFitModel:
+    #     """The model fitted into the rate-vs-info panel."""
+    #     return self._fit_model
 
     @QtCore.Slot(object)
     def set_fit_model(self, model: ResultFitModel | str) -> None:
@@ -530,10 +530,10 @@ class ResultPlotController(QtCore.QObject):
         self._fit_model = model
         self.invalidate()
 
-    @property
-    def spline_k(self) -> int | None:
-        """Knot count of the spline GAM; None lets the fit derive it from the sample size."""
-        return self._spline_k
+    # @property
+    # def spline_k(self) -> int | None:
+    #     """Knot count of the spline GAM; None lets the fit derive it from the sample size."""
+    #     return self._spline_k
 
     @QtCore.Slot(object)
     def set_spline_k(self, k: int | None) -> None:

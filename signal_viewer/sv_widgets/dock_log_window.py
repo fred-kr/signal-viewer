@@ -33,8 +33,6 @@ class LoggingWindow(QtWidgets.QTextEdit):
         self._sink_id: int | None = logger.add(
             self.append_html,
             format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {message}",
-            # backtrace=True,
-            # diagnose=True,
         )
 
         self.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
