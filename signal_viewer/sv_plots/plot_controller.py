@@ -39,7 +39,7 @@ from signal_viewer.sv_plots.graphic_items import (
     TimeDeltaAxisItem,
 )
 from signal_viewer.sv_plots.result_plot import spacing_axis_top
-from signal_viewer.utils import make_qbrush, make_qpen, safe_disconnect
+from signal_viewer.utils import safe_disconnect
 
 if TYPE_CHECKING:
     from pyqtgraph.GraphicsScene import mouseEvents
@@ -267,7 +267,7 @@ class PlotController(QtCore.QObject):
         self.overview_strips = self._add_double_beat_strips(plot_item, band_height=OVERVIEW_BAND_SHARE, gap=0.0)
 
         self.overview_curve = pg.PlotDataItem(
-            pen=make_qpen(SVGColors.DodgerBlue, width=1),
+            pen=pg.mkPen(SVGColors.DodgerBlue, width=1),
             skipFiniteCheck=True,
             autoDownsample=True,
             downsampleMethod="subsample",  # since it's just an overview, no need for accuracy
@@ -279,10 +279,10 @@ class PlotController(QtCore.QObject):
         hover_color = SVGColors.LightGrey.qcolor()
         hover_color.setAlpha(110)
         self.overview_window = pg.LinearRegionItem(
-            brush=make_qbrush(brush_color),
-            hoverBrush=make_qbrush(hover_color),
-            pen=make_qpen(SVGColors.DarkGrey, width=2),
-            hoverPen=make_qpen(SVGColors.GreenYellow, width=3),
+            brush=pg.mkBrush(brush_color),
+            hoverBrush=pg.mkBrush(hover_color),
+            pen=pg.mkPen(SVGColors.DarkGrey, width=2),
+            hoverPen=pg.mkPen(SVGColors.GreenYellow, width=3),
         )
         self.overview_window.setZValue(10)
         plot_item.addItem(self.overview_window, ignoreBounds=True)
@@ -305,7 +305,7 @@ class PlotController(QtCore.QObject):
         self._remove_region_selector()
 
     def _setup_signal_curve(self) -> None:
-        pen = make_qpen(SVGColors.DodgerBlue, width=1)
+        pen = pg.mkPen(SVGColors.DodgerBlue, width=1)
         click_width = Config.plot.line_click_width
         signal = pg.PlotDataItem(
             pen=pen,
@@ -329,9 +329,9 @@ class PlotController(QtCore.QObject):
         self.signal_curve = None
 
     def _setup_peak_scatter(self) -> None:
-        brush = make_qbrush(SVGColors.GoldenRod)
-        hover_brush = make_qbrush(SVGColors.Red)
-        hover_pen = make_qpen(SVGColors.Black, width=1)
+        brush = pg.mkBrush(SVGColors.GoldenRod)
+        hover_brush = pg.mkBrush(SVGColors.Red)
+        hover_pen = pg.mkPen(SVGColors.Black, width=1)
 
         scatter = pg.PlotDataItem(
             pxMode=True,
@@ -366,7 +366,7 @@ class PlotController(QtCore.QObject):
         self.peak_scatter = None
 
     def _setup_rate_curve(self) -> None:
-        pen = make_qpen(SVGColors.IndianRed, width=1)
+        pen = pg.mkPen(SVGColors.IndianRed, width=1)
         rate_curve = pg.PlotDataItem(
             pen=pen,
             skipFiniteCheck=True,
@@ -391,10 +391,10 @@ class PlotController(QtCore.QObject):
             self.rate_curve.setSymbol("o")
             self.rate_curve.setSymbolSize(3)
             self.rate_curve.setSymbolPen(None)
-            self.rate_curve.setSymbolBrush(make_qbrush(SVGColors.IndianRed))
+            self.rate_curve.setSymbolBrush(pg.mkBrush(SVGColors.IndianRed))
         else:
             self.rate_curve.setSymbol(None)
-            self.rate_curve.setPen(make_qpen(SVGColors.IndianRed, width=1))
+            self.rate_curve.setPen(pg.mkPen(SVGColors.IndianRed, width=1))
             self.pw_rate.plotItem.vb.enableAutoRange(ViewBox.YAxis, enable=True)
         legend = self.pw_rate.plotItem.legend
         label = legend.getLabel(self.rate_curve) if legend is not None else None
@@ -413,11 +413,11 @@ class PlotController(QtCore.QObject):
         hover_brush_col = brush_col
         hover_brush_col.setAlpha(60)
 
-        brush = make_qbrush(brush_col)
-        line_pen = make_qpen(SVGColors.DarkGrey, width=3)
+        brush = pg.mkBrush(brush_col)
+        line_pen = pg.mkPen(SVGColors.DarkGrey, width=3)
 
-        hover_brush = make_qbrush(hover_brush_col)
-        hover_pen = make_qpen(SVGColors.GreenYellow, width=5)
+        hover_brush = pg.mkBrush(hover_brush_col)
+        hover_pen = pg.mkPen(SVGColors.GreenYellow, width=5)
         self.region_selector = pg.LinearRegionItem(
             brush=brush,
             pen=line_pen,
@@ -709,14 +709,14 @@ class PlotController(QtCore.QObject):
         x1, x2 = section.global_bounds
         brush_color = SVGColors.Aquamarine.qcolor()
         brush_color.setAlpha(50)
-        brush = make_qbrush(brush_color)
+        brush = pg.mkBrush(brush_color)
 
-        hover_brush = make_qbrush(brush_color.lighter(180))
+        hover_brush = pg.mkBrush(brush_color.lighter(180))
 
         pen_color = SVGColors.Orange.qcolor()
-        pen = make_qpen(pen_color, width=3, style=QtCore.Qt.PenStyle.DashLine)
+        pen = pg.mkPen(pen_color, width=3, style=QtCore.Qt.PenStyle.DashLine)
 
-        hover_pen = make_qpen(pen_color.darker(200), width=5, style=QtCore.Qt.PenStyle.DashLine)
+        hover_pen = pg.mkPen(pen_color.darker(200), width=5, style=QtCore.Qt.PenStyle.DashLine)
 
         marked_region = ClickableRegionItem(
             values=(x1, x2),
@@ -976,8 +976,8 @@ class PlotController(QtCore.QObject):
         pen_color.setAlpha(120)
         region = pg.LinearRegionItem(
             values=(start, stop),
-            brush=make_qbrush(brush_color),
-            pen=make_qpen(pen_color, width=1),
+            brush=pg.mkBrush(brush_color),
+            pen=pg.mkPen(pen_color, width=1),
             movable=False,
         )
         region.setZValue(-10)  # behind the curve, so clicks still reach it for adding peaks
@@ -1210,11 +1210,3 @@ class PlotController(QtCore.QObject):
             The selection rectangle, or `None` if no selection rectangle is currently active.
         """
         return self.pw_main.plotItem.vb.mapped_selection_rect
-
-    # @QtCore.Slot()
-    # def fit_y_axis(self) -> None:
-    #     """Rescales both axes of the main plot to the data ("Scale y-axis")."""
-    #     # enable = 0.99
-    #     # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)
-    #     self.pw_main.getPlotItem().getViewBox().autoRange()
-    #     # self.pw_main.plotItem.vb.menu.autoRange()
