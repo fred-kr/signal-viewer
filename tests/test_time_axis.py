@@ -352,10 +352,40 @@ def menu_texts(plot_widget) -> list[str]:
 
 
 def test_right_click_menu_has_only_view_all_and_the_app_entries(sv_app) -> None:
-    common = ["View all", "---", "Time axis"]
+    common = ["View all", "Y axis", "---", "Time axis"]
     images = ["---", "Copy image", "Save image as..."]
     assert menu_texts(sv_app.plot.pw_main) == [*common, *images]
     assert menu_texts(sv_app.plot.pw_rate) == [*common, "Lower plot", *images]
+
+
+@pytest.mark.parametrize("plot", ["pw_main", "pw_rate"])
+def test_y_axis_options_switch_the_view_box(sv_app, plot: str) -> None:
+    vb = getattr(sv_app.plot, plot).getPlotItem().vb
+    menu = vb.menu
+    assert [a.text() for a in menu.menu_y_axis.actions()] == ["Auto pan only", "Visible data only"]
+    menu.sync_y_axis_actions()  # what opening the menu does
+
+    menu.action_y_auto_pan.setChecked(True)
+    assert vb.state["autoPan"][1]
+    menu.action_y_auto_pan.setChecked(False)
+    assert not vb.state["autoPan"][1]
+
+    menu.action_y_visible_only.setChecked(not vb.state["autoVisibleOnly"][1])
+    assert vb.state["autoVisibleOnly"][1] == menu.action_y_visible_only.isChecked()
+
+
+def test_y_axis_options_show_the_state_set_in_code(sv_app) -> None:
+    """The main plot scales its y-axis to the visible data from the start; the rate plot does not."""
+    main_menu = sv_app.plot.pw_main.getPlotItem().vb.menu
+    rate_menu = sv_app.plot.pw_rate.getPlotItem().vb.menu
+    for menu in (main_menu, rate_menu):
+        menu.sync_y_axis_actions()
+    assert main_menu.action_y_visible_only.isChecked()
+    assert not rate_menu.action_y_visible_only.isChecked()
+
+    sv_app.plot.pw_main.getPlotItem().vb.setAutoPan(y=True)
+    main_menu.sync_y_axis_actions()
+    assert main_menu.action_y_auto_pan.isChecked()
 
 
 def test_right_click_adds_no_pyqtgraph_entries(sv_app) -> None:

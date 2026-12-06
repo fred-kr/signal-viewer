@@ -42,8 +42,9 @@ def _get_button_type(ev: mouseEvents.MouseDragEvent) -> MouseButtons:
 
 class PlotContextMenu(QtWidgets.QMenu):
     """
-    Right-click menu of a `ScrollingViewBox`: "View all" and whatever the plot controller adds after it. Replaces
-    pyqtgraph's `ViewBoxMenu`, whose axis range, axis link and mouse mode controls the Graph page does not use.
+    Right-click menu of a `ScrollingViewBox`: "View all", the "Y axis" options and whatever the plot controller adds
+    after them. Replaces pyqtgraph's `ViewBoxMenu`, whose axis range, axis link and mouse mode controls the Graph
+    page does not use.
     """
 
     def __init__(self, view: ScrollingViewBox) -> None:
@@ -54,11 +55,55 @@ class PlotContextMenu(QtWidgets.QMenu):
         self.action_view_all.triggered.connect(self._view_all)
         self.addAction(self.action_view_all)
 
+        # pyqtgraph's own y-axis options, with its tooltips. The view box keeps the state; the menu only shows it.
+        self.menu_y_axis = QtWidgets.QMenu("Y axis", self)
+        self.menu_y_axis.setToolTipsVisible(True)
+        self.action_y_auto_pan = QtGui.QAction("Auto pan only", self.menu_y_axis, checkable=True)
+        self.action_y_auto_pan.setToolTip(
+            "When checked, the axis will automatically pan to center on the current data, but the scale along this "
+            "axis will not change."
+        )
+        self.action_y_auto_pan.toggled.connect(self._set_y_auto_pan)
+        self.action_y_visible_only = QtGui.QAction("Visible data only", self.menu_y_axis, checkable=True)
+        self.action_y_visible_only.setToolTip(
+            "When checked, the axis will only auto-scale to data that is visible along the orthogonal axis."
+        )
+        self.action_y_visible_only.toggled.connect(self._set_y_visible_only)
+        self.menu_y_axis.addActions([self.action_y_auto_pan, self.action_y_visible_only])
+        self.addMenu(self.menu_y_axis)
+        self.aboutToShow.connect(self.sync_y_axis_actions)
+
     @QtCore.Slot()
     def _view_all(self) -> None:
         view = self._view()
         if view is not None:
             view.view_all()
+
+    @QtCore.Slot()
+    def sync_y_axis_actions(self) -> None:
+        """Sets the check marks of the "Y axis" options from the view box, which code may have changed since."""
+        view = self._view()
+        if view is None:
+            return
+        state = cast("dict[str, list[bool]]", view.state)
+        for action, checked in (
+            (self.action_y_auto_pan, state["autoPan"][1]),
+            (self.action_y_visible_only, state["autoVisibleOnly"][1]),
+        ):
+            with QtCore.QSignalBlocker(action):
+                action.setChecked(bool(checked))
+
+    @QtCore.Slot(bool)
+    def _set_y_auto_pan(self, checked: bool) -> None:
+        view = self._view()
+        if view is not None:
+            view.setAutoPan(y=checked)
+
+    @QtCore.Slot(bool)
+    def _set_y_visible_only(self, checked: bool) -> None:
+        view = self._view()
+        if view is not None:
+            view.setAutoVisible(y=checked)
 
     def setViewList(self, views: Sequence[ViewBox]) -> None:
         """Called by `ViewBox.updateViewLists` for the axis link controls, which this menu does not have."""
