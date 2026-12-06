@@ -96,6 +96,10 @@ def gui() -> None:
     if args.self_test:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         use_opengl = False
+        # Load the modules named in `__lazy_modules__` now, not on first use: a module missing from a packaged build
+        # then fails this smoke test instead of the user's first filter or peak detection run (Python 3.15+).
+        if hasattr(sys, "set_lazy_imports_filter"):
+            sys.set_lazy_imports_filter(lambda *_: False)
 
     import pyqtgraph as pg
 

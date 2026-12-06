@@ -29,6 +29,7 @@ from pyqtgraph.graphicsItems.ViewBox import ViewBox
 from pyqtgraph.GraphicsScene import mouseEvents
 from pyqtgraph.Point import Point
 from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6.QtGui import QBrush, QPen
 
 from signal_viewer.enum_defs import MouseButtons, TimeAxisMode
 
@@ -577,10 +578,10 @@ class ClickableRegionItem(pg.LinearRegionItem):
         self,
         values: Sequence[float] = (0, 1),
         orientation: Literal["vertical", "horizontal"] = "vertical",
-        brush: BrushKeywordArgs | None = None,
-        pen: PenKeywordArgs | None = None,
-        hoverBrush: BrushKeywordArgs | None = None,
-        hoverPen: PenKeywordArgs | None = None,
+        brush: BrushKeywordArgs | QBrush | None = None,
+        pen: PenKeywordArgs | QPen | None = None,
+        hoverBrush: BrushKeywordArgs | QBrush | None = None,
+        hoverPen: PenKeywordArgs | QPen | None = None,
         movable: bool = True,
         bounds: Sequence[float] | None = None,
         span: Sequence[float] = (0, 1),

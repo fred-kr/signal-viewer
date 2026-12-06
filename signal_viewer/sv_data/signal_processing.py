@@ -5,6 +5,10 @@ Thin, typed wrappers around `neurokit2.signal_filter`. Which filters run, in whi
 decided by a processing configuration (`sv_data.processing_config`); nothing in here knows about named pipelines.
 """
 
+# Python 3.15+ defers these imports to first use (PEP 810); ignored on older versions. neurokit2 alone adds
+# ~1.8 s to startup because it loads sklearn, pandas and matplotlib.pyplot. Must precede the imports it names.
+__lazy_modules__ = ["neurokit2.signal.signal_filter"]
+
 from typing import Literal, Unpack
 
 import numpy as np

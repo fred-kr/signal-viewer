@@ -10,6 +10,10 @@ Everything in here is a pure function on numpy arrays. A refinement function tak
 indices of the step before it and returns the peaks that remain.
 """
 
+# Python 3.15+ defers these imports to first use (PEP 810); ignored on older versions. neurokit2 alone adds
+# ~1.8 s to startup because it loads sklearn, pandas and matplotlib.pyplot. Must precede the imports it names.
+__lazy_modules__ = ["neurokit2.ecg", "neurokit2.ppg", "scipy", "wfdb.processing"]
+
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, cast

@@ -9,6 +9,10 @@ result frames (`peak_data`, `rate_data`) and freezes it. The module-level `compu
 workers in `sv_data.workers` can run them on a snapshot of the frame.
 """
 
+# Python 3.15+ defers these imports to first use (PEP 810); ignored on older versions. neurokit2 alone adds
+# ~1.8 s to startup because it loads sklearn, pandas and matplotlib.pyplot. Must precede the imports it names.
+__lazy_modules__ = ["neurokit2.signal"]
+
 import pprint
 from collections.abc import Sequence
 from typing import Any, Literal, Unpack
