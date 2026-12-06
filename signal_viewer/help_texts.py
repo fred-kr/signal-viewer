@@ -2,7 +2,7 @@
 User-facing help texts of the parameter dock and its configuration editor, and the code that puts them on the widgets.
 
 Every input of `ParameterInputs` and of its `ConfigEditor` has one entry in `HELP_TEXTS`, keyed by the widget's
-object name in `generated/param_inputs_new.ui` or `generated/config_editor.ui` (or the attribute name of an action
+object name in `generated/param_inputs.ui` or `generated/config_editor.ui` (or the attribute name of an action
 created in code). An entry has a short tooltip and a full What's This text. `apply_help_texts` puts both on the
 widget, repeats them on the widget's label, appends the default value and range read from the spin box itself (so the
 numbers cannot drift from the parameter specs in `sv_data.processing_config`), and shows the unit as the spin box

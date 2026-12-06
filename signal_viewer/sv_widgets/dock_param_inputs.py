@@ -1,7 +1,7 @@
 """
 The "Parameter Inputs" dock: a command bar, the configuration dropdown and, below it, the configuration editor.
 
-`ParameterInputs` owns the widgets compiled from `generated/param_inputs_new.ui`, the user's configuration library
+`ParameterInputs` owns the widgets compiled from `generated/param_inputs.ui`, the user's configuration library
 (`ConfigStore`) and one `ConfigEditor`, which shows the selected configuration and takes the edits. What the editor
 shows is a working copy: Run, Update Rate, Check Double Beats and Find Peaks in Selection use it as it is, and
 nothing reaches the library until Save. `ParameterInputs` is the only object that changes the library: it saves,
@@ -19,7 +19,7 @@ import attrs
 from loguru import logger
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from signal_viewer.generated.ui_param_inputs_new import Ui_processingInputs
+from signal_viewer.generated.ui_param_inputs import Ui_processingInputs
 from signal_viewer.help_texts import apply_help_texts
 from signal_viewer.sv_config import Config
 from signal_viewer.sv_data.config_store import ConfigStore

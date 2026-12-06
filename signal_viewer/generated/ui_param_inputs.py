@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 ################################################################################
-## Form generated from reading UI file 'param_inputs_new.ui'
+## Form generated from reading UI file 'param_inputs.ui'
 ##
 ## Created by: Qt User Interface Compiler version 6.12.1
 ##
