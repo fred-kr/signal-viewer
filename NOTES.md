@@ -17,14 +17,14 @@ In Designer, give the icon both a resource file and an XDG theme name equal to t
 .venv/Scripts/pyside6-uic.exe --from-imports --rc-prefix signal_viewer/generated/main_window.ui -o signal_viewer/generated/ui_main_window.py
 ```
 
-The saved form then contains this, which is the same shape as the ten converted icons:
+The saved form then contains this, which is the shape every theme-aware icon in the forms has:
 
 ```xml
 <iconset theme="Eraser" resource="../resources.qrc">
  <normaloff>:/icons/Eraser.svg</normaloff>:/icons/Eraser.svg</iconset>
 ```
 
-Designer keeps showing the black file, because it does not know your themes. The colour switch only shows in the running app. I confirmed the two labels exist in your Designer build, but I did not click through Designer itself.
+Designer keeps showing the black file, because it does not know your themes. The colour switch only shows in the running app.
 
 ### A new icon file
 
