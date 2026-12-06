@@ -205,6 +205,90 @@ class OverviewViewBox(ViewBox):
         self.sig_wheel.emit(ev.delta() / 120)
 
 
+class PlotIconButton(pg.ButtonItem):
+    """
+    `pyqtgraph.ButtonItem` that paints an icon of the dark icon theme (white on transparent). The plots keep
+    pyqtgraph's black background in both colour schemes, so the button takes the dark theme's icon whatever theme
+    the window uses, like pyqtgraph's own "A" button. The SVG is painted at the screen's resolution on every repaint.
+    """
+
+    def __init__(self, icon_name: str, width: int, parent_item: QtWidgets.QGraphicsItem, tooltip: str) -> None:
+        import signal_viewer.generated.rc_icon_themes  # noqa: F401  registers :/icon-themes (`appearance.install` does too)
+
+        super().__init__(width=width, parentItem=parent_item)
+        self.icon = QtGui.QIcon(f":/icon-themes/dark/scalable/{icon_name}.svg")
+        self.setToolTip(tooltip)
+
+    def paint(self, p: QtGui.QPainter, *args: Any) -> None:
+        self.icon.paint(p, self.boundingRect().toRect())
+
+
+class SignalPlotItem(pg.PlotItem):
+    """
+    `pyqtgraph.PlotItem` of the Graph page plots. Next to pyqtgraph's "A" button in the lower left corner, it shows a
+    zoom-in and a zoom-out button for the time axis while the mouse is over the plot. The "A" button shows the whole
+    signal ("View all").
+    """
+
+    zoom_factor = 2.0
+    """How much one click on a zoom button narrows or widens the visible time span."""
+    _BUTTON_WIDTH = 14  # the size pyqtgraph gives the "A" button
+    _BUTTON_GAP = 4
+
+    def __init__(self, *args: Any, **kargs: Any) -> None:
+        self.zoom_buttons: list[PlotIconButton] = []  # `PlotItem.__init__` already calls `updateButtons`
+        super().__init__(*args, **kargs)
+        self.zoom_in_btn = PlotIconButton("ZoomIn", self._BUTTON_WIDTH, self, "Zoom in on the time axis.")
+        self.zoom_in_btn.clicked.connect(lambda: self.zoom_time_axis(1 / self.zoom_factor))
+        self.zoom_out_btn = PlotIconButton("ZoomOut", self._BUTTON_WIDTH, self, "Zoom out on the time axis.")
+        self.zoom_out_btn.clicked.connect(lambda: self.zoom_time_axis(self.zoom_factor))
+        self.zoom_buttons = [self.zoom_in_btn, self.zoom_out_btn]
+        if self.autoBtn is not None:
+            self.autoBtn.setToolTip("Show the whole signal.")
+        self._place_zoom_buttons()
+        self.updateButtons()
+
+    def zoom_time_axis(self, factor: float) -> None:
+        """Scales the visible time span by `factor` around its centre: below 1 zooms in, above 1 zooms out."""
+        vb = self.vb
+        if vb is None:
+            return
+        vb.scaleBy(x=factor)
+        vb.sigRangeChangedManually.emit(vb.state["mouseEnabled"])
+
+    def autoBtnClicked(self) -> None:
+        vb = self.vb
+        if isinstance(vb, ScrollingViewBox):
+            vb.view_all()
+            vb.enableAutoRange(y=True)
+            vb.sigRangeChangedManually.emit(vb.state["mouseEnabled"])
+        else:
+            super().autoBtnClicked()
+
+    def updateButtons(self) -> None:
+        super().updateButtons()
+        try:
+            shown = self._exportOpts is False and self.mouseHovering and not self.buttonsHidden
+            for button in self.zoom_buttons:
+                button.setVisible(shown)
+        except RuntimeError:
+            pass  # the plot has been deleted
+
+    def resizeEvent(self, ev: QtWidgets.QGraphicsSceneResizeEvent | None) -> None:
+        super().resizeEvent(ev)
+        self._place_zoom_buttons()
+
+    def _place_zoom_buttons(self) -> None:
+        """Lines the zoom buttons up right of the "A" button, which pyqtgraph keeps in the lower left corner."""
+        if self.autoBtn is None:
+            return
+        x = self.autoBtn.pos().x() + self._BUTTON_WIDTH + self._BUTTON_GAP
+        y = self.size().height() - self._BUTTON_WIDTH
+        for button in self.zoom_buttons:
+            button.setPos(x, y)
+            x += self._BUTTON_WIDTH + self._BUTTON_GAP
+
+
 class EditingViewBox(ScrollingViewBox):
     """
     `ScrollingViewBox` that makes selection of data easier.

@@ -423,6 +423,55 @@ def test_no_empty_space_beside_the_signal(sv_app) -> None:
         assert vb.viewRange()[0][1] <= N - 1, "and at the last"
 
 
+# --- Zoom buttons --------------------------------------------------------------------------------------------------------
+
+
+def test_zoom_buttons_only_on_the_editing_plots(sv_app) -> None:
+    from signal_viewer.sv_plots.graphic_items import SignalPlotItem
+
+    assert isinstance(sv_app.plot.pw_main.getPlotItem(), SignalPlotItem)
+    assert isinstance(sv_app.plot.pw_rate.getPlotItem(), SignalPlotItem)
+    assert not isinstance(sv_app.plot.pw_track.getPlotItem(), SignalPlotItem)
+    assert not isinstance(sv_app.plot.pw_overview.getPlotItem(), SignalPlotItem)
+
+
+def test_zoom_buttons_show_while_hovering(sv_app) -> None:
+    item = sv_app.plot.pw_main.getPlotItem()
+    item.mouseHovering = False
+    item.updateButtons()
+    assert not any(b.isVisible() for b in item.zoom_buttons)
+    item.mouseHovering = True
+    item.updateButtons()
+    assert all(b.isVisible() for b in item.zoom_buttons)
+    a_right = item.autoBtn.pos().x() + item.autoBtn.boundingRect().width()
+    assert item.zoom_in_btn.pos().x() > a_right and item.zoom_out_btn.pos().x() > item.zoom_in_btn.pos().x()
+    assert item.zoom_in_btn.pos().y() == pytest.approx(item.autoBtn.pos().y())
+
+
+def test_zoom_buttons_zoom_the_time_axis(sv_app) -> None:
+    item = sv_app.plot.pw_main.getPlotItem()
+    vb = item.vb
+    vb.setXRange(1000, 3000, padding=0.0)
+    item.zoom_in_btn.clicked.emit(item.zoom_in_btn)
+    x0, x1 = vb.viewRange()[0]
+    assert x1 - x0 == pytest.approx(1000) and (x0 + x1) / 2 == pytest.approx(2000)
+    rate_x0, rate_x1 = sv_app.plot.pw_rate.getPlotItem().vb.viewRange()[0]
+    assert (rate_x0, rate_x1) == pytest.approx((x0, x1)), "the lower plot follows"
+    for _ in range(10):
+        item.zoom_out_btn.clicked.emit(item.zoom_out_btn)
+    x0, x1 = vb.viewRange()[0]
+    assert x0 >= 0 and x1 <= N - 1, "zooming out stops at the data"
+
+
+def test_auto_button_shows_the_whole_signal(sv_app) -> None:
+    item = sv_app.plot.pw_main.getPlotItem()
+    item.vb.setXRange(1000, 1200, padding=0.0)
+    item.autoBtnClicked()
+    x0, x1 = item.vb.viewRange()[0]
+    assert x0 == pytest.approx(0) and x1 == pytest.approx(N - 1)
+    assert item.vb.autoRangeEnabled()[1], "the y-axis scales itself again"
+
+
 def menu_action(plot_widget, text: str) -> QtGui.QAction:
     return next(a for a in plot_widget.getPlotItem().vb.menu.actions() if a.text() == text)
 

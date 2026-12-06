@@ -36,6 +36,7 @@ from signal_viewer.sv_plots.graphic_items import (
     OverviewViewBox,
     RangeStripItem,
     ScrollingViewBox,
+    SignalPlotItem,
     TimeDeltaAxisItem,
 )
 from signal_viewer.sv_plots.result_plot import spacing_axis_top
@@ -139,11 +140,11 @@ class PlotController(QtCore.QObject):
         widget_layout = QtWidgets.QVBoxLayout()
         widget_layout.setContentsMargins(0, 0, 0, 0)
         widget_layout.setSpacing(2)
-        main_plot_widget = pg.PlotWidget(viewBox=EditingViewBox(name="main_plot"))
+        main_plot_widget = pg.PlotWidget(plotItem=SignalPlotItem(viewBox=EditingViewBox(name="main_plot")))
         track_widget = pg.PlotWidget(viewBox=ScrollingViewBox(name="db_track"))
         track_widget.setFixedHeight(TRACK_HEIGHT)
         track_widget.setVisible(False)
-        rate_plot_widget = pg.PlotWidget(viewBox=ScrollingViewBox(name="rate_plot"))
+        rate_plot_widget = pg.PlotWidget(plotItem=SignalPlotItem(viewBox=ScrollingViewBox(name="rate_plot")))
         overview_widget = pg.PlotWidget(viewBox=OverviewViewBox())
         overview_widget.setFixedHeight(OVERVIEW_HEIGHT)
         overview_widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
