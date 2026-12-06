@@ -1,11 +1,12 @@
 """
 Tests for the time axes: the top axis of the Graph page plots and the time axis of the Results figure.
 
-Two modes, switched in the plots' right-click menu ("Time axis") or in Settings > Plot:
+Three modes, switched in the plots' right-click menu ("Time axis") or in Settings > Plot:
 
+- Elapsed time since section start: `30 h` zoomed out, `30:15`, and `30:15:02.250` close up.
+- Elapsed time since file start: the same format, counted from the first row of the file.
 - Time of day (default, needs the file's date-time column): `HH:MM:SS.mmm` close up, `HH:MM`, and only the full
   hour (`06`, `18`) zoomed out; the axis label names the visible dates.
-- Elapsed since file start: `30 h` zoomed out, `30:15`, and `30:15:02.250` close up.
 """
 
 import datetime as dt
@@ -95,7 +96,7 @@ def test_labels_do_not_collide_at_any_zoom(axis) -> None:
 
 
 def test_elapsed_zoomed_out_shows_hours(axis) -> None:
-    axis.set_mode(TimeAxisMode.Elapsed)
+    axis.set_mode(TimeAxisMode.FileElapsed)
     _, texts = ticks(axis, 0, 5 * DAY)
     assert all(re.fullmatch(r"\d+ h", t) for t in texts), texts
     assert texts[0] == "0 h"
@@ -104,13 +105,13 @@ def test_elapsed_zoomed_out_shows_hours(axis) -> None:
 
 def test_elapsed_counts_from_the_file_start_not_the_section_start(axis) -> None:
     axis.set_time_reference(START + dt.timedelta(days=1), 1 / FS, elapsed_offset=24 * 3600.0)
-    axis.set_mode(TimeAxisMode.Elapsed)
+    axis.set_mode(TimeAxisMode.FileElapsed)
     _, texts = ticks(axis, 0, 2 * DAY)
     assert texts[0] == "24 h", texts
 
 
 def test_elapsed_zoomed_in_and_close_up(axis) -> None:
-    axis.set_mode(TimeAxisMode.Elapsed)
+    axis.set_mode(TimeAxisMode.FileElapsed)
     _, texts = ticks(axis, 0, 2 * 3600 * FS)
     assert all(re.fullmatch(r"\d+:\d\d", t) for t in texts), texts
     assert "1:00" in texts
@@ -119,61 +120,43 @@ def test_elapsed_zoomed_in_and_close_up(axis) -> None:
     assert "0:00:10.000" in texts
 
 
-@pytest.mark.parametrize("span", [30 * FS, 600 * FS, 3 * 3600 * FS, 3 * DAY])
-def test_original_mode_is_the_original_axis(qapp: QtWidgets.QApplication, span: int) -> None:
-    """`Original` reproduces the axis of the unmodified program: elapsed since section start, days as `d`."""
-    from PySide6 import QtGui
-
-    from signal_viewer.sv_plots.graphic_items import OriginalTimeAxisItem, TimeDeltaAxisItem
-
-    original = OriginalTimeAxisItem(orientation="top")
-    ours = TimeDeltaAxisItem(orientation="top")
-    ours.set_time_reference(START, 1 / FS, elapsed_offset=3600.0)
-    ours.set_mode(TimeAxisMode.Original)
-    for item in (original, ours):
-        item.setScale(1 / FS)
-        item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())  # set while painting; the test calls the axes directly
-    expected = original.tickValues(0, span, 1000)
-    assert ours.tickValues(0, span, 1000) == expected
-    spacing, values = expected[0]
-    assert ours.tickStrings(values, ours.scale, spacing) == original.tickStrings(values, original.scale, spacing)
-    assert not ours.label.isVisible(), "the original axis had no label"
+# --- Elapsed since section start -----------------------------------------------------------------------------------------
 
 
-def test_leaving_original_mode_drops_its_unit(qapp: QtWidgets.QApplication) -> None:
-    """The original axis appends units like "(seconds)" to the label; they must not stick to the other modes."""
-    from PySide6 import QtGui
-
-    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
-
-    item = TimeDeltaAxisItem(orientation="top")
-    item.set_time_reference(START, 1 / FS)
-    item.setScale(1 / FS)
-    item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())
-    for mode in (TimeAxisMode.Elapsed, TimeAxisMode.TimeOfDay):
-        item.set_mode(mode)  # first shown in this mode, as in the app: mode -> Original -> mode
-        ticks(item, 0, 5 * FS)
-        item.set_mode(TimeAxisMode.Original)
-        spacing, values = item.tickValues(0, 5 * FS, 1000)[0]
-        item.tickStrings(values, item.scale, spacing)  # the original sets labelUnits here
-        assert item.labelUnits
-        item.set_mode(mode)
-        ticks(item, 0, 5 * FS)
-        assert item.labelUnits == "", mode
-        assert "(" not in item.label.toPlainText() or "no date-time" in item.label.toPlainText()
+def test_section_elapsed_counts_from_the_section_start(axis) -> None:
+    """A section starting a day into the file still starts at 0 on this axis."""
+    axis.set_time_reference(START + dt.timedelta(days=1), 1 / FS, elapsed_offset=24 * 3600.0)
+    axis.set_mode(TimeAxisMode.SectionElapsed)
+    _, texts = ticks(axis, 0, 2 * DAY)
+    assert texts[0] == "0 h", texts
+    assert axis.labelText == "Elapsed time since section start"
+    assert axis.label.isVisible()
 
 
-def test_original_mode_zoomed_out_shows_days(qapp: QtWidgets.QApplication) -> None:
-    from PySide6 import QtGui
+def test_section_elapsed_has_the_file_elapsed_format(axis) -> None:
+    axis.set_mode(TimeAxisMode.SectionElapsed)
+    _, texts = ticks(axis, 0, 2 * 3600 * FS)
+    assert all(re.fullmatch(r"\d+:\d\d", t) for t in texts), texts
+    assert "1:00" in texts
+    _, texts = ticks(axis, 0, 30 * FS)
+    assert "0:00:10.000" in texts
 
-    from signal_viewer.sv_plots.graphic_items import TimeDeltaAxisItem
 
-    item = TimeDeltaAxisItem(orientation="top")
-    item.set_mode(TimeAxisMode.Original)
-    item.setScale(1 / FS)
-    item.fontMetrics = QtGui.QFontMetrics(QtGui.QFont())
-    spacing, values = item.tickValues(0, 20 * DAY, 1000)[0]
-    assert all(t.endswith(" d") for t in item.tickStrings(values, item.scale, spacing))
+def test_section_elapsed_reads_the_old_setting_value() -> None:
+    """Settings saved before the rename store "original"; they load as the time since the section start."""
+    assert TimeAxisMode("original") is TimeAxisMode.SectionElapsed
+
+
+def test_switching_modes_sets_the_label(axis) -> None:
+    for mode, label in (
+        (TimeAxisMode.SectionElapsed, "Elapsed time since section start"),
+        (TimeAxisMode.FileElapsed, "Elapsed time since file start"),
+        (TimeAxisMode.TimeOfDay, "Time of day"),
+    ):
+        axis.set_mode(mode)
+        ticks(axis, 0, 5 * FS)
+        assert axis.labelText.startswith(label), mode
+        assert axis.labelUnits == ""
 
 
 def test_time_of_day_without_clock_says_why(qapp: QtWidgets.QApplication) -> None:
@@ -244,20 +227,20 @@ def time_menu_actions(plot_widget) -> dict[str, QtGui.QAction]:
 def test_right_click_menu_switches_the_time_axis(sv_app) -> None:
     main_actions = time_menu_actions(sv_app.plot.pw_main)
     rate_actions = time_menu_actions(sv_app.plot.pw_rate)
-    assert list(main_actions) == ["Elapsed since section start", "Elapsed since file start", "Time of day"]
-    assert main_actions["Time of day"].isChecked() and not main_actions["Elapsed since file start"].isChecked()
+    assert list(main_actions) == ["Elapsed time since section start", "Elapsed time since file start", "Time of day"]
+    assert main_actions["Time of day"].isChecked() and not main_actions["Elapsed time since file start"].isChecked()
     assert all(axis.mode == TimeAxisMode.TimeOfDay for axis in top_axes(sv_app))
     assert all(axis.clock_start == START for axis in top_axes(sv_app))
 
-    main_actions["Elapsed since file start"].trigger()
+    main_actions["Elapsed time since file start"].trigger()
 
-    assert all(axis.mode == TimeAxisMode.Elapsed for axis in top_axes(sv_app)), "both plots follow"
-    assert rate_actions["Elapsed since file start"].isChecked(), "the other plot's menu shows the choice too"
-    assert Config.plot.time_axis_mode == TimeAxisMode.Elapsed, "remembered for the next start"
+    assert all(axis.mode == TimeAxisMode.FileElapsed for axis in top_axes(sv_app)), "both plots follow"
+    assert rate_actions["Elapsed time since file start"].isChecked(), "the other plot's menu shows the choice too"
+    assert Config.plot.time_axis_mode == TimeAxisMode.FileElapsed, "remembered for the next start"
 
-    rate_actions["Elapsed since section start"].trigger()
-    assert all(axis.mode == TimeAxisMode.Original for axis in top_axes(sv_app))
-    assert Config.plot.time_axis_mode == TimeAxisMode.Original
+    rate_actions["Elapsed time since section start"].trigger()
+    assert all(axis.mode == TimeAxisMode.SectionElapsed for axis in top_axes(sv_app))
+    assert Config.plot.time_axis_mode == TimeAxisMode.SectionElapsed
 
     rate_actions["Time of day"].trigger()
     assert all(axis.mode == TimeAxisMode.TimeOfDay for axis in top_axes(sv_app))
@@ -287,10 +270,10 @@ def test_a_section_knows_its_distance_from_the_file_start(sv_app) -> None:
 
 
 def test_settings_dialog_choice_is_applied(sv_app) -> None:
-    Config.plot.time_axis_mode = TimeAxisMode.Elapsed  # what the dialog does on OK; reaches `_on_setting_changed`
-    assert all(axis.mode == TimeAxisMode.Elapsed for axis in top_axes(sv_app))
-    assert time_menu_actions(sv_app.plot.pw_main)["Elapsed since file start"].isChecked()
-    assert sv_app.result_plot.time_mode == TimeAxisMode.Elapsed
+    Config.plot.time_axis_mode = TimeAxisMode.FileElapsed  # what the dialog does on OK; reaches `_on_setting_changed`
+    assert all(axis.mode == TimeAxisMode.FileElapsed for axis in top_axes(sv_app))
+    assert time_menu_actions(sv_app.plot.pw_main)["Elapsed time since file start"].isChecked()
+    assert sv_app.result_plot.time_mode == TimeAxisMode.FileElapsed
 
 
 @pytest.fixture
@@ -489,7 +472,7 @@ def test_results_figure_in_time_of_day(sv_app) -> None:
 
 def test_results_figure_elapsed_since_file_start(sv_app) -> None:
     section = locked_section(sv_app, 1000, N - 1)
-    widget, axes = draw_results(sv_app, TimeAxisMode.Elapsed)
+    widget, axes = draw_results(sv_app, TimeAxisMode.FileElapsed)
     try:
         assert axes[-1].get_xlabel().startswith("Elapsed time since file start")
         x, _ = axes[0].get_lines()[0].get_data()
@@ -499,16 +482,16 @@ def test_results_figure_elapsed_since_file_start(sv_app) -> None:
         widget.close()
 
 
-def test_results_figure_in_original_mode(sv_app) -> None:
-    """As in the original program: seconds since the section start, labelled h:mm:ss."""
+def test_results_figure_elapsed_since_section_start(sv_app) -> None:
+    """Seconds since the section start, in the format of the elapsed time since the file start."""
     section = locked_section(sv_app, 1000, N - 1)
-    widget, axes = draw_results(sv_app, TimeAxisMode.Original)
+    widget, axes = draw_results(sv_app, TimeAxisMode.SectionElapsed)
     try:
-        assert axes[-1].get_xlabel() == "Time since section start [h:mm:ss]"
+        assert axes[-1].get_xlabel() == "Elapsed time since section start"
         x, _ = axes[0].get_lines()[0].get_data()
         window_starts = section.rate_data.get_column("section_index").to_numpy()
         assert np.allclose(x, window_starts / FS)
         labels = [t.get_text() for t in axes[-1].get_xticklabels() if t.get_text()]
-        assert labels and all(re.fullmatch(r"(\d+:)?\d+:\d\d", t) for t in labels), labels
+        assert labels and all(re.fullmatch(r"\d+ h|\d+:\d\d(:\d\d\.\d{3})?", t) for t in labels), labels
     finally:
         widget.close()

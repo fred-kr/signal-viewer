@@ -22,7 +22,13 @@ from PySide6 import QtCore
 
 from signal_viewer.constants import SECTION_INDEX_COL, TIMESTAMP_COL
 from signal_viewer.enum_defs import SVGColors, TimeAxisMode
-from signal_viewer.sv_plots.graphic_items import TICK_SPACINGS, format_elapsed, format_time_of_day
+from signal_viewer.sv_plots.graphic_items import (
+    FILE_ELAPSED_LABEL,
+    SECTION_ELAPSED_LABEL,
+    TICK_SPACINGS,
+    format_elapsed,
+    format_time_of_day,
+)
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -310,16 +316,6 @@ class _TimeFormatter(ticker.Formatter):
         return format_elapsed(seconds, self.locator.spacing)
 
 
-def _format_hms(seconds: float, _pos: int | None = None) -> str:
-    """Tick label of `TimeAxisMode.Original`: `m:ss` or `h:mm:ss`."""
-    total = round(seconds)
-    hours, rem = divmod(total, 3600)
-    minutes, secs = divmod(rem, 60)
-    if hours:
-        return f"{hours}:{minutes:02d}:{secs:02d}"
-    return f"{minutes}:{secs:02d}"
-
-
 def _date_range_label(t_min: float, t_max: float) -> str:
     """`Time of day, 05.08.2026` or `Time of day, 05.08.2026 to 07.08.2026` for matplotlib date numbers."""
     first, last = (mdates.num2date(t).replace(tzinfo=None) for t in (t_min, t_max))
@@ -369,7 +365,7 @@ def _make_segment(section: Section, time_of_day: bool, from_section_start: bool 
     """
     `time_of_day` places the section by the file's own timestamp of every sample (needs `_has_clock`); otherwise by
     its seconds since the file start (`index / sampling rate`), or since its own start with `from_section_start`
-    (`TimeAxisMode.Original` for the active section).
+    (`TimeAxisMode.SectionElapsed` for the active section).
     """
     fs = section.sampling_rate
     rate_df = section.rate_data
@@ -537,7 +533,7 @@ class ResultPlotController(QtCore.QObject):
 
     @QtCore.Slot(object)
     def set_time_mode(self, mode: TimeAxisMode | str) -> None:
-        """Switches between the time of day and the elapsed time since the file start, and redraws if visible."""
+        """Switches between the time of day and the elapsed time since the section or file start; redraws if visible."""
         mode = TimeAxisMode(mode)
         if mode == self._time_mode:
             return
@@ -576,14 +572,14 @@ class ResultPlotController(QtCore.QObject):
             self._draw_placeholder(_NO_RESULT_TEXT)
             return
         time_of_day = self._time_mode == TimeAxisMode.TimeOfDay and _has_clock(section)
-        original = self._time_mode == TimeAxisMode.Original
+        from_section_start = self._time_mode == TimeAxisMode.SectionElapsed
         self._draw(
-            segments=[_make_segment(section, time_of_day, from_section_start=original)],
+            segments=[_make_segment(section, time_of_day, from_section_start=from_section_start)],
             title=f"{section.section_id.pretty_name()}  |  {section.signal_name}",
             info_name=section.info_name,
             time_of_day=time_of_day,
             mark_sections=False,
-            original_label="Time since section start [h:mm:ss]" if original else None,
+            elapsed_label=SECTION_ELAPSED_LABEL if from_section_start else FILE_ELAPSED_LABEL,
         )
 
     def _draw_all_locked(self) -> None:
@@ -594,13 +590,14 @@ class ResultPlotController(QtCore.QObject):
         sections.sort(key=lambda s: s.global_bounds[0])
         first = sections[0]
         time_of_day = self._time_mode == TimeAxisMode.TimeOfDay and all(_has_clock(s) for s in sections)
+        # The sections share one axis, so `SectionElapsed` has no single section start; it shows the file's time too.
         self._draw(
             segments=[_make_segment(s, time_of_day) for s in sections],
             title=f"All locked sections (n = {len(sections)})  |  {first.signal_name}",
             info_name=first.info_name,
             time_of_day=time_of_day,
             mark_sections=True,
-            original_label="Time since start of file [h:mm:ss]" if self._time_mode == TimeAxisMode.Original else None,
+            elapsed_label=FILE_ELAPSED_LABEL,
         )
 
     def _draw_placeholder(self, text: str) -> None:
@@ -617,9 +614,9 @@ class ResultPlotController(QtCore.QObject):
         info_name: str | None,
         time_of_day: bool,
         mark_sections: bool,
-        original_label: str | None = None,
+        elapsed_label: str = "",
     ) -> None:
-        """`original_label` draws the time axis of `TimeAxisMode.Original` (`m:ss` / `h:mm:ss` ticks) with that label."""
+        """`elapsed_label` labels the time axis when it shows elapsed time, not the time of day."""
         has_info = info_name is not None and all(seg.info_mean is not None for seg in segments)
         n_peaks = sum(seg.peak_amplitude.size for seg in segments)
         show_spacing = self._lower_panel == ResultLowerPanel.PeakSpacing
@@ -672,12 +669,10 @@ class ResultPlotController(QtCore.QObject):
             ax_peaks.set_title(f"Peak amplitude (n = {n_peaks})", fontsize=9, loc="left")
         t_min = min(seg.t_start for seg in segments)
         t_max = max(seg.t_end for seg in segments)
-        if original_label is not None:
-            ax_peaks.set_xlabel(original_label)
-        elif time_of_day:
+        if time_of_day:
             ax_peaks.set_xlabel(_date_range_label(t_min, t_max))
         else:
-            ax_peaks.set_xlabel("Elapsed time since file start")
+            ax_peaks.set_xlabel(elapsed_label or FILE_ELAPSED_LABEL)
 
         if mark_sections:
             # Alternate a faint band behind every other section and label each one on the top panel.
@@ -700,12 +695,9 @@ class ResultPlotController(QtCore.QObject):
         unit = _SECONDS_PER_DAY if time_of_day else 1.0
         for ax in time_axes:
             ax.grid(True, **_GRID_KWARGS)
-            if original_label is not None:
-                ax.xaxis.set_major_formatter(ticker.FuncFormatter(_format_hms))
-            else:
-                locator = _TimeLocator(unit)
-                ax.xaxis.set_major_locator(locator)
-                ax.xaxis.set_major_formatter(_TimeFormatter(locator, time_of_day))
+            locator = _TimeLocator(unit)
+            ax.xaxis.set_major_locator(locator)
+            ax.xaxis.set_major_formatter(_TimeFormatter(locator, time_of_day))
             ax.spines[["top", "right"]].set_visible(False)
         for ax in time_axes[:-1]:
             ax.tick_params(labelbottom=False)

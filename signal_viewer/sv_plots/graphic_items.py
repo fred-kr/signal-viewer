@@ -4,9 +4,7 @@ a time axis showing the time of day or the elapsed time, and a clickable region 
 """
 
 import datetime as dt
-import warnings
 import weakref
-from collections import OrderedDict
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -14,17 +12,6 @@ import numpy as np
 import numpy.typing as npt
 import pyqtgraph as pg
 from pyqtgraph.functions import BrushKeywordArgs, PenKeywordArgs
-from pyqtgraph.graphicsItems.DateAxisItem import (
-    DAY_SPACING,
-    HMS_ZOOM_LEVEL,
-    HOUR_SPACING,
-    MINUTE_SPACING,
-    MS_ZOOM_LEVEL,
-    DateAxisItem,
-    TickSpec,
-    ZoomLevel,
-    makeSStepper,
-)
 from pyqtgraph.graphicsItems.ViewBox import ViewBox
 from pyqtgraph.GraphicsScene import mouseEvents
 from pyqtgraph.Point import Point
@@ -293,104 +280,6 @@ class EditingViewBox(ScrollingViewBox):
         self.selection_box.show()
 
 
-def _format_hms_timedelta(seconds: float, show_seconds: bool = False, show_accuracy_warnings: bool = False) -> str:
-    seconds_whole = int(seconds)
-    milliseconds = int((seconds - seconds_whole) * 1000)
-
-    hours = seconds_whole // 3600
-    minutes = (seconds_whole % 3600) // 60
-    seconds = seconds_whole % 60
-
-    if show_accuracy_warnings and milliseconds != 0:
-        warnings.warn(f"Truncating milliseconds ({milliseconds} ms), this may lead to an incorrect label for the tick.")
-
-    if show_seconds:
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-
-    if show_accuracy_warnings and not np.isclose(seconds, 0, atol=1e-10):
-        warnings.warn(f"Truncating seconds ({seconds} s), this may lead to an incorrect label for the tick.")
-
-    return f"{hours:02d}:{minutes:02d}"
-
-
-def _format_day_timedelta(seconds: float, show_accuracy_warnings: bool = False) -> str:
-    hours = int(seconds // (3600 * 24))
-    missing_seconds = hours * 3600 * 24 - seconds
-    if show_accuracy_warnings and missing_seconds != 0:
-        warnings.warn(f"Truncating seconds ({missing_seconds} s), this may lead to an incorrect label for the tick.")
-    return f"{hours:d} d"
-
-
-DAY_DT_ZOOM_LEVEL = ZoomLevel(
-    [TickSpec(DAY_SPACING, makeSStepper(DAY_SPACING), None, autoSkip=[2, 5, 10, 20, 30])],
-    "123 d",
-)
-
-H_DT_ZOOM_LEVEL = ZoomLevel(
-    [TickSpec(HOUR_SPACING, makeSStepper(HOUR_SPACING), None, autoSkip=[1, 5, 15, 30])],
-    "99:99",
-)
-HM_DT_ZOOM_LEVEL = ZoomLevel(
-    [TickSpec(MINUTE_SPACING, makeSStepper(MINUTE_SPACING), None, autoSkip=[1, 5, 15, 30])],
-    "99:99",
-)
-
-
-class OriginalTimeAxisItem(DateAxisItem):
-    """
-    The time axis of `TimeAxisMode.Original`: elapsed time since the section start as `d`, `HH:MM`, `HH:MM:SS` or
-    seconds depending on zoom level.
-
-    Values are sample indices; `setScale(1 / sampling_rate)` turns them into seconds (`PlotController.update_time_axis_scale`).
-    """
-
-    def __init__(
-        self,
-        orientation: Literal["left", "right", "top", "bottom"] = "bottom",
-        utcOffset: int | None = None,
-        **kwargs: Any,
-    ) -> None:
-        super().__init__(orientation, utcOffset, **kwargs)
-
-        self.zoomLevels = OrderedDict(
-            [
-                (np.inf, DAY_DT_ZOOM_LEVEL),  # days
-                (24 * 3600, H_DT_ZOOM_LEVEL),  # HH:00 with hour-spacing
-                (1800, HM_DT_ZOOM_LEVEL),  # HH:MM
-                (100, HMS_ZOOM_LEVEL),  # HH:MM:SS
-                (10, MS_ZOOM_LEVEL),  # SS.ms
-            ]
-        )
-        self.autoSIPrefix = False
-
-    def tickStrings(self, values: list[float], scale: float, spacing: float) -> list[str]:
-        """Formats the ticks of the active zoom level and updates the axis label with the unit shown."""
-        tickSpecs = self.zoomLevel.tickSpecs
-        tickSpec = next((s for s in tickSpecs if s.spacing == spacing), None)
-        if tickSpec is None:
-            return super().tickStrings(values, scale, spacing)
-
-        if tickSpec.spacing == DAY_SPACING:
-            self.labelUnits = "day"
-            self._updateLabel()
-            return [_format_day_timedelta(value * scale) for value in values]
-        elif tickSpec.spacing in [HOUR_SPACING, MINUTE_SPACING]:
-            return self._format_tick_strings("hour:minute", values, scale, False)
-        elif tickSpec.spacing == 1:
-            return self._format_tick_strings("hour:minute:sec", values, scale, True)
-        else:
-            self.labelUnits = "seconds"
-            self._updateLabel()
-            return super().tickStrings(values, scale, spacing)
-
-    def _format_tick_strings(
-        self, label_units: str, values: list[float], scale: float, show_seconds: bool
-    ) -> list[str]:
-        self.labelUnits = label_units
-        self._updateLabel()
-        return [_format_hms_timedelta(value * scale, show_seconds=show_seconds) for value in values]
-
-
 _EPOCH = dt.datetime(1970, 1, 1)
 _MINUTE, _HOUR = 60, 3600
 
@@ -402,7 +291,8 @@ TICK_SPACINGS = (
     3600, 7200, 10800, 21600, 43200, 86400, 2 * 86400, 7 * 86400,
 )  # fmt: skip
 _LABEL_GAP_PX = 14
-_ELAPSED_LABEL = "Elapsed time since file start"
+FILE_ELAPSED_LABEL = "Elapsed time since file start"
+SECTION_ELAPSED_LABEL = "Elapsed time since section start"
 _NO_CLOCK_LABEL = "Elapsed time since file start (no date-time column in the file, so no time of day)"
 
 
@@ -430,18 +320,17 @@ def format_elapsed(seconds: float, spacing: float) -> str:
     return f"{sign}{hours}:{minutes:02d}:{secs:02d}.{ms:03d}"
 
 
-class TimeDeltaAxisItem(OriginalTimeAxisItem):
+class TimeDeltaAxisItem(pg.AxisItem):
     """
     Time axis of the editing plots, in one of three `TimeAxisMode`s.
 
-    - `Original`: the axis of `OriginalTimeAxisItem`: elapsed time since the section start, `d` for days zoomed
-      out, no label.
+    - `SectionElapsed`: the time since the section start, 0 at sample 0. `30 h`, `30:15`, `30:15:02.250`.
     - `TimeOfDay`: the clock time, `clock_start` being the time of sample 0. `HH:MM:SS.mmm` close up, `HH:MM`, and
       only the full hour (`06`, `18`) when zoomed out; the label names the visible dates.
-    - `Elapsed`: the time since the file start, `elapsed_offset` seconds at sample 0. `30 h`, `30:15`,
-      `30:15:02.250`.
+    - `FileElapsed`: the time since the file start, `elapsed_offset` seconds at sample 0. Formatted like
+      `SectionElapsed`.
 
-    Without a clock (`clock_start is None`) the axis shows the elapsed time whatever the mode. Values are sample
+    Without a clock (`clock_start is None`), `TimeOfDay` shows the time since the file start. Values are sample
     indices; sample `x` lies `x * seconds_per_sample` after sample 0. Ticks sit on whole multiples of their spacing
     (full hours, full minutes, ...), and the spacing is the finest whose labels, measured in the axis' own font, do
     not touch.
@@ -455,7 +344,7 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
         self.elapsed_offset = 0.0
         self.mode = TimeAxisMode.TimeOfDay
         self._metrics: QtGui.QFontMetrics | None = None
-        self._set_label_text(_ELAPSED_LABEL)
+        self._set_label_text(FILE_ELAPSED_LABEL)
         self._refresh()
 
     # --- configuration -------------------------------------------------------------------------------------------
@@ -474,7 +363,7 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
         self._refresh()
 
     def set_mode(self, mode: TimeAxisMode) -> None:
-        """Switches between the time of day and the elapsed time since the file start."""
+        """Switches between the time of day and the elapsed time since the section or the file start."""
         self.mode = TimeAxisMode(mode)
         self._refresh()
 
@@ -484,16 +373,17 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
         return self.mode == TimeAxisMode.TimeOfDay and self.clock_start is not None
 
     def _refresh(self) -> None:
-        self.showLabel(self.mode != TimeAxisMode.Original)
-        if self.mode == TimeAxisMode.TimeOfDay and self.clock_start is None:
+        self.showLabel(True)
+        if self.mode == TimeAxisMode.SectionElapsed:
+            self._set_label_text(SECTION_ELAPSED_LABEL)
+        elif self.mode == TimeAxisMode.TimeOfDay and self.clock_start is None:
             self._set_label_text(_NO_CLOCK_LABEL)
-        elif self.mode == TimeAxisMode.Elapsed:
-            self._set_label_text(_ELAPSED_LABEL)
+        elif self.mode == TimeAxisMode.FileElapsed:
+            self._set_label_text(FILE_ELAPSED_LABEL)
         self.picture = None
         self.update()
 
     def _set_label_text(self, text: str) -> None:
-        # `OriginalTimeAxisItem` writes units such as "seconds" into `labelUnits`; this axis never shows any.
         if text != self.labelText or self.labelUnits:
             self.labelUnits = ""
             self.labelText = text
@@ -502,10 +392,15 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
     # --- ticks ---------------------------------------------------------------------------------------------------
 
     def _seconds(self, sample: float) -> float:
-        """The axis' time of `sample`: seconds since 1970 on the file's clock, or seconds since the file start."""
+        """
+        The axis' time of `sample`: seconds since 1970 on the file's clock, since the section start, or since the
+        file start.
+        """
         if self.shows_time_of_day:
             assert self.clock_start is not None
             return (self.clock_start - _EPOCH).total_seconds() + sample * self.seconds_per_sample
+        if self.mode == TimeAxisMode.SectionElapsed:
+            return sample * self.seconds_per_sample  # sample 0 is the first sample of the section
         return self.elapsed_offset + sample * self.seconds_per_sample
 
     def _format(self, seconds: float, spacing: float) -> str:
@@ -528,11 +423,9 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
         if tick_font is not None:
             p.setFont(tick_font)
         self._metrics = p.fontMetrics()  # the real font, including the screen's scaling
-        return super().generateDrawSpecs(p)  # also gives `OriginalTimeAxisItem` its font metrics
+        return super().generateDrawSpecs(p)
 
     def tickValues(self, minVal: float, maxVal: float, size: float) -> list[tuple[float, list[float]]]:
-        if self.mode == TimeAxisMode.Original:
-            return super().tickValues(minVal, maxVal, size)
         minVal, maxVal = sorted((minVal, maxVal))
         t_min, t_max = self._seconds(minVal), self._seconds(maxVal)
         if t_max <= t_min or size <= 0:
@@ -559,8 +452,6 @@ class TimeDeltaAxisItem(OriginalTimeAxisItem):
         self._set_label_text(f"Time of day, {dates}")
 
     def tickStrings(self, values: list[float], scale: float, spacing: float) -> list[str]:
-        if self.mode == TimeAxisMode.Original:
-            return super().tickStrings(values, scale, spacing)
         return [self._format(self._seconds(v), spacing) for v in values]
 
 

@@ -383,7 +383,6 @@ class SVApp(QtCore.QObject):
             combo.clear()
             combo.addItems(self.data.channels)
         combo.setEnabled(True)
-        self.plot.update_time_axis_scale(self.data.metadata.sampling_rate)
 
     @QtCore.Slot(str)
     def _on_channel_combo_changed(self, file_column: str) -> None:
@@ -624,8 +623,6 @@ class SVApp(QtCore.QObject):
 
         self.gui.data_tree_widget_additional_metadata.set_data(metadata.other_info, hide_root=True)
         self.gui.data_tree_widget_additional_metadata.collapseAll()
-
-        self.plot.update_time_axis_scale(metadata.sampling_rate)
 
     def _clear_metadata_widgets(self) -> None:
         for combo in self._signal_column_combos + self._info_column_combos:

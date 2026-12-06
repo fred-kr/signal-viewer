@@ -8,9 +8,24 @@ the two in step when a member changes.
 """
 
 import enum
+import re
 from typing import Self
 
 from PySide6 import QtGui
+
+_NAME_WORDS = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|_|$)|[A-Z]?[a-z]+|\d+")
+
+
+def label_from_name(name: str) -> str:
+    """
+    Sentence-case words of a member name: `TimeOfDay` -> "Time of day", `ZScore` -> "Z score". All-caps words
+    (acronyms such as `ECG`, `FIR`) keep their case.
+    """
+    words = _NAME_WORDS.findall(name)
+    if not words:
+        return name
+    words = [w if len(w) > 1 and w.isupper() else w.lower() for w in words]
+    return " ".join(words)[:1].upper() + " ".join(words)[1:]
 
 
 class DocumentedStrEnum(enum.StrEnum):
@@ -23,16 +38,26 @@ class DocumentedStrEnum(enum.StrEnum):
     `summary` holds the summary, or the description when none is given, for `help_texts.enum_tooltip`. A member
     declared with a bare string gets an empty docstring; `tests/test_help_texts.py` fails on those and on long
     descriptions without a summary, so every member that reaches the GUI is described.
+
+    A fourth element sets `label`, the sentence-case text a settings combo box shows for the member; without it the
+    label is derived from the member name (`label_from_name`).
     """
 
     summary: str
+    _label: str
 
-    def __new__(cls, value: str, docstr: str = "", summary: str = "") -> Self:
+    def __new__(cls, value: str, docstr: str = "", summary: str = "", label: str = "") -> Self:
         member = str.__new__(cls, value)
         member._value_ = value
         member.__doc__ = " ".join(docstr.split())
         member.summary = " ".join(summary.split()) or member.__doc__
+        member._label = label
         return member
+
+    @property
+    def label(self) -> str:
+        """Display text in sentence case, for combo boxes and menus."""
+        return self._label or label_from_name(self.name)
 
 
 class RateComputationMethod(DocumentedStrEnum):
@@ -60,13 +85,11 @@ class RateComputationMethod(DocumentedStrEnum):
 class TimeAxisMode(DocumentedStrEnum):
     """What the time axes of the plots show. Switched in the plots' right-click menu or in Settings > Plot."""
 
-    Original = (
-        "original",
-        """
-        The time elapsed since the start of the section, as days (d), HH:MM, HH:MM:SS or seconds depending on the
-        zoom. The axis has no label.
-        """,
+    SectionElapsed = (
+        "section_elapsed",
+        "Time since the start of the section: hours (30 h) when zoomed out, H:MM, and H:MM:SS.mmm close up.",
         "Time since the start of the section.",
+        "Elapsed time since section start",
     )
     TimeOfDay = (
         "time_of_day",
@@ -77,11 +100,17 @@ class TimeAxisMode(DocumentedStrEnum):
         """,
         "Clock time from the file's date-time column. The default.",
     )
-    Elapsed = (
+    FileElapsed = (
         "elapsed",
         "Time since the start of the file: hours (30 h) when zoomed out, H:MM, and H:MM:SS.mmm close up.",
         "Time since the start of the file.",
+        "Elapsed time since file start",
     )
+
+    @classmethod
+    def _missing_(cls, value: object) -> TimeAxisMode | None:
+        # Settings saved before the rename hold "original" for the time since the section start.
+        return cls.SectionElapsed if value == "original" else None
 
 
 class GraphLowerPanel(DocumentedStrEnum):

@@ -525,16 +525,6 @@ class PlotController(QtCore.QObject):
         self.pw_overview.setFixedHeight(OVERVIEW_HEIGHT + (OVERVIEW_BAND_HEIGHT if shown else 0))
         self._fit_overview_y()
 
-    @QtCore.Slot(int)
-    def update_time_axis_scale(self, sampling_rate: int) -> None:
-        """Makes the top axes show seconds for `sampling_rate` samples per second. Ignored while the rate is unknown (0)."""
-        if sampling_rate == 0:
-            return
-        for plt_item in (self.pw_main.getPlotItem(), self.pw_rate.getPlotItem()):
-            if plt_item is None:
-                continue
-            plt_item.getAxis("top").setScale(1 / sampling_rate)
-
     @QtCore.Slot(object)
     def set_view_limits(self, plt_data_item: pg.PlotDataItem) -> None:
         """
@@ -893,17 +883,16 @@ class PlotController(QtCore.QObject):
             self.sig_time_axis_mode_changed.emit(mode)
 
     def _add_time_axis_menu(self, plot_widget: pg.PlotWidget) -> None:
-        """Adds "Time axis > Time of day / Elapsed since file start" to the plot's right-click menu."""
+        """
+        Adds "Time axis > Elapsed time since section start / Elapsed time since file start / Time of day" to the
+        plot's right-click menu.
+        """
         menu = plot_widget.getPlotItem().vb.menu
         submenu = QtWidgets.QMenu("Time axis", menu)
         group = QtGui.QActionGroup(submenu)
         group.setExclusive(True)
-        for mode, text in (
-            (TimeAxisMode.Original, "Elapsed since section start"),
-            (TimeAxisMode.Elapsed, "Elapsed since file start"),
-            (TimeAxisMode.TimeOfDay, "Time of day"),
-        ):
-            action = QtGui.QAction(text, submenu, checkable=True)
+        for mode in (TimeAxisMode.SectionElapsed, TimeAxisMode.FileElapsed, TimeAxisMode.TimeOfDay):
+            action = QtGui.QAction(mode.label, submenu, checkable=True)
             action.setToolTip(enum_tooltip(mode))
             action.triggered.connect(lambda _checked=False, m=mode: self.set_time_axis_mode(m))
             group.addAction(action)
