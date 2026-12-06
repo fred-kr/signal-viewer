@@ -735,7 +735,8 @@ class PlotController(QtCore.QObject):
 
     def get_region_bounds(self) -> tuple[int, int]:
         """Returns the current bounds of the region selector."""
-        x1, x2 = int(self.region_selector.getRegion()[0]), int(self.region_selector.getRegion()[1])
+        if self.region_selector:
+            x1, x2 = int(self.region_selector.getRegion()[0]), int(self.region_selector.getRegion()[1])
         return x1, x2
 
     def refresh_section(self, section: Section, flags: SectionChange) -> None:
