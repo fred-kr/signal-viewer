@@ -187,11 +187,6 @@ class ProjectReadResult:
     contents: ProjectContents | None
     issues: tuple[Issue, ...] = ()
 
-    @property
-    def ok(self) -> bool:
-        """Whether the project can be opened."""
-        return self.contents is not None
-
 
 def schema_from_columns(columns: dict[str, str]) -> dict[str, pl.DataType]:
     """

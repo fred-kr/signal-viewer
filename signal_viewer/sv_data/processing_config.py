@@ -42,7 +42,6 @@ from signal_viewer.enum_defs import (
 )
 from signal_viewer.type_defs import (
     DoubleBeatSettings,
-    PeakDetectionAlgorithmParameters,
     PeakDetectionRequest,
     PeakStep,
     PeakStepMethod,
@@ -277,14 +276,6 @@ def default_filter_step(method: FilterMethod) -> SignalFilterKwargs:
         if name in FILTER_METHOD_USES[method]:
             step[name] = spec.default
     return cast(SignalFilterKwargs, step)
-
-
-def default_peak_params(method: PeakDetectionAlgorithm) -> PeakDetectionAlgorithmParameters | None:
-    """The default parameters of the detector `method`, or `None` for a method without parameters."""
-    specs = PEAK_PARAMS[method]
-    if not specs:
-        return None
-    return cast(PeakDetectionAlgorithmParameters, {spec.name: spec.default for spec in specs})
 
 
 def peak_step_specs(method: PeakStepMethod) -> tuple[ParamSpec, ...]:
@@ -685,11 +676,6 @@ class ConfigReadResult:
 
     config: ProcessingConfig | None
     issues: tuple[Issue, ...] = ()
-
-    @property
-    def ok(self) -> bool:
-        """Whether a configuration was read without any error."""
-        return self.config is not None
 
 
 class _Reader:

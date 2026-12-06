@@ -517,7 +517,7 @@ def test_export_session_state_and_raw_data(app: App, tmp_path: Path) -> None:
     assert raw.columns == [INDEX_COL, "ppg", "temperature"] and raw.height == N
     assert pl.read_csv(tmp_path / "raw.csv").get_column("ppg").to_list() == pytest.approx(raw.get_column("ppg").to_list())
     assert app.saved == [tmp_path / "session.json", tmp_path / "raw.arrow", tmp_path / "raw.csv"]
-    assert not read_project(tmp_path / "session.json").ok, "a session export is not a project"
+    assert read_project(tmp_path / "session.json").contents is None, "a session export is not a project"
 
 
 def test_the_file_menu_holds_the_project_and_export_actions(app: App) -> None:

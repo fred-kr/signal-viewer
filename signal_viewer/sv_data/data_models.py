@@ -473,11 +473,6 @@ class FileMetadata:
         return {c: self._schema.get(c, pl.Float64()) for c in self._columns}
 
     @property
-    def all_columns(self) -> list[str]:
-        """Every column of the file, whatever its dtype."""
-        return list(self._columns)
-
-    @property
     def numeric_columns(self) -> list[str]:
         """
         The columns that can be a signal or info column: numeric dtype and not a reserved name.
@@ -560,22 +555,6 @@ class FileMetadata:
         builds a `Section` must use this property instead so the sentinel never reaches the data frame.
         """
         return None if self._info_column == COMBO_BOX_NO_SELECTION else self._info_column
-
-    @property
-    def data_signal_column(self) -> str:
-        """
-        Name of the signal column inside the loaded data frame.
-
-        `signal_column` is the name as it appears in the file and in the combo boxes. `DataController` renames every
-        column through `name_map`, so the data layer must address columns by this cleaned name.
-        """
-        return self.name_map.get(self._signal_column, self._signal_column)
-
-    @property
-    def data_info_column(self) -> str | None:
-        """Cleaned name of the info column inside the loaded data frame, or `None` when none is selected."""
-        info = self.info_column_or_none
-        return None if info is None else self.name_map.get(info, info)
 
     def missing_fields_text(self) -> str:
         """Human-readable list of the required fields that are still unset, or an empty string."""

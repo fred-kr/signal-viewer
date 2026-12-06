@@ -464,7 +464,7 @@ def test_a_file_that_is_not_an_archive_is_an_error(tmp_path: Path) -> None:
 
     result = read_project(tmp_path / "text.svproj")
 
-    assert result.contents is None and not result.ok
+    assert result.contents is None
     assert severities(result.issues) == ["error"] and "Not a project file" in result.issues[0].message
     assert read_project(tmp_path / "missing.svproj").contents is None
 

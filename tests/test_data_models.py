@@ -73,18 +73,15 @@ def test_data_column_names_are_cleaned_but_file_names_are_kept(csv_file: Path) -
     # What the combo boxes show stays as in the file; what the data layer uses is cleaned.
     assert md.signal_column == "Alpha Sig"
     assert md.info_column == "Beta Temp"
-    assert md.data_signal_column == "alpha_sig"
-    assert md.data_info_column == "beta_temp"
 
 
-def test_data_info_column_is_none_without_selection(csv_file: Path) -> None:
+def test_info_column_is_none_without_selection(csv_file: Path) -> None:
     md = FileMetadata(csv_file, COLUMNS, sampling_rate=100)
     md.signal_column = "Alpha Sig"
     md.info_column = None
 
     assert md.info_column == COMBO_BOX_NO_SELECTION
     assert md.info_column_or_none is None
-    assert md.data_info_column is None
 
 
 def test_required_fields_track_sampling_rate(csv_file: Path) -> None:
@@ -112,7 +109,6 @@ SCHEMA = {
 def test_only_numeric_columns_are_offered(csv_file: Path) -> None:
     md = FileMetadata(csv_file, list(SCHEMA), sampling_rate=100, schema=SCHEMA)
 
-    assert md.all_columns == list(SCHEMA)
     assert md.numeric_columns == ["Alpha Sig", "Beta Temp", "Count"]
     assert md.valid_columns == ["Alpha Sig", "Beta Temp", "Count"]
     assert md.column_names == [COMBO_BOX_NO_SELECTION, "Alpha Sig", "Beta Temp", "Count"]

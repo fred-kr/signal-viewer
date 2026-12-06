@@ -51,7 +51,6 @@ from signal_viewer.sv_data.processing_config import (
     current_environment,
     default_detection,
     default_filter_step,
-    default_peak_params,
     default_peak_step,
     describe_config,
     describe_filter_step,
@@ -220,15 +219,6 @@ def test_defaults_lie_inside_their_ranges() -> None:
 def test_default_filter_step_holds_only_what_the_method_uses() -> None:
     assert default_filter_step(FilterMethod.Powerline) == {"method": FilterMethod.Powerline, "powerline": 50.0}
     assert set(default_filter_step(FilterMethod.FIR)) == {"method", "lowcut", "highcut", "window_size"}
-
-
-def test_default_peak_params() -> None:
-    assert default_peak_params(PeakDetectionAlgorithm.ECG_Hamilton_2002) is None
-    assert default_peak_params(PeakDetectionAlgorithm.ECG_XQRS) == {
-        "search_radius": 90,
-        "peak_dir": WFDBPeakDirection.Up,
-        "min_peak_distance": 10,
-    }
 
 
 def test_default_peak_step_holds_every_parameter() -> None:
