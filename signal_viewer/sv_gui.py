@@ -360,9 +360,9 @@ class SVGUI(QtWidgets.QMainWindow):
             "tb_main",
             actions=[
                 self.ui.action_open_file,
-                # self.ui.action_show_settings,
                 self.action_toggle_whats_this_mode,
                 self.ui.action_show_user_guide,
+                self.ui.action_show_settings,
             ],
         )
         self.tb_main.addSeparator()
@@ -468,6 +468,7 @@ class SVGUI(QtWidgets.QMainWindow):
             ]
         )
 
+        self.ui.menu_plot.addAction(self.ui.action_show_section_overview)
         self.ui.menu_plot.insertSeparator(self.ui.action_show_section_overview)
 
         self.ui.menu_help.addSeparator()
