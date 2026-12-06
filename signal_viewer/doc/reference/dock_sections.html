@@ -36,7 +36,7 @@ the commands are enabled on the Graph page only. How-to:
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Action</th><th>Enabled when</th><th>Effect</th></tr>
-    <tr><td>New Section</td><td>The base section is active</td><td>Shows the region selector on the plot and the Confirm Section / Cancel Section buttons.</td></tr>
+    <tr><td>New Section</td><td>The base section is active</td><td>Shows the region selector on the plot and opens a panel with the Confirm Section / Cancel Section buttons under the button.</td></tr>
     <tr><td>Lock Section</td><td>An unlocked user section is active</td><td>Computes the final result of the section in the background and locks it. Needs at least three peaks.</td></tr>
     <tr><td>Unlock Section</td><td>A locked user section is active</td><td>Makes the section editable again; its result stays until the next change.</td></tr>
     <tr><td>Remove Section</td><td>An unlocked user section is active</td><td>Deletes the section with its peaks and results. Cannot be undone. Later sections are renumbered.</td></tr>
@@ -48,9 +48,10 @@ right end of the toolbar.</p>
 
 <h2 id="buttons"><a name="buttons"></a>Confirm Section and Cancel Section</h2>
 
-<p>Shown next to New Section only while a new section is being selected. <b>Confirm Section</b> creates the section
-from the region selector's range, adds it to the drop-down and makes it active; <b>Cancel Section</b> drops the
-region.</p>
+<p>While a new section is being selected, a panel under New Section holds a short hint and two buttons. <b>Confirm
+Section</b>, drawn in the highlight colour, creates the section from the region selector's range, adds it to the
+drop-down and makes it active. <b>Cancel Section</b> (or Esc) drops the region. The panel floats over the plot and
+closes with either button, with New Section, and when you switch pages.</p>
 
 </body>
 </html>

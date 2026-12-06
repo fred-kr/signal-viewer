@@ -32,6 +32,7 @@ from signal_viewer.sv_plots.result_plot import (
 from signal_viewer.sv_widgets.dlg_metadata import MetadataDialog
 from signal_viewer.sv_widgets.dock_log_window import StatusMessageDock
 from signal_viewer.sv_widgets.dock_param_inputs import InputsDock, format_issues
+from signal_viewer.sv_widgets.section_callout import SectionConfirmCallout
 from signal_viewer.type_defs import LogRecordDict, SectionSummaryDict
 from signal_viewer.utils import get_app
 
@@ -393,15 +394,19 @@ class SVGUI(QtWidgets.QMainWindow):
         self.tb_main.addWidget(QtWidgets.QLabel("Section: "))
         self.tb_main.addWidget(self.combo_box_section)
 
-        # Section commands. Confirm and Cancel are visible only while a new section is being selected on the plot.
+        # Section commands. Confirm and Cancel are in a panel under "New section", shown only while a new section is
+        # being selected on the plot.
         self.tb_sections = self._setup_toolbar(
             "tb_sections",
-            actions=[
-                self.ui.action_create_new_section,
-                self.ui.action_confirm_section,
-                self.ui.action_cancel_section,
-            ],
+            actions=[self.ui.action_create_new_section],
             tb_style=QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon,
+        )
+        self.section_callout = SectionConfirmCallout(
+            self,
+            self.tb_sections,
+            anchor_action=self.ui.action_create_new_section,
+            confirm_action=self.ui.action_confirm_section,
+            cancel_action=self.ui.action_cancel_section,
         )
         self.tb_sections.addSeparator()
         self.tb_sections.addActions(
@@ -622,9 +627,13 @@ class SVGUI(QtWidgets.QMainWindow):
         box.exec()
 
     def show_section_confirm_cancel(self, show: bool) -> None:
-        """Shows or hides the Confirm / Cancel actions of the section toolbar used while creating a section."""
+        """
+        Shows or hides the panel with Confirm / Cancel under "New section", used while creating a section. The
+        actions are hidden with it, which also turns off the Esc shortcut of Cancel.
+        """
         self.ui.action_confirm_section.setVisible(show)
         self.ui.action_cancel_section.setVisible(show)
+        self.section_callout.set_shown(show)
 
     def write_settings(self) -> None:
         """Stores window geometry and dock/toolbar state in `Config.internal` and flushes the settings to disk."""

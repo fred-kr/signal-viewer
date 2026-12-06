@@ -598,17 +598,68 @@ def test_show_section_summary_shows_the_active_section(app: App, monkeypatch: py
 
 def test_confirm_and_cancel_are_shown_only_while_a_section_is_being_selected(app: App) -> None:
     sv_app = app.sv_app
+    callout = sv_app.gui.section_callout
     confirm, cancel = sv_app.gui.ui.action_confirm_section, sv_app.gui.ui.action_cancel_section
-    assert not confirm.isVisible() and not cancel.isVisible()
+    assert not confirm.isVisible() and not cancel.isVisible() and callout.isHidden()
 
     choose_section(app, 0)
     sv_app.gui.ui.action_create_new_section.setChecked(True)
-    assert confirm.isVisible() and cancel.isVisible()
+    assert confirm.isVisible() and cancel.isVisible() and not callout.isHidden()
 
     cancel.trigger()
-    assert not confirm.isVisible() and not cancel.isVisible()
+    assert not confirm.isVisible() and not cancel.isVisible() and callout.isHidden()
     assert not sv_app.gui.ui.action_create_new_section.isChecked()
     assert sv_app.data.sections.rowCount() == 2, "nothing was created"
+
+
+def test_confirm_and_cancel_open_under_the_new_section_button(app: App) -> None:
+    gui = app.sv_app.gui
+    callout = gui.section_callout
+    assert gui.tb_sections.actions() and gui.ui.action_confirm_section not in gui.tb_sections.actions()
+    assert gui.ui.action_cancel_section not in gui.tb_sections.actions(), "the toolbar does not change width"
+    anchor = gui.tb_sections.widgetForAction(gui.ui.action_create_new_section)
+
+    def expected_x() -> int:
+        """Left-aligned with the button, moved left as far as needed to stay inside the window."""
+        below = anchor.mapTo(gui, QtCore.QPoint(0, anchor.height()))
+        return max(0, min(below.x(), gui.width() - callout.width()))
+
+    gui.show()
+    QtWidgets.QApplication.processEvents()
+    try:
+        choose_section(app, 0)
+        gui.ui.action_create_new_section.setChecked(True)
+        QtWidgets.QApplication.processEvents()
+        below = anchor.mapTo(gui, QtCore.QPoint(0, anchor.height()))
+        assert callout.isVisible()
+        assert callout.x() == expected_x() and 0 < callout.y() - below.y() <= 8
+        assert callout.btn_confirm.defaultAction() is gui.ui.action_confirm_section
+
+        # The offscreen screen is small and its font wide, so the panel often has to move left: check both rules.
+        for width in (gui.width() - 100, gui.width() - 300):
+            gui.resize(width, gui.height())
+            QtWidgets.QApplication.processEvents()
+            assert callout.x() == expected_x(), "follows the button and the window edge"
+    finally:
+        gui.ui.action_cancel_section.trigger()
+        gui.hide()
+
+
+def test_escape_cancels_the_new_section(app: App) -> None:
+    from PySide6.QtTest import QTest
+
+    gui = app.sv_app.gui
+    gui.show()
+    gui.activateWindow()
+    assert QTest.qWaitForWindowActive(gui)
+    try:
+        choose_section(app, 0)
+        gui.ui.action_create_new_section.setChecked(True)
+        QTest.keyClick(gui, QtCore.Qt.Key.Key_Escape)
+        assert gui.section_callout.isHidden() and not gui.ui.action_create_new_section.isChecked()
+        assert app.sv_app.data.sections.rowCount() == 2, "nothing was created"
+    finally:
+        gui.hide()
 
 
 def test_the_section_commands_need_the_graph_page_and_the_dropdown_does_not(app: App) -> None:

@@ -411,8 +411,9 @@ class PlotController(QtCore.QObject):
 
     def _setup_region_selector(self) -> None:
         brush_col = SVGColors.LightGrey.qcolor()
-        hover_brush_col = brush_col
-        hover_brush_col.setAlpha(60)
+        brush_col.setAlpha(60)  # the signal stays visible under the region
+        hover_brush_col = QtGui.QColor(brush_col)
+        hover_brush_col.setAlpha(100)
 
         brush = pg.mkBrush(brush_col)
         line_pen = pg.mkPen(SVGColors.DarkGrey, width=3)
@@ -728,10 +729,11 @@ class PlotController(QtCore.QObject):
         self.pw_main.addItem(marked_region)
 
     def get_region_bounds(self) -> tuple[int, int]:
-        """Returns the current bounds of the region selector."""
-        if self.region_selector:
-            x1, x2 = int(self.region_selector.getRegion()[0]), int(self.region_selector.getRegion()[1])
-        return x1, x2
+        """Returns the current bounds of the region selector. Raises `RuntimeError` before the selector exists."""
+        if self.region_selector is None:
+            raise RuntimeError("The region selector has not been created yet.")
+        x1, x2 = self.region_selector.getRegion()
+        return int(x1), int(x2)
 
     def refresh_section(self, section: Section, flags: SectionChange) -> None:
         """

@@ -719,7 +719,7 @@
     <string>Select a range of the base section to turn into a new section</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm Section in the toolbar, or Cancel Section.&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm Section in the panel that opens under this button, or Cancel Section (Esc).&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
@@ -752,10 +752,13 @@
     <string>Cancel Section</string>
    </property>
    <property name="toolTip">
-    <string>Cancel the section creation process</string>
+    <string>Cancel the section creation process (Esc)</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Hides the region selector without creating a section.&lt;/p&gt;</string>
+    <string>&lt;p&gt;Hides the region selector without creating a section. Shortcut: Esc.&lt;/p&gt;</string>
+   </property>
+   <property name="shortcut">
+    <string>Esc</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
