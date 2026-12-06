@@ -256,7 +256,10 @@ def describe_double_beat_windows(windows: pl.DataFrame, settings: DoubleBeatSett
                 settings.irregularity,
             ),
             sentence(
-                "Elevated rate (grey strip)", int(windows.get_column(RATE_ELEVATED_COL).sum()), None, settings.rate_factor
+                "Elevated rate (grey strip)",
+                int(windows.get_column(RATE_ELEVATED_COL).sum()),
+                None,
+                settings.rate_factor,
             ),
             "No peak was changed.",
         ]
@@ -597,8 +600,8 @@ class SectionMetadata:
             rate_computation_method=str(self.rate_computation_method),
         )
 
-    def __repr__(self) -> str:
-        return pprint.pformat(self.to_dict(), indent=2, width=120, underscore_numbers=True)
+    # def __repr__(self) -> str:
+    #     return pprint.pformat(self.to_dict(), indent=2, width=120, underscore_numbers=True)
 
 
 @attrs.define(repr=True)
@@ -1334,7 +1337,9 @@ class Section:
             logger.debug("Rate data is already up to date.")
             return
 
-        self.rate_data = compute_rate_data(self.data, self.sampling_rate, self.info_name, self.rate, full_info=full_info)
+        self.rate_data = compute_rate_data(
+            self.data, self.sampling_rate, self.info_name, self.rate, full_info=full_info
+        )
         self._rate_is_synced = True
 
     def get_mean_rate_per_temperature(self) -> pl.DataFrame:

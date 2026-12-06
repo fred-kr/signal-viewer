@@ -7,6 +7,7 @@ whole section, which repeats the double beat marks along its bottom edge. The fi
 import datetime as dt
 import warnings
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -178,6 +179,7 @@ class PlotController(QtCore.QObject):
             plt_item.addLegend(colCount=3)
             cast(pg.LegendItem, plt_item.addLegend()).anchor(itemPos=(0, 0), parentPos=(0, 0), offset=(5, 5))
             plt_item.setMouseEnabled(x=True, y=False)
+            plt_item.setMenuEnabled(enableMenu=False, enableViewBoxMenu=True)
 
         if p_main.vb:
             p_main.vb.enableAutoRange(EditingViewBox.YAxis, enable=True)
@@ -191,6 +193,8 @@ class PlotController(QtCore.QObject):
             self._add_time_axis_menu(plot_widget)
         self.set_time_axis_mode(Config.plot.time_axis_mode)
         self._add_lower_panel_menu()
+        for plot_widget in (self.pw_main, self.pw_rate):
+            self._add_image_actions(plot_widget)
 
         p_main.vb.setXLink("rate_plot")
         self._setup_double_beat_track()
@@ -547,6 +551,8 @@ class PlotController(QtCore.QObject):
         self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
         self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
         self._track_vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data)
+        for plot_widget in (self.pw_main, self.pw_rate):
+            cast(ScrollingViewBox, plot_widget.getPlotItem().vb).full_x_range = (0, len_data)
         self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
         self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
 
@@ -572,6 +578,8 @@ class PlotController(QtCore.QObject):
         self._set_overview_band_shown(False)
         self._set_overview_data(None)
         self._lower_panel_section = None
+        for plot_widget in (self.pw_main, self.pw_rate):
+            cast(ScrollingViewBox, plot_widget.getPlotItem().vb).full_x_range = None
         self._remove_plot_data_items()
         self._setup_plot_data_items()
 
@@ -903,6 +911,37 @@ class PlotController(QtCore.QObject):
         menu.addSeparator()
         menu.addMenu(submenu)
         self._time_menus.append(submenu)  # keeps the Python wrapper alive
+
+    def _add_image_actions(self, plot_widget: pg.PlotWidget) -> None:
+        """Adds "Copy image" and "Save image as..." for this plot alone to its right-click menu."""
+        menu = plot_widget.getPlotItem().vb.menu
+        menu.addSeparator()
+        copy_action = menu.addAction("Copy image")
+        copy_action.setToolTip("Copy this plot, as shown, to the clipboard as an image.")
+        copy_action.triggered.connect(lambda: QtWidgets.QApplication.clipboard().setPixmap(plot_widget.grab()))
+        save_action = menu.addAction("Save image as...")
+        save_action.setToolTip("Save this plot, as shown, as a PNG or JPEG image.")
+        save_action.triggered.connect(lambda: self._save_plot_image(plot_widget))
+
+    def _save_plot_image(self, plot_widget: pg.PlotWidget) -> None:
+        """Asks for a file name and saves `plot_widget` as shown there; PNG unless the name ends in .jpg or .jpeg."""
+        plot_name = "signal" if plot_widget is self.pw_main else self._lower_panel.value
+        section = self._lower_panel_section
+        stem = f"{section.signal_name}_{plot_name}" if section is not None else plot_name
+        start = Path(Config.internal.last_output_dir) / f"{stem}.png"
+        file_path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self._gui, "Save plot image", start.as_posix(), "PNG image (*.png);;JPEG image (*.jpg *.jpeg)"
+        )
+        if not file_path:
+            return
+        path = Path(file_path)
+        if path.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
+            path = path.with_suffix(".png")
+        if not plot_widget.grab().save(path.as_posix()):
+            QtWidgets.QMessageBox.warning(self._gui, "Save plot image", f"Could not save the image to:\n\n{path}")
+            return
+        Config.internal.last_output_dir = path.parent.resolve().as_posix()
+        logger.info(f"Saved plot image to {path}")
 
     def set_marker_ranges(self, ranges: Sequence[tuple[int, int]]) -> None:
         """

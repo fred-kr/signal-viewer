@@ -1,10 +1,11 @@
 """
-pyqtgraph items customized for the editing plot: a view box with Ctrl+drag selection, a time axis showing the
-time of day or the elapsed time, and a clickable region marking a section.
+pyqtgraph items customized for the editing plot: a view box with Ctrl+drag selection and a trimmed right-click menu,
+a time axis showing the time of day or the elapsed time, and a clickable region marking a section.
 """
 
 import datetime as dt
 import warnings
+import weakref
 from collections import OrderedDict
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -52,15 +53,69 @@ def _get_button_type(ev: mouseEvents.MouseDragEvent) -> MouseButtons:
         return MouseButtons.Unknown
 
 
+class PlotContextMenu(QtWidgets.QMenu):
+    """
+    Right-click menu of a `ScrollingViewBox`: "View all" and whatever the plot controller adds after it. Replaces
+    pyqtgraph's `ViewBoxMenu`, whose axis range, axis link and mouse mode controls the Graph page does not use.
+    """
+
+    def __init__(self, view: ScrollingViewBox) -> None:
+        super().__init__()
+        self._view = weakref.ref(view)  # the view owns the menu; a strong reference would keep both alive
+        self.action_view_all = QtGui.QAction("View all", self)
+        self.action_view_all.setToolTip("Zoom out to the whole signal.")
+        self.action_view_all.triggered.connect(self._view_all)
+        self.addAction(self.action_view_all)
+
+    @QtCore.Slot()
+    def _view_all(self) -> None:
+        view = self._view()
+        if view is not None:
+            view.view_all()
+
+    def setViewList(self, views: Sequence[ViewBox]) -> None:
+        """Called by `ViewBox.updateViewLists` for the axis link controls, which this menu does not have."""
+
+
 class ScrollingViewBox(ViewBox):
     """
     `pyqtgraph.ViewBox.ViewBox` whose mouse wheel scrolls along the time axis instead of zooming it.
 
     Wheel: scroll by `scroll_fraction` of the visible time span per notch. Ctrl+wheel: zoom the time axis around the
     cursor (pyqtgraph's own wheel). The view limits set with `setLimits` stop the scrolling at the ends of the data.
+
+    Right click: `PlotContextMenu`, without the entries pyqtgraph adds from parent items and the scene ("Export...").
     """
 
     scroll_fraction = 0.1
+
+    def __init__(self, *args: Any, **kargs: Any) -> None:
+        super().__init__(*args, **kargs)
+        self.full_x_range: tuple[float, float] | None = None
+        """The x-range of the whole data, shown by `view_all`. Set by the owner when the data changes."""
+        self._applyMenuEnabled()  # `ViewBox.__init__` creates a `ViewBoxMenu` without going through it
+
+    def view_all(self) -> None:
+        """
+        Shows `full_x_range` and leaves the y-range to its own rule. Without `full_x_range`, falls back to pyqtgraph's
+        `autoRange`, which with clip-to-view curves only fits the samples currently drawn.
+        """
+        if self.full_x_range is None:
+            self.autoRange()
+            return
+        self.setXRange(*self.full_x_range)
+
+    def _applyMenuEnabled(self) -> None:
+        if self.menuEnabled():
+            if not isinstance(self.menu, PlotContextMenu):
+                self.menu = PlotContextMenu(self)
+        elif self.menu is not None:
+            self.menu.setParent(None)
+            self.menu = None
+
+    def raiseContextMenu(self, ev: mouseEvents.MouseClickEvent) -> None:
+        if self.menu is not None:
+            self.menu.popup(ev.screenPos().toPoint())
 
     def wheelEvent(self, ev: QtWidgets.QGraphicsSceneWheelEvent, axis: int | None = None) -> None:
         zoom = bool(ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier)

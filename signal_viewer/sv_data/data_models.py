@@ -292,8 +292,8 @@ class SectionListModel(QtCore.QAbstractListModel):
             return QtCore.QSize(100, 31)
         elif role == ItemDataRole.UserRole:
             return section
-        elif role == ItemDataRole.ToolTipRole:
-            return repr(section)
+        # elif role == ItemDataRole.ToolTipRole:
+        #     return
         elif role == ItemDataRole.DecorationRole:
             return QtGui.QIcon.fromTheme("LockClosed") if section.is_locked else QtGui.QIcon.fromTheme("LockOpen")
         return None

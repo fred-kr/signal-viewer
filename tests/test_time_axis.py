@@ -361,6 +361,69 @@ def test_settings_dialog_choice_switches_the_lower_plot(sv_app, section_with_pea
     assert lower_panel_actions(sv_app)["Peak spacing"].isChecked()
 
 
+# --- Right-click menu ----------------------------------------------------------------------------------------------------
+
+
+def menu_texts(plot_widget) -> list[str]:
+    return [a.text() or "---" for a in plot_widget.getPlotItem().vb.menu.actions()]
+
+
+def test_right_click_menu_has_only_view_all_and_the_app_entries(sv_app) -> None:
+    common = ["View all", "---", "Time axis"]
+    images = ["---", "Copy image", "Save image as..."]
+    assert menu_texts(sv_app.plot.pw_main) == [*common, *images]
+    assert menu_texts(sv_app.plot.pw_rate) == [*common, "Lower plot", *images]
+
+
+def test_right_click_adds_no_pyqtgraph_entries(sv_app) -> None:
+    """pyqtgraph appends the scene's "Export..." when the menu opens; the plots' menus stay as built."""
+
+    class Event:
+        def screenPos(self) -> QtCore.QPointF:
+            return QtCore.QPointF(10, 10)
+
+    for plot_widget in (sv_app.plot.pw_main, sv_app.plot.pw_rate):
+        vb = plot_widget.getPlotItem().vb
+        before = menu_texts(plot_widget)
+        vb.raiseContextMenu(Event())
+        vb.menu.close()
+        assert menu_texts(plot_widget) == before
+
+
+def test_view_all_shows_the_whole_signal(sv_app) -> None:
+    vb = sv_app.plot.pw_main.getPlotItem().vb
+    vb.setXRange(1000, 1200, padding=0.0)
+    vb.menu.action_view_all.trigger()
+    x0, x1 = vb.viewRange()[0]
+    assert x0 <= 0 and x1 >= N - 1
+
+
+def menu_action(plot_widget, text: str) -> QtGui.QAction:
+    return next(a for a in plot_widget.getPlotItem().vb.menu.actions() if a.text() == text)
+
+
+def test_copy_image_puts_the_plot_on_the_clipboard(sv_app) -> None:
+    clipboard = QtWidgets.QApplication.clipboard()
+    clipboard.clear()
+    menu_action(sv_app.plot.pw_rate, "Copy image").trigger()
+    image = clipboard.image()
+    assert not image.isNull()
+    assert image.width() == sv_app.plot.pw_rate.grab().width()
+
+
+def test_save_image_writes_the_plot(sv_app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    previous = Config.internal.last_output_dir
+    target = tmp_path / "plot"  # no suffix: saved as PNG
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *_a, **_k: (target.as_posix(), ""))
+    try:
+        menu_action(sv_app.plot.pw_main, "Save image as...").trigger()
+        saved = target.with_suffix(".png")
+        assert saved.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        assert Path(Config.internal.last_output_dir) == tmp_path.resolve()
+    finally:
+        Config.internal.last_output_dir = previous
+
+
 # --- Results figure ------------------------------------------------------------------------------------------------------
 
 
