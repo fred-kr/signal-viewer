@@ -244,7 +244,7 @@ def time_menu_actions(plot_widget) -> dict[str, QtGui.QAction]:
 def test_right_click_menu_switches_the_time_axis(sv_app) -> None:
     main_actions = time_menu_actions(sv_app.plot.pw_main)
     rate_actions = time_menu_actions(sv_app.plot.pw_rate)
-    assert list(main_actions) == ["Original (since section start)", "Elapsed since file start", "Time of day"]
+    assert list(main_actions) == ["Elapsed since section start", "Elapsed since file start", "Time of day"]
     assert main_actions["Time of day"].isChecked() and not main_actions["Elapsed since file start"].isChecked()
     assert all(axis.mode == TimeAxisMode.TimeOfDay for axis in top_axes(sv_app))
     assert all(axis.clock_start == START for axis in top_axes(sv_app))
@@ -255,7 +255,7 @@ def test_right_click_menu_switches_the_time_axis(sv_app) -> None:
     assert rate_actions["Elapsed since file start"].isChecked(), "the other plot's menu shows the choice too"
     assert Config.plot.time_axis_mode == TimeAxisMode.Elapsed, "remembered for the next start"
 
-    rate_actions["Original (since section start)"].trigger()
+    rate_actions["Elapsed since section start"].trigger()
     assert all(axis.mode == TimeAxisMode.Original for axis in top_axes(sv_app))
     assert Config.plot.time_axis_mode == TimeAxisMode.Original
 

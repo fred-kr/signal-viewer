@@ -242,8 +242,8 @@ how the rate is computed without losing the edits, change the settings on the <b
 
 <p>Some animals, mussels in particular, produce a signal with two humps per heart beat (Seo et al. 2016, Biology
 Open 5:1752). A peak detector can then count two peaks per beat. The double beat check rates the peaks of a section
-in consecutive windows and marks what it finds as thin coloured strips along the bottom of both plots. It never
-changes a peak.</p>
+in consecutive windows and marks what it finds in the <a href="../reference/page_graph.html#plots">double beat track</a>, a band of four
+labelled, coloured rows between the two plots. It never changes a peak.</p>
 
 <p>The check is part of the <a href="configurations.html">configuration</a>, like the rate settings. To use it:</p>
 <ol>
@@ -275,7 +275,7 @@ Each mark has its own threshold, lower values mark more, and 0 switches a mark o
         some beats were counted twice; a heart that really speeds up for a few minutes is marked as well.</li>
 </ul>
 
-<p>The tab shows a legend of the strip colours. All measures are medians and percentiles over the window, so one
+<p>The track names its rows on the left; hover a row for the full name. All measures are medians and percentiles over the window, so one
 odd peak does not set a mark; a window with fewer than 6 peaks is not rated. The log entry counts the marked windows
 and says how large each measure is in the section (half the windows below one value, nine in ten below another),
 which helps choosing a threshold. Height steps and a spacing pattern have two possible causes that the check cannot

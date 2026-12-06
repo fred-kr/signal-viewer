@@ -162,6 +162,9 @@ class InternalConfig:
     help_window_geometry: QtCore.QByteArray = config_field(
         factory=QtCore.QByteArray, description="Geometry of the user guide window."
     )
+    overview_expanded: bool = config_field(
+        default=True, description="Whether the Overview under the plots of the Graph page is expanded."
+    )
     last_configuration_id: str = config_field(
         default="template.ppg_elgendi",
         description="Id of the processing configuration that was selected in the Parameter Inputs dock.",

@@ -1037,10 +1037,10 @@
        <item>
         <widget class="QLabel" name="db_legend">
          <property name="text">
-          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Strips along the bottom of the plots, from the top:&lt;br/&gt;&lt;span style=&quot; color:#d3d3d3;&quot;&gt;■&lt;/span&gt; elevated rate&lt;br/&gt;&lt;span style=&quot; color:#ff1493;&quot;&gt;■&lt;/span&gt; irregular spacing&lt;br/&gt;&lt;span style=&quot; color:#00fa9a;&quot;&gt;■&lt;/span&gt; spacing pattern&lt;br/&gt;&lt;span style=&quot; color:#ff8c00;&quot;&gt;■&lt;/span&gt; height steps&lt;/p&gt;&lt;p&gt;The check marks stretches of the recording. It never changes a peak.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+          <string>The marks show in the double beat track between the two plots on the Graph page, one labelled row per mark. Hover a row for its name.</string>
          </property>
          <property name="textFormat">
-          <enum>Qt::TextFormat::RichText</enum>
+          <enum>Qt::TextFormat::PlainText</enum>
          </property>
          <property name="wordWrap">
           <bool>true</bool>

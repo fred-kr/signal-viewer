@@ -76,6 +76,42 @@ class ScrollingViewBox(ViewBox):
         self.sigRangeChangedManually.emit(self.state["mouseEnabled"])
 
 
+class OverviewViewBox(ViewBox):
+    """
+    View box of the overview under the Graph page plots. It never pans or zooms itself; it reports what the mouse
+    does so the plot controller can move the editing plots.
+
+    Left click or left drag on empty space: `sig_clicked` with the x-value under the cursor, again for every drag step.
+    Wheel: `sig_wheel` with the number of notches (fractions from trackpads).
+    """
+
+    sig_clicked = QtCore.Signal(float)
+    sig_wheel = QtCore.Signal(float)
+
+    def __init__(self, *args: Any, **kargs: Any) -> None:
+        super().__init__(*args, **kargs)
+        self.setMouseEnabled(x=False, y=False)
+        self.setMenuEnabled(False)
+
+    def mouseClickEvent(self, ev: mouseEvents.MouseClickEvent) -> None:
+        if ev.button() != QtCore.Qt.MouseButton.LeftButton:
+            ev.ignore()
+            return
+        ev.accept()
+        self.sig_clicked.emit(float(self.mapSceneToView(ev.scenePos()).x()))
+
+    def mouseDragEvent(self, ev: mouseEvents.MouseDragEvent, axis: int | None = None) -> None:
+        if ev.button() != QtCore.Qt.MouseButton.LeftButton:
+            ev.ignore()
+            return
+        ev.accept()
+        self.sig_clicked.emit(float(self.mapSceneToView(ev.scenePos()).x()))
+
+    def wheelEvent(self, ev: QtWidgets.QGraphicsSceneWheelEvent, axis: int | None = None) -> None:
+        ev.accept()
+        self.sig_wheel.emit(ev.delta() / 120)
+
+
 class EditingViewBox(ScrollingViewBox):
     """
     `ScrollingViewBox` that makes selection of data easier.
@@ -526,11 +562,12 @@ class ClickableRegionItem(pg.LinearRegionItem):
 
 class RangeStripItem(pg.GraphicsObject):
     """
-    A thin horizontal strip along the bottom of a plot, filled over a list of x-ranges.
+    A horizontal strip at a fixed height of a plot, filled over a list of x-ranges.
 
-    Used for the marks of the double beat check, of which a long recording has thousands: one item paints all of
-    them, and only those in view. The strip keeps its place and thickness on screen (fractions of the view height),
-    whatever the y-range. Add it with `ignoreBounds=True` so it does not take part in auto-ranging.
+    Used for the rows of the double beat track, of which a long recording has thousands of marks: one item paints all
+    of them, and only those in view. The strip keeps its place and thickness on screen (fractions of the view height),
+    whatever the y-range; its bounding rectangle (and so its tooltip) covers only its own band. Add it with
+    `ignoreBounds=True` so it does not take part in auto-ranging.
     """
 
     def __init__(self, color: QtGui.QColor, bottom: float, top: float) -> None:
@@ -558,11 +595,17 @@ class RangeStripItem(pg.GraphicsObject):
         self.prepareGeometryChange()
         self.update()
 
+    def _band(self, view: QtCore.QRectF) -> tuple[float, float]:
+        """The lower edge and the height of the strip in item coordinates, for the view rectangle `view`."""
+        # y grows upwards in a plot, so the bottom edge of the view is `view.top()` in item coordinates.
+        return view.top() + self._bottom * view.height(), (self._top - self._bottom) * view.height()
+
     def boundingRect(self) -> QtCore.QRectF:
         view = self.viewRect()
         if view is None or self._starts.size == 0:
             return QtCore.QRectF()
-        return QtCore.QRectF(self._starts[0], view.top(), self._stops[-1] - self._starts[0], view.height())
+        y0, height = self._band(view)
+        return QtCore.QRectF(self._starts[0], y0, self._stops[-1] - self._starts[0], height)
 
     def paint(
         self,
@@ -573,9 +616,7 @@ class RangeStripItem(pg.GraphicsObject):
         view = self.viewRect()
         if view is None or self._starts.size == 0:
             return
-        # y grows upwards in a plot, so the bottom edge of the view is `view.top()` in item coordinates.
-        y0 = view.top() + self._bottom * view.height()
-        height = (self._top - self._bottom) * view.height()
+        y0, height = self._band(view)
         first = int(np.searchsorted(self._stops, view.left(), side="right"))
         last = int(np.searchsorted(self._starts, view.right(), side="left"))
         painter.setPen(QtCore.Qt.PenStyle.NoPen)

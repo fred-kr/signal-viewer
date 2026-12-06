@@ -1,4 +1,8 @@
-"""`PlotController`: the two linked pyqtgraph plots of the Graph page (signal with peaks above, rate below)."""
+"""
+`PlotController`: the pyqtgraph plots of the Graph page. From the top: the signal with its peaks, the double beat
+track (only for a section with a double beat check), the rate or peak spacing, and the collapsible overview of the
+whole section. The first three share the time axis.
+"""
 
 import datetime as dt
 from collections.abc import Mapping, Sequence
@@ -11,6 +15,7 @@ import pyqtgraph as pg
 from loguru import logger
 from pyqtgraph.graphicsItems.ViewBox import ViewBox
 from PySide6 import QtCore, QtGui, QtWidgets
+from pyside_widgets import CollapsibleWidget
 
 from signal_viewer.constants import (
     HEIGHT_STEP_COL,
@@ -26,6 +31,7 @@ from signal_viewer.sv_config import Config
 from signal_viewer.sv_plots.graphic_items import (
     ClickableRegionItem,
     EditingViewBox,
+    OverviewViewBox,
     RangeStripItem,
     ScrollingViewBox,
     TimeDeltaAxisItem,
@@ -41,13 +47,31 @@ if TYPE_CHECKING:
     from signal_viewer.sv_gui import SVGUI
 
 
-DOUBLE_BEAT_STRIPS: dict[str, tuple[SVGColors, str]] = {
-    HEIGHT_STEP_COL: (SVGColors.DarkOrange, "height steps"),
-    SPACING_PATTERN_COL: (SVGColors.MediumSpringGreen, "spacing pattern"),
-    SPACING_IRREGULAR_COL: (SVGColors.DeepPink, "irregular spacing"),
-    RATE_ELEVATED_COL: (SVGColors.LightGrey, "elevated rate"),
+DOUBLE_BEAT_STRIPS: dict[str, tuple[SVGColors, str, str]] = {
+    HEIGHT_STEP_COL: (SVGColors.DarkOrange, "height steps", "height"),
+    SPACING_PATTERN_COL: (SVGColors.MediumSpringGreen, "spacing pattern", "pattern"),
+    SPACING_IRREGULAR_COL: (SVGColors.DeepPink, "irregular spacing", "irregular"),
+    RATE_ELEVATED_COL: (SVGColors.LightGrey, "elevated rate", "rate"),
 }
-"""Colour and name of the strip of each double beat mark, from the bottom of the plot upwards."""
+"""
+Colour, name (strip tooltip) and row label (left axis) of each double beat mark, from the top of the double beat
+track downwards.
+"""
+
+TRACK_HEIGHT = 64
+"""Height in pixels of the double beat track between the two plots."""
+OVERVIEW_HEIGHT = 80
+"""Height in pixels of the overview plot under the two plots."""
+
+
+def left_axis_width(font: QtGui.QFont | None = None) -> int:
+    """
+    Width in pixels shared by the left axes of all plots on the Graph page, so their x-axes line up: room for the
+    widest row label of the double beat track and for a tick label like `-000000.0`.
+    """
+    metrics = QtGui.QFontMetrics(font or QtWidgets.QApplication.font())
+    texts = ["-000000.0", *(short for _, _, short in DOUBLE_BEAT_STRIPS.values())]
+    return max(metrics.horizontalAdvance(text) for text in texts) + 15  # tick mark and text offset
 
 
 def clock_reference(stamps: pl.Series) -> tuple[dt.datetime, float] | None:
@@ -85,8 +109,9 @@ class PlotController(QtCore.QObject):
         self.regions: list[ClickableRegionItem] = []
         self.marker_regions: list[pg.LinearRegionItem] = []  # on the signal plot
         self.rate_marker_regions: list[pg.LinearRegionItem] = []  # the same spans on the rate (bpm) plot
-        # Marks of the double beat check: per plot, one strip per mark (`DOUBLE_BEAT_STRIPS`). Created on first use.
-        self.double_beat_strips: list[dict[str, RangeStripItem]] = []
+        # Marks of the double beat check: one strip per mark (`DOUBLE_BEAT_STRIPS`) in the double beat track.
+        self.double_beat_strips: dict[str, RangeStripItem] = {}
+        self._syncing_overview = False  # set while the overview window and the plots' x-range follow each other
         self._show_regions = False
         self._section_model: SectionListModel | None = None
         self._time_mode_actions: dict[TimeAxisMode, list[QtGui.QAction]] = {}
@@ -106,13 +131,29 @@ class PlotController(QtCore.QObject):
         widget_layout.setContentsMargins(0, 0, 0, 0)
         widget_layout.setSpacing(2)
         main_plot_widget = pg.PlotWidget(viewBox=EditingViewBox(name="main_plot"))
+        track_widget = pg.PlotWidget(viewBox=ScrollingViewBox(name="db_track"))
+        track_widget.setFixedHeight(TRACK_HEIGHT)
+        track_widget.setVisible(False)
         rate_plot_widget = pg.PlotWidget(viewBox=ScrollingViewBox(name="rate_plot"))
+        overview_widget = pg.PlotWidget(viewBox=OverviewViewBox())
+        overview_widget.setFixedHeight(OVERVIEW_HEIGHT)
+        overview_widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
+        overview_panel = CollapsibleWidget(
+            title="Overview", content_widget=overview_widget, expanded=Config.internal.overview_expanded
+        )
+        overview_panel.setToolTip("The whole active section; the shaded window is the span shown in the plots above.")
+        overview_panel.sig_expanded_changed.connect(self._on_overview_expanded_changed)
 
         widget_layout.addWidget(main_plot_widget)
+        widget_layout.addWidget(track_widget)
         widget_layout.addWidget(rate_plot_widget)
+        widget_layout.addWidget(overview_panel)
         self._gui.ui.plot_container.setLayout(widget_layout)
         self.pw_main = main_plot_widget
+        self.pw_track = track_widget
         self.pw_rate = rate_plot_widget
+        self.pw_overview = overview_widget
+        self.overview_panel = overview_panel
 
     def _setup_plot_items(self) -> None:
         p_main = cast(pg.PlotItem, self.pw_main.getPlotItem())
@@ -129,7 +170,6 @@ class PlotController(QtCore.QObject):
 
         if p_main.vb:
             p_main.vb.enableAutoRange(EditingViewBox.YAxis, enable=True)
-            # p_main.vb.setAutoPan(y=True)
             p_main.vb.setAutoVisible(x=False, y=True)
 
         if p_rate.vb:
@@ -142,6 +182,87 @@ class PlotController(QtCore.QObject):
         self._add_lower_panel_menu()
 
         p_main.vb.setXLink("rate_plot")
+        self._setup_double_beat_track()
+        self._setup_overview()
+        width = left_axis_width()
+        for plot_widget in (self.pw_main, self.pw_track, self.pw_rate, self.pw_overview):
+            plot_widget.getPlotItem().getAxis("left").setWidth(width)
+
+    def _setup_double_beat_track(self) -> None:
+        """
+        The double beat track: one labelled row per mark of `DOUBLE_BEAT_STRIPS`, x-linked to the plots. It scrolls and
+        zooms along the time axis like them; its y-range is fixed to 0..1, one quarter per row.
+        """
+        plot_item = cast(pg.PlotItem, self.pw_track.getPlotItem())
+        plot_item.hideAxis("bottom")
+        plot_item.hideButtons()
+        plot_item.setMenuEnabled(False)
+        vb = cast(ScrollingViewBox, plot_item.vb)
+        self._track_vb = vb
+        vb.setMouseEnabled(x=True, y=False)
+        vb.enableAutoRange(x=False, y=False)
+        vb.setYRange(0.0, 1.0, padding=0.0)
+        vb.setXLink("main_plot")
+
+        n = len(DOUBLE_BEAT_STRIPS)
+        gap = 0.08 / n
+        ticks = []
+        for row, (name, (color, label, short)) in enumerate(DOUBLE_BEAT_STRIPS.items()):
+            bottom, top = (n - row - 1) / n, (n - row) / n
+            qcolor = color.qcolor()
+            qcolor.setAlpha(230)
+            strip = RangeStripItem(qcolor, bottom + gap, top - gap)
+            strip.setToolTip(f"Double beat check: {label}")
+            plot_item.addItem(strip, ignoreBounds=True)
+            self.double_beat_strips[name] = strip
+            ticks.append(((bottom + top) / 2, short))
+        axis = plot_item.getAxis("left")
+        axis.setTicks([ticks])
+        axis.setStyle(tickLength=0)
+        axis.setToolTip(
+            "Double beat check, from the top: "
+            + ", ".join(label for _, label, _ in DOUBLE_BEAT_STRIPS.values())
+            + ". A row is filled where its mark is set."
+        )
+
+    def _setup_overview(self) -> None:
+        """
+        The overview under the plots: the whole signal of the active section and a window over the span the plots
+        show. Dragging the window (or its edges), clicking, dragging or wheeling on the overview moves the plots, and
+        the plots move the window.
+        """
+        plot_item = cast(pg.PlotItem, self.pw_overview.getPlotItem())
+        plot_item.hideAxis("bottom")
+        plot_item.hideButtons()
+        plot_item.getAxis("left").setStyle(showValues=False, tickLength=0)
+        vb = cast(OverviewViewBox, plot_item.vb)
+        vb.enableAutoRange(x=False, y=True)
+
+        self.overview_curve = pg.PlotDataItem(
+            pen=make_qpen(SVGColors.DodgerBlue, width=1),
+            skipFiniteCheck=True,
+            autoDownsample=True,
+            downsampleMethod="subsample",  # since it's just an overview, no need for accuracy
+        )
+        plot_item.addItem(self.overview_curve)
+
+        brush_color = SVGColors.LightGrey.qcolor()
+        brush_color.setAlpha(70)
+        hover_color = SVGColors.LightGrey.qcolor()
+        hover_color.setAlpha(110)
+        self.overview_window = pg.LinearRegionItem(
+            brush=make_qbrush(brush_color),
+            hoverBrush=make_qbrush(hover_color),
+            pen=make_qpen(SVGColors.DarkGrey, width=2),
+            hoverPen=make_qpen(SVGColors.GreenYellow, width=3),
+        )
+        self.overview_window.setZValue(10)
+        plot_item.addItem(self.overview_window, ignoreBounds=True)
+
+        self.overview_window.sigRegionChanged.connect(self._on_overview_window_moved)
+        self.pw_main.getPlotItem().vb.sigXRangeChanged.connect(self._sync_overview_window)
+        vb.sig_clicked.connect(self._center_view_at)
+        vb.sig_wheel.connect(self._scroll_view)
 
     def _setup_plot_data_items(self) -> None:
         self._setup_signal_curve()
@@ -288,6 +409,65 @@ class PlotController(QtCore.QObject):
             self.region_selector.setParent(None)
             self.region_selector = None
 
+    # --- Overview ----------------------------------------------------------------------------------------------------
+
+    @QtCore.Slot(bool)
+    def _on_overview_expanded_changed(self, expanded: bool) -> None:
+        Config.internal.overview_expanded = expanded
+
+    @QtCore.Slot(object, object)
+    def _sync_overview_window(self, _vb: object = None, x_range: Sequence[float] | None = None) -> None:
+        """Moves the overview window onto the x-range of the plots."""
+        if self._syncing_overview:
+            return
+        if x_range is None:
+            x_range = self.pw_main.getPlotItem().vb.viewRange()[0]
+        self._syncing_overview = True
+        try:
+            self.overview_window.setRegion((float(x_range[0]), float(x_range[1])))
+        finally:
+            self._syncing_overview = False
+
+    @QtCore.Slot(object)
+    def _on_overview_window_moved(self, _region: object = None) -> None:
+        """Shows the span of the overview window in the plots."""
+        if self._syncing_overview:
+            return
+        x0, x1 = self.overview_window.getRegion()
+        if x1 <= x0:
+            return
+        self._syncing_overview = True
+        try:
+            self.pw_main.getPlotItem().vb.setXRange(x0, x1, padding=0.0)
+        finally:
+            self._syncing_overview = False
+
+    @QtCore.Slot(float)
+    def _center_view_at(self, x: float) -> None:
+        """Centres the span shown in the plots on `x`, keeping its width."""
+        (x0, x1), _ = self.pw_main.getPlotItem().vb.viewRange()
+        half = (x1 - x0) / 2
+        self.pw_main.getPlotItem().vb.setXRange(x - half, x + half, padding=0.0)
+
+    @QtCore.Slot(float)
+    def _scroll_view(self, notches: float) -> None:
+        """Scrolls the plots along the time axis like the mouse wheel over them (`ScrollingViewBox`)."""
+        vb = self.pw_main.getPlotItem().vb
+        (x0, x1), _ = vb.viewRange()
+        vb.translateBy(x=-notches * ScrollingViewBox.scroll_fraction * (x1 - x0))
+
+    def _set_overview_data(self, y_data: npt.ArrayLike | None) -> None:
+        """Shows `y_data` in the overview, whole, and puts the window over the span of the plots."""
+        if y_data is None:
+            self.overview_curve.clear()
+            return
+        self.overview_curve.setData(y_data)
+        n_samples = self.overview_curve.xData.size if self.overview_curve.xData is not None else 0
+        if n_samples == 0:
+            return
+        self.overview_window.setBounds((0, n_samples))
+        self.pw_overview.getPlotItem().vb.setXRange(0, n_samples, padding=0.0)
+
     @QtCore.Slot(int)
     def update_time_axis_scale(self, sampling_rate: int) -> None:
         """Makes the top axes show seconds for `sampling_rate` samples per second. Ignored while the rate is unknown (0)."""
@@ -313,6 +493,7 @@ class PlotController(QtCore.QObject):
         len_data = plt_data_item.xData.size
         self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
         self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
+        self._track_vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data)
         self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
         self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
 
@@ -332,7 +513,10 @@ class PlotController(QtCore.QObject):
         # `pw_main.clear()` / `pw_rate.clear()` above already removed them from the plots
         self.marker_regions.clear()
         self.rate_marker_regions.clear()
-        self.double_beat_strips.clear()
+        # The track and the overview are separate plots, which keep their items.
+        self.set_double_beat_ranges({})
+        self.pw_track.setVisible(False)
+        self._set_overview_data(None)
         self._lower_panel_section = None
         self._remove_plot_data_items()
         self._setup_plot_data_items()
@@ -511,12 +695,11 @@ class PlotController(QtCore.QObject):
                 self._draw_lower_panel(section)
         if SectionChange.MARKERS in flags:
             self.set_marker_ranges(section.marker_ranges())
-        # The marks describe the peaks, so a peak change moves them too. Without marks before and after there is
-        # nothing to redraw, which is the case for every section that has no double beat check.
-        if flags & (SectionChange.DOUBLE_BEATS | SectionChange.PEAKS) and (
-            section.has_double_beat_check or self._shows_double_beats
-        ):
-            self.set_double_beat_ranges(section.double_beat_ranges())
+        # The marks describe the peaks, so a peak change moves them too. The track shows only for a checked section.
+        if flags & (SectionChange.DOUBLE_BEATS | SectionChange.PEAKS):
+            checked = section.has_double_beat_check
+            self.set_double_beat_ranges(section.double_beat_ranges() if checked else {})
+            self.pw_track.setVisible(checked)
         if SectionChange.LOCK in flags:
             # The base section is created locked, so this also blocks edits on it.
             self.block_clicks = section.is_locked
@@ -681,29 +864,12 @@ class PlotController(QtCore.QObject):
 
     def set_double_beat_ranges(self, ranges: Mapping[str, Sequence[tuple[int, int]]]) -> None:
         """
-        Shows the marks of the double beat check as thin strips along the bottom of the signal plot and of the lower
-        plot, one above the other in the order and colours of `DOUBLE_BEAT_STRIPS`. `ranges` maps the mark names
-        (`constants.DOUBLE_BEAT_RESULT_COLS`) to inclusive section-index ranges; a missing name clears that strip.
+        Fills the rows of the double beat track (`DOUBLE_BEAT_STRIPS`) with the marks of the double beat check.
+        `ranges` maps the mark names (`constants.DOUBLE_BEAT_RESULT_COLS`) to inclusive section-index ranges; a missing
+        name clears that row. Showing or hiding the track is up to the caller.
         """
-        if not self.double_beat_strips:
-            thickness = 0.025  # of the plot height, per strip
-            for plot_widget in (self.pw_main, self.pw_rate):
-                strips: dict[str, RangeStripItem] = {}
-                for row, (name, (color, label)) in enumerate(DOUBLE_BEAT_STRIPS.items()):
-                    qcolor = color.qcolor()
-                    qcolor.setAlpha(210)
-                    strip = RangeStripItem(qcolor, row * thickness, (row + 1) * thickness)
-                    strip.setToolTip(f"Double beat check: {label}")
-                    plot_widget.getPlotItem().addItem(strip, ignoreBounds=True)
-                    strips[name] = strip
-                self.double_beat_strips.append(strips)
-        for strips in self.double_beat_strips:
-            for name, strip in strips.items():
-                strip.set_ranges(ranges.get(name, []))
-
-    @property
-    def _shows_double_beats(self) -> bool:
-        return any(strip.n_ranges for strips in self.double_beat_strips for strip in strips.values())
+        for name, strip in self.double_beat_strips.items():
+            strip.set_ranges(ranges.get(name, []))
 
     @staticmethod
     def _make_marker_region(start: int, stop: int) -> pg.LinearRegionItem:
@@ -737,9 +903,13 @@ class PlotController(QtCore.QObject):
             return
         if clear:
             self.signal_curve.clear()
+            self.overview_curve.clear()
             self.clear_peaks()
 
+        # The overview first: drawing the signal resets the x-range, which moves the overview window within its bounds.
+        self._set_overview_data(y_data)
         self.signal_curve.setData(y_data)
+        self._sync_overview_window()
 
     def set_rate_data(self, y_data: npt.ArrayLike, x_data: npt.ArrayLike | None = None, clear: bool = False) -> None:
         """

@@ -7,6 +7,7 @@ and reach the rate, the peak result, the Excel export and the project file.
 The section signal is zero except at the peaks, where it holds the peak value (-500 unless a test sets heights).
 """
 
+import itertools
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -741,14 +742,8 @@ def test_the_editor_shows_and_returns_the_check_of_a_configuration(inputs: Param
     assert editor.get_config().double_beat_check is None
 
 
-def test_the_legend_names_the_strips_from_the_top(inputs: ParameterInputs) -> None:
-    legend = inputs.editor.ui.db_legend.text()
-    positions = []
-    for color, label in reversed(DOUBLE_BEAT_STRIPS.values()):
-        entry = f'color:{color.value};">\u25a0</span> {label}'
-        assert entry in legend, f"the legend lacks '{label}' in {color.value}"
-        positions.append(legend.index(entry))
-    assert positions == sorted(positions)
+def test_the_tab_points_to_the_double_beat_track(inputs: ParameterInputs) -> None:
+    assert "double beat track" in inputs.editor.ui.db_legend.text()
 
 
 def test_check_double_beats_emits_the_check_of_the_selected_configuration(inputs: ParameterInputs) -> None:
@@ -808,9 +803,29 @@ def sv_app(qapp: QtWidgets.QApplication, tmp_path: Path, monkeypatch: pytest.Mon
     app.gui.deleteLater()
 
 
-def strip_ranges(sv_app: SVApp, plot: int = 0) -> dict[str, int]:
-    """How many stretches each strip of the signal plot (0) or the lower plot (1) shows."""
-    return {name: strip.n_ranges for name, strip in sv_app.plot.double_beat_strips[plot].items()}
+def strip_ranges(sv_app: SVApp) -> dict[str, int]:
+    """How many stretches each row of the double beat track shows."""
+    return {name: strip.n_ranges for name, strip in sv_app.plot.double_beat_strips.items()}
+
+
+def track_shown(sv_app: SVApp) -> bool:
+    return sv_app.plot.pw_track.isVisibleTo(sv_app.gui)
+
+
+def test_the_track_labels_its_rows_from_the_top(sv_app: SVApp) -> None:
+    (ticks,) = sv_app.plot.pw_track.getPlotItem().getAxis("left")._tickLevels
+    from_the_top = [label for _, label in sorted(ticks, reverse=True)]
+    assert from_the_top == [short for _, _, short in DOUBLE_BEAT_STRIPS.values()]
+
+
+def test_each_strip_covers_only_its_own_row(sv_app: SVApp) -> None:
+    sv_app.data.update_double_beat_check(SETTINGS)
+    sv_app.plot.set_double_beat_ranges({name: [(0, 100)] for name in DOUBLE_BEAT_STRIPS})
+    rects = [strip.boundingRect() for strip in sv_app.plot.double_beat_strips.values()]
+    assert all(rect.height() > 0 for rect in rects)
+    tops_down = [(rect.top() + rect.height(), rect.top()) for rect in rects]  # (upper, lower) edge, y grows upwards
+    for (_, lower), (next_upper, _) in itertools.pairwise(tops_down):
+        assert next_upper <= lower, "rows overlap"
 
 
 def test_check_double_beats_draws_the_strips_and_logs_the_outcome(sv_app: SVApp) -> None:
@@ -822,20 +837,24 @@ def test_check_double_beats_draws_the_strips_and_logs_the_outcome(sv_app: SVApp)
         logger.remove(sink)
 
     expected = {name: len(ranges) for name, ranges in EXPECTED_RANGES.items()}
-    assert strip_ranges(sv_app, 0) == strip_ranges(sv_app, 1) == expected
+    assert strip_ranges(sv_app) == expected
+    assert track_shown(sv_app)
     assert set(DOUBLE_BEAT_COLS) <= set(sv_app.data.active_section_model.df.columns), "the table shows the marks"
     assert sv_app.has_unsaved_changes
     outcome = [m for m in messages if "Double beat check of" in m]
     assert len(outcome) == 1 and f"{N_WINDOWS} windows of 60 s checked" in outcome[0]
 
-    # A section without a check shows no strips, and coming back draws them again.
+    # A section without a check hides the track, and coming back draws it again.
     sv_app.data.set_active_section(sv_app.data.base_section_index)
     assert not any(strip_ranges(sv_app).values())
+    assert not track_shown(sv_app)
     sv_app.data.set_active_section(sv_app.data.sections.index(1))
     assert strip_ranges(sv_app) == expected
+    assert track_shown(sv_app)
 
     sv_app.gui.dock_parameters.ui.sig_update_double_beats.emit(None)
     assert not any(strip_ranges(sv_app).values())
+    assert not track_shown(sv_app)
     assert not set(DOUBLE_BEAT_COLS) & set(sv_app.data.active_section_model.df.columns)
 
 

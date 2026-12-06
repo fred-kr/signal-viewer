@@ -874,7 +874,7 @@ class Ui_configEditor(object):
 
         self.db_legend = QLabel(self.tab_double_beats)
         self.db_legend.setObjectName(u"db_legend")
-        self.db_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.db_legend.setTextFormat(Qt.TextFormat.PlainText)
         self.db_legend.setWordWrap(True)
 
         self.verticalLayout_double_beats.addWidget(self.db_legend)
@@ -1098,7 +1098,7 @@ class Ui_configEditor(object):
         self.label_db_irregularity.setText(QCoreApplication.translate("configEditor", u"Irregularity", None))
         self.label_db_rate_factor.setText(QCoreApplication.translate("configEditor", u"Rate factor", None))
         self.label_db_neighbourhood.setText(QCoreApplication.translate("configEditor", u"Neighbourhood", None))
-        self.db_legend.setText(QCoreApplication.translate("configEditor", u"<html><head/><body><p>Strips along the bottom of the plots, from the top:<br/><span style=\" color:#d3d3d3;\">\u25a0</span> elevated rate<br/><span style=\" color:#ff1493;\">\u25a0</span> irregular spacing<br/><span style=\" color:#00fa9a;\">\u25a0</span> spacing pattern<br/><span style=\" color:#ff8c00;\">\u25a0</span> height steps</p><p>The check marks stretches of the recording. It never changes a peak.</p></body></html>", None))
+        self.db_legend.setText(QCoreApplication.translate("configEditor", u"The marks show in the double beat track between the two plots on the Graph page, one labelled row per mark. Hover a row for its name.", None))
         self.db_restore_defaults.setText(QCoreApplication.translate("configEditor", u"Restore Defaults", None))
         self.tab_widget_params.setTabText(self.tab_widget_params.indexOf(self.tab_double_beats), QCoreApplication.translate("configEditor", u"Double beats", None))
         self.label_rate_method.setText(QCoreApplication.translate("configEditor", u"Rate method", None))
