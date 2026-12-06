@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 import numpy.typing as npt
 import pyqtgraph as pg
+from pyqtgraph.functions import BrushKeywordArgs, PenKeywordArgs
 from pyqtgraph.graphicsItems.DateAxisItem import (
     DAY_SPACING,
     HMS_ZOOM_LEVEL,
@@ -30,8 +31,6 @@ from pyqtgraph.Point import Point
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from signal_viewer.enum_defs import MouseButtons, TimeAxisMode
-from signal_viewer.type_defs import PGBrush, PGPen
-from signal_viewer.utils import make_qbrush, make_qpen
 
 if TYPE_CHECKING:
     from pyqtgraph.GraphicsScene import mouseEvents
@@ -182,8 +181,8 @@ class EditingViewBox(ScrollingViewBox):
         """The translucent rectangle drawn while Ctrl+dragging. Created on first access, hidden by default."""
         if self._selection_box is None:
             selection_box = QtWidgets.QGraphicsRectItem(0, 0, 1, 1)
-            pen = make_qpen((100, 255, 100, 255))
-            brush = make_qbrush((100, 255, 100, 100))
+            pen = pg.mkPen((100, 255, 100, 255))
+            brush = pg.mkBrush((100, 255, 100, 100))
             selection_box.setPen(pen)
             selection_box.setBrush(brush)
             selection_box.setZValue(1e9)
@@ -578,10 +577,10 @@ class ClickableRegionItem(pg.LinearRegionItem):
         self,
         values: Sequence[float] = (0, 1),
         orientation: Literal["vertical", "horizontal"] = "vertical",
-        brush: PGBrush | None = None,
-        pen: PGPen | None = None,
-        hoverBrush: PGBrush | None = None,
-        hoverPen: PGPen | None = None,
+        brush: BrushKeywordArgs | None = None,
+        pen: PenKeywordArgs | None = None,
+        hoverBrush: BrushKeywordArgs | None = None,
+        hoverPen: PenKeywordArgs | None = None,
         movable: bool = True,
         bounds: Sequence[float] | None = None,
         span: Sequence[float] = (0, 1),

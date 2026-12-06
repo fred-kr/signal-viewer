@@ -324,8 +324,8 @@ class DataController(QtCore.QObject):
         self.result_model_rate.set_df(pl.DataFrame())
         self.has_data = False
 
-    def _all_sections(self) -> list[Section]:
-        return [s for channel in self._channels.values() for s in channel.sections.all_sections]
+    # def _all_sections(self) -> list[Section]:
+    #     return [s for channel in self._channels.values() for s in channel.sections.all_sections]
 
     def _model_of(self, section: Section) -> SectionListModel | None:
         """The list model holding `section`, whichever channel it belongs to."""
@@ -432,10 +432,12 @@ class DataController(QtCore.QObject):
             logger.error(
                 f"Path: {file_path} \n\nNo file exists at the specified path. Please check the path and try again."
             )
+            return
 
         path_suffix = file_path.suffix.lower()
         if path_suffix not in InputFileFormat:
             logger.error(f"Unsupported file format: {path_suffix}. Allowed formats: {', '.join(InputFileFormat)}")
+            return
 
         other_info: dict[str, Any] = {}
         schema: dict[str, pl.DataType]
@@ -457,8 +459,6 @@ class DataController(QtCore.QObject):
             schema = dict(lf.collect_schema())
             column_names = list(schema)
             sampling_rate = _detect_sampling_rate(lf, schema)
-        elif path_suffix == ".hdf5":
-            raise NotImplementedError("Reading HDF5 files is not yet supported.")
         else:
             raise ValueError(f"Unsupported file format: {path_suffix}. Please select a valid file format.")
 
@@ -503,8 +503,6 @@ class DataController(QtCore.QObject):
             df = pl.read_ipc(file_path, columns=columns)
         elif suffix == ".edf":
             df = read_edf(Path(file_path), signal_col, info_col)  # brings its own row index
-        elif suffix == ".hdf5":
-            raise NotImplementedError("Reading HDF5 files is not yet supported.")
         elif suffix in {".xls", ".xlsx"}:
             df = pl.read_excel(file_path, columns=columns)
         else:
@@ -537,7 +535,7 @@ class DataController(QtCore.QObject):
         # matched against the next file's columns.
         Config.internal.last_signal_column = self.metadata.signal_column
         Config.internal.last_info_column = self.metadata.info_column
-        Config.internal.last_sampling_rate = self.metadata.sampling_rate
+        # Config.internal.last_sampling_rate = self.metadata.sampling_rate
 
         self._reset_channels()
         # Reading happens before `has_data` flips, so a failed read leaves the controller empty.
