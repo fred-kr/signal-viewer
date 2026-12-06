@@ -272,7 +272,8 @@ def assert_same_section(restored: Section, original: Section) -> None:
     assert restored.raw_signal.equals(original.raw_signal), name
     assert restored.processed_signal.equals(original.processed_signal), name
     assert restored.peaks_local.to_list() == original.peaks_local.to_list(), name
-    assert restored.manual_peak_edits.to_dict() == original.manual_peak_edits.to_dict(), name
+    assert restored.manual_peak_edits.added == original.manual_peak_edits.added, name
+    assert restored.manual_peak_edits.removed == original.manual_peak_edits.removed, name
     assert restored.rate == original.rate, name
     assert restored.is_locked == original.is_locked, name
     assert restored.peaks_detected == original.peaks_detected, name

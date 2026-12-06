@@ -22,8 +22,10 @@ import pytest
 from signal_viewer.constants import INDEX_COL, RISE_HEIGHT_COL, RISE_TIME_COL
 from signal_viewer.enum_defs import PeakDetectionAlgorithm, PeakDirection, PeakRefinementMethod, RiseThresholdMethod
 from signal_viewer.sv_data.peak_detection import rise_before_peaks, run_peak_steps
+from signal_viewer.sv_data.processing_config import default_peak_step
 from signal_viewer.sv_data.section import Section, compute_peak_data, rise_settings
-from signal_viewer.type_defs import PeakStep
+from signal_viewer.sv_data.workers import PeakDetectionWorker, SectionResultWorker
+from signal_viewer.type_defs import PeakDetectionRequest, PeakStep
 
 FS = 20
 N = FS * 600  # 10 minutes
@@ -388,9 +390,15 @@ def test_rise_of_a_valley_is_its_positive_depth() -> None:
 # --- Rise columns of the result ------------------------------------------------------------------------------------
 
 
+def detect(s: Section, steps: list[PeakStep]) -> None:
+    """Detects peaks the way the app does: `PeakDetectionWorker` computes, `set_detected_peaks` stores."""
+    request = PeakDetectionRequest.of(*steps)
+    s.set_detected_peaks(PeakDetectionWorker(s, request).compute().peaks, request.steps)
+
+
 def section_with_peaks(sig: np.ndarray, steps: list[PeakStep]) -> Section:
     s = Section(pl.DataFrame({INDEX_COL: np.arange(sig.size, dtype=np.uint32), "sig": sig}), "sig", FS)
-    s.detect_peaks(steps)
+    detect(s, steps)
     return s
 
 
@@ -420,7 +428,8 @@ def test_locked_result_has_rise_columns_for_every_method() -> None:
     ]
     s = section_with_peaks(-make_signal(), steps)
     assert rise_settings(s.processing_parameters) == ("down", None), "valleys, trough searched back to the last peak"
-    s.lock_result()
+    result = SectionResultWorker(s).compute()  # how the app locks
+    s.apply_lock_result(result.peak_data, result.rate_data)
     heights = s.peak_data.get_column(RISE_HEIGHT_COL)
     assert heights.to_numpy().min() >= 0, "the fall into a valley is given as a positive height"
     assert RISE_TIME_COL in s.peak_data.columns
@@ -430,11 +439,11 @@ def test_rise_settings_follow_the_recorded_steps() -> None:
     s = Section(pl.DataFrame({INDEX_COL: np.arange(N, dtype=np.uint32), "sig": make_signal()}), "sig", FS)
     assert rise_settings(s.processing_parameters) == ("up", None), "peaks set by hand count as pointing up"
 
-    s.detect_peaks([PeakStep(PeakDetectionAlgorithm.PPG_Elgendi, None)])
+    detect(s, [default_peak_step(PeakDetectionAlgorithm.PPG_Elgendi)])
     assert rise_settings(s.processing_parameters) == ("up", None)
 
     down_gate = gate_step(MINIMA, params(max_rise_time=0.5))
-    s.detect_peaks([PeakStep(PeakDetectionAlgorithm.LocalMinima, {"search_radius": RADIUS}), down_gate])
+    detect(s, [PeakStep(PeakDetectionAlgorithm.LocalMinima, {"search_radius": RADIUS}), down_gate])
     assert rise_settings(s.processing_parameters) == ("down", round(0.5 * FS))
 
     s.reset_peaks()

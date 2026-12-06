@@ -47,6 +47,7 @@ from signal_viewer.sv_data.processing_config import (
 )
 from signal_viewer.sv_data.project_file import read_project, session_to_dict, write_project
 from signal_viewer.sv_data.section import Section, describe_double_beat_windows
+from signal_viewer.sv_data.workers import SectionResultWorker
 from signal_viewer.sv_gui import SVGUI
 from signal_viewer.sv_plots.graphic_items import pixel_runs
 from signal_viewer.sv_plots.plot_controller import DOUBLE_BEAT_STRIPS, OVERVIEW_BAND_HEIGHT, OVERVIEW_HEIGHT
@@ -265,6 +266,12 @@ def make_section(start: int = 0, **kwargs: Any) -> Section:
     return section
 
 
+def lock(section: Section) -> None:
+    """Locks the way the app does: `SectionResultWorker` computes, `apply_lock_result` stores."""
+    result = SectionResultWorker(section).compute()
+    section.apply_lock_result(result.peak_data, result.rate_data)
+
+
 def window_range(*windows: int) -> list[tuple[int, int]]:
     return [(w * WINDOW, (w + 1) * WINDOW - 1) for w in windows]
 
@@ -310,7 +317,7 @@ def test_check_marks_samples_and_changes_no_peak() -> None:
 
     assert len(windows) == N_WINDOWS
     assert section.peaks_local.to_list() == before
-    assert section.manual_peak_edits.get_joined() == []
+    assert not (section.manual_peak_edits.added or section.manual_peak_edits.removed)
     assert section.has_double_beat_check
     assert section.double_beat_check == SETTINGS
     assert section.double_beat_ranges() == EXPECTED_RANGES
@@ -419,7 +426,7 @@ def test_switching_the_check_off_removes_the_marks() -> None:
 
 def test_locked_section_keeps_its_check() -> None:
     section = make_section()
-    section.lock_result()
+    lock(section)
     assert section.set_double_beat_check(SETTINGS) == []
     assert section.double_beat_check is None
     assert not section.has_double_beat_check
@@ -427,9 +434,9 @@ def test_locked_section_keeps_its_check() -> None:
 
 def test_export_sheets_carry_the_marks(tmp_path: Path) -> None:
     checked = make_section(rate=MINUTE_RATE, double_beat_check=SETTINGS)
-    checked.lock_result()
+    lock(checked)
     unchecked = make_section(start=N_WINDOWS * WINDOW)
-    unchecked.lock_result()
+    lock(unchecked)
     out = tmp_path / "result.xlsx"
 
     write_xlsx({"Sig": [checked, unchecked]}, out)
@@ -458,7 +465,7 @@ def test_export_sheets_carry_the_marks(tmp_path: Path) -> None:
 
 def test_export_without_a_check_has_no_check_sheet(tmp_path: Path) -> None:
     section = make_section()
-    section.lock_result()
+    lock(section)
     out = tmp_path / "result.xlsx"
     write_xlsx({"Sig": [section]}, out)
     assert "Double Beat Check" not in pl.read_excel(out, sheet_id=0)

@@ -26,7 +26,6 @@ from signal_viewer.enum_defs import (
 if TYPE_CHECKING:
     from loguru import RecordException, RecordFile, RecordLevel, RecordProcess, RecordThread
 
-    from signal_viewer.sv_data.section import SectionID
 
 type UpdatePeaksAction = Literal["add", "remove"]
 """What a manual peak edit does at the given indices (`Section.update_peaks`)."""
@@ -196,24 +195,6 @@ class ProcessingParametersDict(TypedDict):
     rate_computation_method: str
     rate_parameters: RateParametersDict
     double_beat_check: DoubleBeatParametersDict | None
-
-
-class ManualPeakEditsDict(TypedDict):
-    """Section indices of peaks the user added and removed by hand (`ManualPeakEdits.to_dict()`)."""
-
-    added: list[int]
-    removed: list[int]
-
-
-class SectionMetadataDict(TypedDict):
-    """`SectionMetadata.to_dict()`. `global_bounds` are the first and last file row of the section."""
-
-    signal_name: str
-    section_id: SectionID
-    global_bounds: tuple[int, int]
-    sampling_rate: int
-    processing_parameters: ProcessingParametersDict
-    rate_computation_method: str
 
 
 class SectionSummaryDict(TypedDict):

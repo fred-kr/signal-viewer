@@ -8,7 +8,6 @@ import attrs
 import numpy as np
 import polars as pl
 import pytest
-from loguru import logger
 
 from signal_viewer.constants import INDEX_COL, IS_MANUAL_COL, IS_MARKER_COL, IS_PEAK_COL, SECTION_INDEX_COL
 from signal_viewer.enum_defs import (
@@ -26,7 +25,8 @@ from signal_viewer.sv_data.section import (
     compute_rate_data,
     compute_rate_instant,
 )
-from signal_viewer.type_defs import PeaksLocalMaxima, PeakStep, ProcessingRequest, RateSettings
+from signal_viewer.sv_data.workers import PeakDetectionWorker, SectionResultWorker
+from signal_viewer.type_defs import PeakDetectionRequest, PeaksLocalMaxima, PeakStep, ProcessingRequest, RateSettings
 
 FS = 100  # Hz
 SECONDS = 120
@@ -47,6 +47,18 @@ def make_df(with_info: bool = True) -> pl.DataFrame:
 
 def sine_peaks() -> np.ndarray:
     return np.arange(25, N, FS)
+
+
+def detect(s: Section, *steps: PeakStep) -> None:
+    """Detects peaks the way the app does: `PeakDetectionWorker` computes, `set_detected_peaks` stores."""
+    request = PeakDetectionRequest.of(*steps)
+    s.set_detected_peaks(PeakDetectionWorker(s, request).compute().peaks, request.steps)
+
+
+def lock(s: Section) -> None:
+    """Locks the way the app does: `SectionResultWorker` computes, `apply_lock_result` stores."""
+    result = SectionResultWorker(s).compute()
+    s.apply_lock_result(result.peak_data, result.rate_data)
 
 
 def test_section_adds_bookkeeping_columns() -> None:
@@ -77,12 +89,6 @@ def test_section_without_info_column() -> None:
 
     s.set_peaks(sine_peaks())
 
-    # Without an info column there is nothing to group by: one placeholder row with no values.
-    per_temp = s.get_mean_rate_per_temperature()
-    assert per_temp.height == 1
-    rate_mean = per_temp.get_column("rate_mean")
-    assert (rate_mean.is_null() | rate_mean.is_nan()).all()
-
     simple = s.get_simple_result(step_size=10)
     assert simple.columns == [INDEX_COL, "rate_bpm", "group_var", "contains_marker"]
 
@@ -99,7 +105,6 @@ def test_set_peaks_marks_rows() -> None:
     s.set_peaks(np.array([100, 200, 300]), update_rate=False)
 
     assert s.peaks_local.to_list() == [100, 200, 300]
-    assert s.peaks_global.to_list() == [100, 200, 300]
     assert s.data.get_column(IS_PEAK_COL).sum() == 3
 
     pos = s.get_peak_pos()
@@ -160,10 +165,6 @@ def test_rolling_rate_with_and_without_info() -> None:
     assert full.height == 7
     assert {"temp_mean", "temp_std", "temp_min", "temp_max"} <= set(full.columns)
 
-    per_temp = s.get_mean_rate_per_temperature()
-    assert per_temp.height == 7
-    assert per_temp.get_column("rate_mean").to_list() == pytest.approx([60.0] * 7)
-
 
 def test_apply_processing_resets_then_applies_steps() -> None:
     s = Section(make_df(), "sig", FS, info_column="temp")
@@ -177,15 +178,15 @@ def test_apply_processing_resets_then_applies_steps() -> None:
     )
     assert s.is_filtered
     assert s.is_standardized
-    assert s.n_filters == 1
+    assert len(s.processing_parameters.filter_parameters) == 1
     assert s.peaks_local.is_empty(), "processing starts from a clean signal, so peaks are dropped"
     mean = s.processed_signal.mean()
     assert isinstance(mean, float)
     assert abs(mean) < 1e-6
 
     s.apply_processing(ProcessingRequest())
-    assert not (s.is_filtered or s.is_standardized or s.is_processed)
-    assert s.n_filters == 0
+    assert not (s.is_filtered or s.is_standardized) and s.applied_config is None
+    assert not s.processing_parameters.filter_parameters
     assert s.processed_signal.equals(s.raw_signal)
 
 
@@ -201,7 +202,7 @@ def test_filter_steps_are_applied_in_order() -> None:
     after_first = by_hand.processed_signal
     by_hand.filter_signal(**powerline)
 
-    assert both.n_filters == 2
+    assert len(both.processing_parameters.filter_parameters) == 2
     assert both.processed_signal.equals(by_hand.processed_signal)
     assert not both.processed_signal.equals(after_first), "the second step changed the signal again"
     recorded = both.get_summary()["processing_parameters"]["filter_parameters"]
@@ -211,12 +212,12 @@ def test_filter_steps_are_applied_in_order() -> None:
 def test_apply_config_records_the_configuration_and_takes_its_rate() -> None:
     config = attrs.evolve(TEMPLATE_PPG_ELGENDI, rate=RateSettings(window_length=30, step=5))
     s = Section(make_df(), "sig", FS, info_column="temp")
-    assert s.applied_config is None and not s.is_processed
+    assert s.applied_config is None
 
     s.apply_config(config)
 
     assert s.applied_config is config
-    assert s.is_processed and s.is_filtered
+    assert s.is_filtered
     assert s.rate == config.rate
     assert not s.peaks_detected, "detection is a separate step"
     summary = s.get_summary()["processing_parameters"]
@@ -257,7 +258,7 @@ def test_a_failing_step_leaves_the_section_reset() -> None:
         s.apply_config(config)
 
     assert s.applied_config is None
-    assert s.n_filters == 0 and not s.is_filtered
+    assert not s.processing_parameters.filter_parameters and not s.is_filtered
     assert s.processed_signal.equals(s.raw_signal)
     assert s.peaks_local.is_empty()
 
@@ -286,13 +287,13 @@ def test_detection_steps_run_in_order_and_are_recorded() -> None:
     detector = PeakStep(PeakDetectionAlgorithm.LocalMaxima, PeaksLocalMaxima(search_radius=40))
     merge = PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 40})
 
-    s.detect_peaks((detector,))
+    detect(s, detector)
     assert len(s.peaks_local) > SECONDS
     assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == [
         {"method": "local_maxima", "parameters": {"search_radius": 40}}
     ]
 
-    s.detect_peaks((detector, merge))
+    detect(s, detector, merge)
     assert len(s.peaks_local) == SECONDS
     assert s.peaks_detected
     assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == [
@@ -305,18 +306,15 @@ def test_detection_steps_run_in_order_and_are_recorded() -> None:
 
 
 def test_detection_steps_that_cannot_run_leave_the_section_as_it_was() -> None:
-    """`detect_peaks` reports a failure to the log instead of raising; a list without a detector is such a failure."""
+    """The worker raises on a list without a detector (the app reports it), so nothing reaches the section."""
     s = Section(make_df(), "sig", FS, info_column="temp")
     merge = PeakStep(PeakRefinementMethod.MergeClosePeaks, {"min_distance": 40})
-    messages: list[str] = []
-    sink = logger.add(lambda message: messages.append(str(message)), level="ERROR")
 
-    s.detect_peaks((merge,))
+    with pytest.raises(ValueError, match="has to be a peak detector"):
+        detect(s, merge)
 
-    logger.remove(sink)
     assert s.peaks_local.is_empty() and not s.peaks_detected
     assert s.get_summary()["processing_parameters"]["peak_detection_steps"] == []
-    assert any("has to be a peak detector" in message for message in messages)
 
 
 def test_rate_settings_live_on_the_section() -> None:
@@ -349,7 +347,7 @@ def test_rate_settings_live_on_the_section() -> None:
     s.set_rate_settings(RateSettings(method=RateComputationMethod.Instantaneous))
     s.update_rate_data()
     assert s.rate_data.height == N, "the instantaneous rate has one value per sample"
-    assert s.get_metadata().to_dict()["rate_computation_method"] == "instantaneous"
+    assert s.get_metadata().rate_computation_method == RateComputationMethod.Instantaneous
 
 
 def test_rate_settings_follow_into_the_applied_configuration() -> None:
@@ -369,7 +367,7 @@ def test_rate_settings_follow_into_the_applied_configuration() -> None:
 def test_a_locked_section_keeps_its_rate_settings() -> None:
     s = Section(make_df(), "sig", FS)
     s.set_peaks(sine_peaks())
-    s.lock_result()
+    lock(s)
 
     s.set_rate_settings(RateSettings(window_length=30, step=5))
 

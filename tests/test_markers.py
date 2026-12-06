@@ -18,6 +18,7 @@ from signal_viewer.enum_defs import RateComputationMethod, SectionChange
 from signal_viewer.sv_data.data_controller import DataController
 from signal_viewer.sv_data.file_io import write_xlsx
 from signal_viewer.sv_data.section import Section, compute_peak_data, compute_rate_data
+from signal_viewer.sv_data.workers import SectionResultWorker
 from signal_viewer.type_defs import ProcessingRequest, RateSettings
 
 FS = 100
@@ -40,6 +41,12 @@ def make_section(start: int = 0, stop: int = N - 1) -> Section:
 def with_peaks(section: Section) -> Section:
     section.set_peaks(np.arange(25, section.data.height, FS), update_rate=False)
     return section
+
+
+def lock(section: Section) -> None:
+    """Locks the way the app does: `SectionResultWorker` computes, `apply_lock_result` stores."""
+    result = SectionResultWorker(section).compute()
+    section.apply_lock_result(result.peak_data, result.rate_data)
 
 
 def marked_rows(section: Section) -> list[int]:
@@ -161,7 +168,7 @@ def test_locking_puts_markers_into_the_result() -> None:
     s = with_peaks(make_section())
     s.set_marker_range(500, 550, True)
 
-    s.lock_result()
+    lock(s)
 
     assert MARKER_COLUMN in s.peak_data.columns
     assert s.rate_data.get_column(MARKER_COLUMN).to_list()[:2] == [True, False]
@@ -175,9 +182,9 @@ def test_locking_puts_markers_into_the_result() -> None:
 def test_every_export_sheet_has_contains_marker(tmp_path: Path) -> None:
     marked = with_peaks(make_section(0, N - 1))
     marked.set_marker_range(1000, 1100, True)
-    marked.lock_result()
+    lock(marked)
     clean = with_peaks(make_section(N, 2 * N - 1))
-    clean.lock_result()
+    lock(clean)
     unlocked = make_section(2 * N, 3 * N - 1)
     out = tmp_path / "result.xlsx"
 
@@ -257,7 +264,7 @@ def test_controller_refuses_markers_on_the_base_section(loaded_controller: DataC
 
 
 def test_lock_through_the_controller_exports_markers(loaded_controller: DataController) -> None:
-    """The app locks through `SectionResultWorker`, not `Section.lock_result`; both must carry the marker flags."""
+    """Locking through the controller (a worker on the thread pool) carries the marker flags into the result."""
     dc = loaded_controller
     dc.create_section(0, N - 1)
     dc.set_active_section(dc.sections.index(1))

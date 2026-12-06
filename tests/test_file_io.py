@@ -12,6 +12,7 @@ import pytest
 from signal_viewer.constants import INDEX_COL
 from signal_viewer.sv_data.file_io import per_channel_xlsx_paths, write_xlsx, write_xlsx_per_channel
 from signal_viewer.sv_data.section import Section
+from signal_viewer.sv_data.workers import SectionResultWorker
 
 FS = 100
 N = FS * 120
@@ -32,7 +33,8 @@ def make_section(start: int, stop: int, signal: str = "sig") -> Section:
 def make_locked(start: int, stop: int, signal: str = "sig") -> Section:
     section = make_section(start, stop, signal)
     section.set_peaks(np.arange(start + 25, stop + 1, FS) - start, update_rate=False)
-    section.lock_result()
+    result = SectionResultWorker(section).compute()  # how the app locks
+    section.apply_lock_result(result.peak_data, result.rate_data)
     return section
 
 

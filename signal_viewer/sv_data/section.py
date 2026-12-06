@@ -55,12 +55,10 @@ from signal_viewer.sv_data.processing_config import ProcessingConfig, direction_
 from signal_viewer.sv_data.signal_processing import filter_signal, standardize_signal
 from signal_viewer.type_defs import (
     DoubleBeatSettings,
-    ManualPeakEditsDict,
     PeakStep,
     ProcessingParametersDict,
     ProcessingRequest,
     RateSettings,
-    SectionMetadataDict,
     SectionSummaryDict,
     SignalFilterKwargs,
     SignalStandardizeKwargs,
@@ -76,8 +74,6 @@ def compute_peak_data(
     info_name: str | None,
     *,
     include_global: bool = False,
-    include_times: bool = False,
-    include_intervals: bool = False,
     include_info: bool = False,
     include_marker: bool = False,
     include_rise: bool = False,
@@ -123,10 +119,6 @@ def compute_peak_data(
         )
     if include_global:
         peak_df = peak_df.with_columns(peak_rows.get_column(INDEX_COL).alias("global_index"))
-    if include_times:
-        peak_df = peak_df.with_columns((pl.col(SECTION_INDEX_COL) / sampling_rate).alias("seconds_since_section_start"))
-    if include_intervals:
-        peak_df = peak_df.with_columns(section_peaks.diff().fill_null(0).alias("peak_intervals"))
     if include_info and info_name is not None and info_name in data.columns:
         peak_df = peak_df.with_columns(data.get_column(info_name).gather(section_peaks).alias(info_name))
     if include_marker:
@@ -525,18 +517,6 @@ class ManualPeakEdits:
         self.added = sorted(set(self.added))
         self.removed = sorted(set(self.removed))
 
-    def get_joined(self) -> list[int]:
-        """Every edited index, added and removed together, sorted."""
-        return sorted(set(self.added) | set(self.removed))
-
-    def to_dict(self) -> ManualPeakEditsDict:
-        """Normalized lists as a dictionary."""
-        self.sort_and_deduplicate()
-        return ManualPeakEditsDict(
-            added=self.added,
-            removed=self.removed,
-        )
-
 
 class SectionID(str):
     """
@@ -577,17 +557,6 @@ class SectionMetadata:
     sampling_rate: int = attrs.field()
     processing_parameters: ProcessingParameters = attrs.field()
     rate_computation_method: RateComputationMethod = attrs.field()
-
-    def to_dict(self) -> SectionMetadataDict:
-        """Plain-dictionary form (see `SectionMetadataDict`)."""
-        return SectionMetadataDict(
-            signal_name=self.signal_name,
-            section_id=self.section_id,
-            global_bounds=self.global_bounds,
-            sampling_rate=self.sampling_rate,
-            processing_parameters=self.processing_parameters.to_dict(),
-            rate_computation_method=str(self.rate_computation_method),
-        )
 
 
 @attrs.define(repr=True)
@@ -768,7 +737,7 @@ class Section:
             pl.col("rate_bpm").alias("rate_bpm"),
             pl.lit(group_var).alias("group_var"),
         )
-        # The info mean exists only when the rate was computed with `full_info=True` (as `lock_result` does).
+        # The info mean exists only when the rate was computed with `full_info=True` (as locking does).
         info_mean_col = f"{self.info_name}_mean"
         if self.info_name is not None and info_mean_col in r_data.columns:
             temp_df = temp_df.insert_column(1, r_data.get_column(info_mean_col))
@@ -783,7 +752,7 @@ class Section:
 
     @property
     def peak_data(self) -> pl.DataFrame:
-        """One row per peak with the processed value; filled by `update_peak_data` / locking. Frozen while locked."""
+        """One row per peak with the processed value; filled by locking (`apply_lock_result`). Frozen while locked."""
         return self._result_data.peak_data
 
     @peak_data.setter
@@ -956,11 +925,6 @@ class Section:
         self._result_data.is_locked = value
 
     @property
-    def n_filters(self) -> int:
-        """Number of filter runs recorded in the processing history."""
-        return len(self._processing_parameters.filter_parameters)
-
-    @property
     def raw_signal(self) -> pl.Series:
         """The raw (unprocessed) signal data for the section."""
         return self.data.get_column(self.signal_name)
@@ -979,11 +943,6 @@ class Section:
     def is_standardized(self) -> bool:
         """Flag indicating if the section values were standardized."""
         return self._is_standardized
-
-    @property
-    def is_processed(self) -> bool:
-        """Whether a processing configuration was applied to the section (and not reset since)."""
-        return self._applied_config is not None
 
     @property
     def peaks_local(self) -> pl.Series:
@@ -1005,11 +964,6 @@ class Section:
 
     def _invalidate_peaks(self) -> None:
         self._peaks_local = None
-
-    @property
-    def peaks_global(self) -> pl.Series:
-        """Returns the indices of the peaks relative to the entire signal."""
-        return self.data.lazy().filter(pl.col(IS_PEAK_COL) == 1).select(INDEX_COL).collect().get_column(INDEX_COL)
 
     @property
     def manual_peak_edits(self) -> ManualPeakEdits:
@@ -1120,15 +1074,6 @@ class Section:
         self._processing_parameters.configuration = config.name
         self._processing_parameters.configuration_id = config.id
         self._applied_config = config
-
-    @logger.catch(message="Peak detection failed. Please check the parameters and try again.")
-    def detect_peaks(self, steps: Sequence[PeakStep]) -> None:
-        """
-        Finds peaks in the processed signal by running the detection `steps` in order (`run_peak_steps`) and
-        replaces the existing peaks with the result.
-        """
-        peaks = run_peak_steps(self.processed_signal.to_numpy(allow_copy=True), self.sampling_rate, steps)
-        self.set_detected_peaks(peaks, steps)
 
     def set_detected_peaks(self, peaks: npt.NDArray[np.intp], steps: Sequence[PeakStep]) -> None:
         """Replaces the peaks with the result of a detection run and records which steps produced them."""
@@ -1290,35 +1235,6 @@ class Section:
         )
         self._rate_is_synced = True
 
-    def get_mean_rate_per_temperature(self) -> pl.DataFrame:
-        """
-        Mean, median, standard deviation, minimum and maximum of the rate per 0.1 step of the info column's window
-        mean. One row of nulls when the section has no info column. Needs a rate computed with `full_info=True`.
-        """
-        info_col = self.info_name
-        if info_col is None:
-            return pl.DataFrame(
-                {
-                    "rate_mean": [np.nan],
-                    "rate_median": [np.nan],
-                    "rate_std": [np.nan],
-                    "rate_min": [np.nan],
-                    "rate_max": [np.nan],
-                },
-                nan_to_null=True,
-            )
-        return (
-            self.rate_data.group_by(pl.col(f"{info_col}_mean").round(1))
-            .agg(
-                pl.mean("rate_bpm").alias("rate_mean"),
-                pl.median("rate_bpm").alias("rate_median"),
-                pl.std("rate_bpm").alias("rate_std"),
-                pl.min("rate_bpm").alias("rate_min"),
-                pl.max("rate_bpm").alias("rate_max"),
-            )
-            .sort(f"{info_col}_mean")
-        )
-
     def _manual_edits_expr(self) -> pl.Expr:
         """The `is_manual` column of the current manual edits: 1 for an added peak, -1 for a removed one, else 0."""
         pl_added = pl.Series("added", self.manual_peak_edits.added, pl.Int32)
@@ -1332,9 +1248,6 @@ class Section:
             .cast(pl.Int8)
             .alias(IS_MANUAL_COL)
         )
-
-    def _add_manual_peak_edits_column(self) -> None:
-        self.data = self.data.with_columns(self._manual_edits_expr())
 
     # --- Project file ------------------------------------------------------------------------------------------------
 
@@ -1477,83 +1390,12 @@ class Section:
             .collect()
         )
 
-    def lock_result(self) -> None:
-        """Computes the final result synchronously and locks the section. `SectionResultWorker` is the threaded form."""
-        self.update_peak_data(include_global=True, include_info=True, include_marker=True, include_rise=True)
-        self.update_rate_data(full_info=True, force=True)
-        self.set_locked(True)
-
     def apply_lock_result(self, peak_data: pl.DataFrame, rate_data: pl.DataFrame) -> None:
         """Stores frames computed elsewhere (see `SectionResultWorker`) and locks the section."""
         self.peak_data = peak_data
         self.rate_data = rate_data
         self._rate_is_synced = True
         self.set_locked(True)
-
-    # def get_result(self) -> DetailedSectionResult:
-    #     """Everything about the section in one object; also writes the `is_manual` column into `data`."""
-    #     metadata = self.get_metadata()
-    #     self._add_manual_peak_edits_column()
-    #     section_df = self.data
-    #     manual_edits = self.manual_peak_edits
-
-    #     section_result = self._result_data
-    #     rate_per_temperature = self.get_mean_rate_per_temperature()
-    #     return DetailedSectionResult(
-    #         metadata=metadata,
-    #         section_dataframe=section_df,
-    #         manual_peak_edits=manual_edits,
-    #         section_result=section_result,
-    #         rate_per_temperature=rate_per_temperature,
-    #     )
-
-    def update_peak_data(
-        self,
-        include_global: bool = False,
-        include_times: bool = False,
-        include_intervals: bool = False,
-        include_info: bool = False,
-        include_marker: bool = False,
-        include_rise: bool = False,
-    ) -> None:
-        """
-        Update the peak data for the section.
-
-        Parameters
-        ----------
-        include_global : bool, optional
-            Whether to add the global index values to the peak dataframe, by default False
-        include_times : bool, optional
-            Whether to add the time values to the peak dataframe, by default False
-        include_intervals : bool, optional
-            Whether to add a column for the intervals between peaks, by default False
-        include_info : bool, optional
-            Whether to add a column with the values in the `info_name` column, by default False
-        include_marker : bool, optional
-            Whether to add the `contains_marker` column, by default False
-        include_rise : bool, optional
-            Whether to add the `rise_height` and `rise_time` columns (see `rise_settings`), by default False
-
-        Raises
-        ------
-        RuntimeError
-            If the number of detected peaks is less than 3.
-        """
-        rise_direction, max_rise_samples = rise_settings(self._processing_parameters)
-        self.peak_data = compute_peak_data(
-            self.data,
-            self.processed_signal_name,
-            self.sampling_rate,
-            self.info_name,
-            include_global=include_global,
-            include_times=include_times,
-            include_intervals=include_intervals,
-            include_info=include_info,
-            include_marker=include_marker,
-            include_rise=include_rise,
-            rise_direction=rise_direction,
-            max_rise_samples=max_rise_samples,
-        )
 
     def reset_signal(self) -> None:
         """

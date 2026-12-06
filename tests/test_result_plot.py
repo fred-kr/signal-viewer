@@ -15,6 +15,7 @@ from PySide6 import QtWidgets
 
 from signal_viewer.constants import INDEX_COL
 from signal_viewer.sv_data.section import Section
+from signal_viewer.sv_data.workers import SectionResultWorker
 from signal_viewer.sv_plots.result_plot import (
     MARKER_GID,
     ResultLowerPanel,
@@ -39,7 +40,8 @@ def make_locked(start: int = 0, marker: tuple[int, int] | None = None, with_info
     section.set_peaks(np.arange(25, N, FS), update_rate=False)
     if marker is not None:
         section.set_marker_range(*marker, True)
-    section.lock_result()
+    result = SectionResultWorker(section).compute()  # how the app locks
+    section.apply_lock_result(result.peak_data, result.rate_data)
     return section
 
 
