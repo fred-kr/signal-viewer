@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Projects - SignalViewer User Guide</title>
+<title>Projects - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Projects</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Projects</p>
 
 <h1>Projects</h1>
 
@@ -21,14 +21,14 @@ and open a project and how to export its parts. It assumes you have loaded a rec
 <h2 id="save"><a name="save"></a>Save a project</h2>
 
 <ol>
-    <li>Choose <b>File &gt; Save Project</b> or press <b>Ctrl+S</b>. The entry is available once data is
+    <li>Choose <b>File &gt; Save project</b> or press <b>Ctrl+S</b>. The entry is available once data is
         loaded.</li>
     <li>The first time, pick a folder and a file name. The proposal is the name of the recording with the extension
         <code>.svproj</code>, e.g. <code>fish_07.svproj</code> for <code>fish_07.edf</code>.</li>
 </ol>
 
 <p>The window title changes to the name of the project. From then on <b>Ctrl+S</b> saves to the same file without
-asking. <b>File &gt; Save Project As...</b> (Ctrl+Shift+S) saves under a new name and continues in the new file;
+asking. <b>File &gt; Save project as...</b> (Ctrl+Shift+S) saves under a new name and continues in the new file;
 the old file stays as it is.</p>
 
 <p>While something has changed since the last save, the window title ends in an asterisk:
@@ -41,8 +41,8 @@ a few seconds, during which the window does not react.</p>
 
 <h2 id="open"><a name="open"></a>Open a project</h2>
 
-<p>Choose <b>File &gt; Open Project...</b> and pick the file. <b>Open File...</b> accepts projects as well, and a
-saved project appears under <b>Recent Data Files</b> on the Import page.</p>
+<p>Choose <b>File &gt; Open project...</b> and pick the file. <b>Open file...</b> accepts projects as well, and a
+saved project appears under <b>Recent files</b> on the Import page.</p>
 
 <p>SignalViewer switches to the Graph page and shows the channel and the section that were active when the project
 was saved. Sections, processed signals, peaks, manual edits, lock state and result tables are exactly as they were
@@ -66,13 +66,13 @@ recording, which SignalViewer looks for at its original place and next to the pr
 error message says so and the channel you were on stays active. To make a project independent of the recording for
 a further channel, switch to that channel once and save.</p>
 
-<p><b>Load Data</b> on the Import page reads the recording again and discards all sections. With a project open it
+<p><b>Load data</b> on the Import page reads the recording again and discards all sections. With a project open it
 is refused when the recording is not found.</p>
 
 <h2 id="unsaved"><a name="unsaved"></a>Unsaved changes</h2>
 
 <p>Before anything discards your work, SignalViewer asks <i>Save the changes to 'fish_07.edf' as a project?</i>
-This happens on <b>Close File</b>, on opening another file or project, on <b>Load Data</b> for a recording that is
+This happens on <b>Close file</b>, on opening another file or project, on <b>Load data</b> for a recording that is
 already loaded, and on closing the window.</p>
 
 <ul>
@@ -103,9 +103,9 @@ already loaded, and on closing the window.</p>
         <td>
             Channels that were never loaded (read from the recording when needed)<br>
             The rate table of a section that is not locked (computed from the peaks on opening)<br>
-            The EDF header shown in the File Metadata dialog (read from the recording when it is found)<br>
+            The EDF header shown in the File metadata dialog (read from the recording when it is found)<br>
             Your library of configurations (it belongs to the computer, not to a project)<br>
-            Unsaved changes to a configuration in the Parameter Inputs dock (a section run with them keeps them as
+            Unsaved changes to a configuration in the Parameter inputs dock (a section run with them keeps them as
             <i>name</i> (modified))<br>
             Settings, zoom and window layout
         </td>
@@ -124,13 +124,13 @@ first.</p>
     <tr><th>Entry</th><th>Writes</th><th>Format</th></tr>
     <tr><td>Results to Excel...</td><td>Peak and rate tables of every section of every loaded channel</td><td><code>.xlsx</code>, see <a href="results.html#export">Export to Excel</a></td></tr>
     <tr><td>Results to CSV...</td><td>The result table shown on the Results page, for the active section</td><td><code>.csv</code></td></tr>
-    <tr><td>Configuration of Active Section...</td><td>The configuration the active section was last run with, with the section's current rate settings and double beat check</td><td><code>.json</code> <a href="../reference/configuration_file.html">configuration file</a>, importable in the Parameter Inputs dock</td></tr>
-    <tr><td>Session State...</td><td>For every loaded channel: section bounds, lock state, rate settings, double beat check, markers, manual peak edits and the configuration of each section. No data.</td><td><code>.json</code>, for reading and for scripts. It cannot be opened as a project.</td></tr>
-    <tr><td>Raw Data of Active Channel...</td><td>Row index, raw signal and info channel of the active channel, as read from the recording</td><td><code>.arrow</code> (Arrow IPC), or <code>.csv</code> when the file name ends in <code>.csv</code></td></tr>
+    <tr><td>Configuration of active section...</td><td>The configuration the active section was last run with, with the section's current rate settings and double beat check</td><td><code>.json</code> <a href="../reference/configuration_file.html">configuration file</a>, importable in the Parameter inputs dock</td></tr>
+    <tr><td>Session state...</td><td>For every loaded channel: section bounds, lock state, rate settings, double beat check, markers, manual peak edits and the configuration of each section. No data.</td><td><code>.json</code>, for reading and for scripts. It cannot be opened as a project.</td></tr>
+    <tr><td>Raw data of active channel...</td><td>Row index, raw signal and info channel of the active channel, as read from the recording</td><td><code>.arrow</code> (Arrow IPC), or <code>.csv</code> when the file name ends in <code>.csv</code></td></tr>
 </table>
 
-<p><b>Configuration of Active Section</b> shows a warning instead of writing a file when the active section was
-never run. To export a configuration from your library, use <b>Export...</b> in the Parameter Inputs dock
+<p><b>Configuration of active section</b> shows a warning instead of writing a file when the active section was
+never run. To export a configuration from your library, use <b>Export...</b> in the Parameter inputs dock
 (<a href="configurations.html#export">Export a configuration</a>).</p>
 
 <h2 id="outside"><a name="outside"></a>Read a project without SignalViewer</h2>

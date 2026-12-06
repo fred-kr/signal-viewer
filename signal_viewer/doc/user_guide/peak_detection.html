@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Detecting and editing peaks - SignalViewer User Guide</title>
+<title>Detecting and editing peaks - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Detecting and editing peaks</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Detecting and editing peaks</p>
 
 <h1>Detecting and editing peaks</h1>
 
-<p>Peak detection runs on the processed signal of the active section. <b>Run</b> in the Parameter Inputs dock
+<p>Peak detection runs on the processed signal of the active section. <b>Run</b> in the Parameter inputs dock
 processes the signal and detects the peaks in one go, with the detection steps the dock shows for the selected
 <a href="configurations.html">configuration</a>. Detected peaks appear as yellow dots on the signal plot, and the
 lower plot immediately shows the rate computed from them (see <a href="results.html#rate">Rate calculation</a>).
@@ -52,7 +52,7 @@ the same peaks as before (see <a href="../reference/configuration_file.html#vers
 
 <h2 id="settings"><a name="settings"></a>Edit the steps</h2>
 
-<p>The defaults rarely fit a recording at the first try. The steps are changed in the Parameter Inputs dock, next
+<p>The defaults rarely fit a recording at the first try. The steps are changed in the Parameter inputs dock, next
 to the plot:</p>
 
 <ol>
@@ -61,8 +61,8 @@ to the plot:</p>
         the group shows, click it: a click on the title hides the inputs, a second click shows them again.</li>
     <li>Select a step and change a parameter, or choose another <b>Method</b> for it. For the first step, Method
         offers the detectors; for every other step, the refinements.</li>
-    <li><b>Add</b> puts a new AmplitudeThreshold below the selected step; <b>Remove</b>, <b>Move Up</b> and
-        <b>Move Down</b> act on the selected refinement. The detector cannot be removed or moved.</li>
+    <li><b>Add</b> puts a new AmplitudeThreshold below the selected step; <b>Remove</b>, <b>Move up</b> and
+        <b>Move down</b> act on the selected refinement. The detector cannot be removed or moved.</li>
     <li>Press <b>Run</b> (Ctrl+Return). The plot shows the new peaks. Nothing is saved, and you can zoom and pan
         the plot before the next change.</li>
     <li>Repeat until the peaks fit, then press <b>Save</b> next to the <b>Configuration</b> dropdown. If the
@@ -88,7 +88,7 @@ methods, or to turn a relative limit into a fixed one.</p>
 
 <p><b>Method</b> of the first step lists every available detector; hover an entry for a description. The inputs
 below it change with the detector, and each has a tooltip with its meaning, unit, default and range (full list:
-<a href="../reference/dock_parameters.html#peak-detection">Parameter Inputs reference</a>). Detectors without a
+<a href="../reference/dock_parameters.html#peak-detection">Parameter inputs reference</a>). Detectors without a
 parameter page run with their published defaults.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
@@ -107,7 +107,7 @@ parameter page run with their published defaults.</p>
 
 <p>Drops the peaks whose value does not reach a limit. Use it when the detector marks noise as beats, typically
 while the heart pauses and the largest ripple within the search radius becomes a "peak". <b>Threshold</b> chooses
-how the limit is found, <b>Threshold Value</b> is the N of that method:</p>
+how the limit is found, <b>Threshold value</b> is the N of that method:</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Threshold</th><th>A peak passes when</th><th>Use it for</th></tr>
@@ -118,37 +118,37 @@ how the limit is found, <b>Threshold Value</b> is the N of that method:</p>
     <tr><td>FixedValue</td><td>its value reaches N, in the units of the processed signal</td><td>One recording whose level you read off the plot. Has to be set anew for every recording.</td></tr>
 </table>
 
-<p><b>Reference Window</b> (seconds, 0 = off) takes the typical peak, the median prominence or the range from the
+<p><b>Reference window</b> (seconds, 0 = off) takes the typical peak, the median prominence or the range from the
 peaks around each peak instead of from the whole section, for a signal that gets weaker or stronger over the
 recording. Make it much longer than the longest pause, or the noise of a pause becomes its own reference.
-<b>Fixed Minimum</b> adds a fixed limit on top of a relative one; a peak has to pass both. <b>Direction</b> Down
+<b>Fixed minimum</b> adds a fixed limit on top of a relative one; a peak has to pass both. <b>Direction</b> Down
 mirrors everything for valleys: a valley has to be deep enough.</p>
 
 <h2 id="slope-gate"><a name="slope-gate"></a>Slope gate</h2>
 
 <p>Keeps the peaks that the signal rose to from a trough shortly before. For every peak the step looks for the
-lowest point within <b>Max. Rise Time</b> before it, but after the previous accepted peak, and measures the rise
+lowest point within <b>Max. rise time</b> before it, but after the previous accepted peak, and measures the rise
 from there. Use it when height alone does not separate beats from the rest: a slow drift reaches the same height as
 a beat but takes much longer, and the second hump of a double beat has no real trough before it.</p>
 
 <ul>
-    <li><b>Minimum Rise</b> sets how large the rise has to be: PercentOfTypicalRise (default; N % of the 90th
+    <li><b>Minimum rise</b> sets how large the rise has to be: PercentOfTypicalRise (default; N % of the 90th
         percentile of all rises, 40 % is a good start), FixedValue (signal units) or Off.</li>
-    <li><b>Minimum Slope</b> (0 = off) additionally demands a steepness, in signal units per second, measured
+    <li><b>Minimum slope</b> (0 = off) additionally demands a steepness, in signal units per second, measured
         between 10 % and 90 % of the rise.</li>
     <li>Of two peaks without a real trough between them, the higher one is kept.</li>
-    <li><b>Pair Distance</b> (0 = off) switches on the pair rule for double beats with a real dip between the two
+    <li><b>Pair distance</b> (0 = off) switches on the pair rule for double beats with a real dip between the two
         humps: of two peaks closer together than this, the lower one is dropped. Two peaks that are about equally
-        high, within <b>Pair Ratio</b>, both stay, so a run of fast, even beats is not halved. Set the distance a
+        high, within <b>Pair ratio</b>, both stay, so a run of fast, even beats is not halved. Set the distance a
         little above the distance between the humps and well below the shortest beat interval.</li>
-    <li><b>Reference Window</b> and <b>Fixed Minimum</b> work as for the amplitude threshold, on the rise.</li>
+    <li><b>Reference window</b> and <b>Fixed minimum</b> work as for the amplitude threshold, on the rise.</li>
 </ul>
 
 <p>For valleys, combine LocalMinima with <b>Direction</b> Down: the rise becomes the fall into the valley.</p>
 
 <h2 id="merge"><a name="merge"></a>Merge close peaks</h2>
 
-<p>Merges peaks closer together than <b>Min. Distance</b> samples into one peak at their midpoint, repeatedly until
+<p>Merges peaks closer together than <b>Min. distance</b> samples into one peak at their midpoint, repeatedly until
 none are left. LocalMaxima and LocalMinima return every sample of a flat or clipped top; a merge step with the
 detector's radius as distance turns each top into one peak. Put it last when a threshold or a slope gate is in the
 list, so that these judge the real candidates and not merged positions. It can also follow any other detector to
@@ -161,7 +161,7 @@ enforce a minimum distance between peaks.</p>
     <tr><td>Clean, regular beats</td><td>LocalMaxima; MergeClosePeaks</td></tr>
     <tr><td>Beats with pauses in which noise is detected</td><td>LocalMaxima; AmplitudeThreshold (PercentOfTypicalPeak 35 %); MergeClosePeaks</td></tr>
     <tr><td>Drifting baseline, unfiltered signal</td><td>LocalMaxima; AmplitudeThreshold (PercentOfMedianProminence 30 %); MergeClosePeaks</td></tr>
-    <tr><td>Slow beats with double humps, drifts between beats</td><td>LocalMaxima; SlopeGate (PercentOfTypicalRise 40 %, Pair Distance above the hump distance); MergeClosePeaks</td></tr>
+    <tr><td>Slow beats with double humps, drifts between beats</td><td>LocalMaxima; SlopeGate (PercentOfTypicalRise 40 %, Pair distance above the hump distance); MergeClosePeaks</td></tr>
     <tr><td>Beats that point down</td><td>LocalMinima; the same refinements with Direction Down</td></tr>
     <tr><td>ECG or PPG detector that marks a few small artefacts</td><td>The detector; AmplitudeThreshold</td></tr>
 </table>
@@ -172,7 +172,7 @@ enforce a minimum distance between peaks.</p>
 runs in the background; a busy overlay covers the main window until it finishes. The result replaces every
 existing peak of the section, including manual edits. If the steps leave fewer than two peaks, a warning asks you
 to change the parameters or the method. <b>Reset</b> below the step list resets the selected detection step
-to the defaults of its method; <b>Clear Peaks</b> in the dock removes all peaks but keeps the processed signal.</p>
+to the defaults of its method; <b>Clear peaks</b> in the dock removes all peaks but keeps the processed signal.</p>
 
 <p>Detection and processing are tied together: every Run starts from the raw signal and discards the peaks.
 Settle the configuration first, then correct single peaks.</p>
@@ -210,7 +210,7 @@ parameters.</p>
 <p id="edit-warning"><a name="edit-warning"></a>The first manual edit after each Run shows a warning: <i>This
 section was processed with the configuration '...'. Manual edits are not part of a configuration: the configuration
 alone no longer reproduces this section, and Run discards the edits. The project file records every manual
-edit.</i> <b>Edit Peaks</b> goes ahead, <b>Cancel</b> leaves the peaks unchanged. Tick <b>Do not show again in this
+edit.</i> <b>Edit peaks</b> goes ahead, <b>Cancel</b> leaves the peaks unchanged. Tick <b>Do not show again in this
 session</b> to switch the warning off until SignalViewer is closed. To keep a section together with its manual
 edits, <a href="projects.html">save a project</a>.</p>
 
@@ -220,7 +220,7 @@ edits, <a href="projects.html">save a project</a>.</p>
         within the <i>line click width</i> of it. If no extreme is found, a message in the status log says so.</li>
     <li><b>Remove a peak:</b> click on its dot. Dots highlight when hovered.</li>
     <li><b>Remove every peak in an area:</b> Ctrl+drag a rectangle over the area, then press <b>Ctrl+D</b>
-        (Plot &gt; Remove Peaks in Selection).</li>
+        (Plot &gt; Remove peaks in selection).</li>
     <li><b>Detect inside an area:</b> Ctrl+drag a rectangle, then press <b>Ctrl+F</b> (Plot &gt; Find Peaks in
         Selection). The detection steps shown in the dock, saved or not, run on that stretch only and
         the peaks they find are added to the existing ones. A limit derived from the signal (typical peak, range,
@@ -235,7 +235,7 @@ file stores the positions. Adding a peak you removed before (or the reverse) can
 
 <p>The rate in the lower plot is recomputed after every edit once the section has more than three peaks. To change
 how the rate is computed without losing the edits, change the settings on the <b>Rate</b> tab of the dock and press
-<b>Update Rate</b> instead of Run (see <a href="results.html#rate">Rate calculation</a>).</p>
+<b>Update rate</b> instead of Run (see <a href="results.html#rate">Rate calculation</a>).</p>
 
 <h2 id="double-beats"><a name="double-beats"></a>Double beat check</h2>
 
@@ -246,17 +246,17 @@ labelled, coloured rows between the two plots. It never changes a peak.</p>
 
 <p>The check is part of the <a href="configurations.html">configuration</a>, like the rate settings. To use it:</p>
 <ol>
-    <li>Go to the <b>Double beats</b> tab of the Parameter Inputs dock.</li>
+    <li>Go to the <b>Double beats</b> tab of the Parameter inputs dock.</li>
     <li>Switch on <b>Check the peaks for double beats</b> and press <b>Run</b>. The peaks are detected and rated,
         and the outcome is written to the log.</li>
-    <li>To try another threshold on peaks you want to keep, change it and press <b>Check Double Beats</b> in the
+    <li>To try another threshold on peaks you want to keep, change it and press <b>Double beats</b> in the
         command bar of the dock. It rates the existing peaks again and leaves the signal, the peaks and the manual
-        edits alone, as <b>Update Rate</b> does for the rate.</li>
+        edits alone, as <b>Update rate</b> does for the rate.</li>
     <li>Press <b>Save</b> to keep the check in the configuration.</li>
 </ol>
 
 <p>From then on the marks follow the peaks: they are rated again after every detection and every peak you add or
-remove by hand. <b>Check Double Beats</b> with a configuration that has the check switched off removes the marks.
+remove by hand. <b>Double beats</b> with a configuration that has the check switched off removes the marks.
 Each mark has its own threshold, lower values mark more, and 0 switches a mark off.</p>
 
 <ul>
@@ -285,16 +285,16 @@ where to look, not what to delete.</p>
 <p>A checked section has four more columns in its <a href="results.html#tables">result tables</a> and a sheet of
 its own in the <a href="results.html#export">Excel export</a>. A <a href="projects.html">project file</a> stores the
 check and its marks. The inputs are listed in the
-<a href="../reference/dock_parameters.html#double-beats">Parameter Inputs reference</a>.</p>
+<a href="../reference/dock_parameters.html#double-beats">Parameter inputs reference</a>.</p>
 
 <h2 id="markers"><a name="markers"></a>Markers</h2>
 
 <p>A marker flags a stretch of the recording, e.g. an event or an artefact, so it can be found again in the
-results. Ctrl+drag a rectangle, then press <b>Ctrl+M</b> (Plot &gt; Mark Selection). Only the left and right edge
+results. Ctrl+drag a rectangle, then press <b>Ctrl+M</b> (Plot &gt; Mark selection). Only the left and right edge
 of the rectangle count: every sample in between is marked, whatever the signal value, and shown shaded red on the
-signal plot, the lower plot and the result plot. <b>Ctrl+Shift+M</b> (Plot &gt; Remove Markers in Selection)
+signal plot, the lower plot and the result plot. <b>Ctrl+Shift+M</b> (Plot &gt; Remove markers in selection)
 removes the markers inside a rectangle. Markers belong to a section and need an unlocked user section. They are no
-peak edit: Run, Reset and Clear Peaks keep them, and a <a href="projects.html">project file</a> stores them.</p>
+peak edit: Run, Reset and Clear peaks keep them, and a <a href="projects.html">project file</a> stores them.</p>
 
 <p>The result tables and every sheet of the Excel export get a <code>contains_marker</code> column with TRUE or
 FALSE: for a peak, whether the peak sample is marked; for a rate window, whether the window holds at least one

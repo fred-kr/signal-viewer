@@ -163,7 +163,7 @@ class DataController(QtCore.QObject):
     sig_active_section_changed = QtCore.Signal(object)  # the now-active Section
     sig_section_changed = QtCore.Signal(object, object)  # (Section, SectionChange)
     # The Section whose peaks were rated by its double beat check as a whole: after a detection and after Check
-    # Double Beats. Not after single peak edits, which rate the peaks again as well.
+    # Double beats. Not after single peak edits, which rate the peaks again as well.
     sig_double_beats_checked = QtCore.Signal(object)
     sig_task_started = QtCore.Signal(str)  # description of the background task
     sig_task_finished = QtCore.Signal()
@@ -704,7 +704,7 @@ class DataController(QtCore.QObject):
         base = self._active_channel.base_section
         # `index` is the row number, so the row offset equals the index value; a slice is a zero-copy view.
         data = self.base_df.slice(start, stop - start + 1)
-        # A new section starts with the default rate settings; Run and Update Rate replace them.
+        # A new section starts with the default rate settings; Run and Update rate replace them.
         section = Section(data, base.signal_name, sampling_rate=base.sampling_rate, info_column=base.info_name)
         self._active_channel.sections.add_section(section)
 
@@ -759,7 +759,7 @@ class DataController(QtCore.QObject):
     @QtCore.Slot(object)
     def update_rate(self, rate: RateSettings) -> None:
         """
-        Update Rate: gives the active section new rate settings and recomputes its rate from the existing peaks.
+        Update rate: gives the active section new rate settings and recomputes its rate from the existing peaks.
 
         Signal, peaks and manual edits are untouched. The settings are stored even while the section has no peaks,
         so they apply as soon as it has. A locked section keeps the settings its result was computed with.
@@ -776,7 +776,7 @@ class DataController(QtCore.QObject):
     @QtCore.Slot(object)
     def update_double_beat_check(self, settings: DoubleBeatSettings | None) -> None:
         """
-        Check Double Beats: gives the active section new settings for its double beat check and rates the existing
+        Double beats: gives the active section new settings for its double beat check and rates the existing
         peaks with them; `None` switches the check off and removes its marks.
 
         Signal, peaks and manual edits are untouched; the rate is recomputed because it carries the marks of its

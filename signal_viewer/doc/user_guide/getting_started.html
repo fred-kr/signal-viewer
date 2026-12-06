@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Getting started - SignalViewer User Guide</title>
+<title>Getting started - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Getting started</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Getting started</p>
 
 <h1>Getting started</h1>
 
@@ -17,7 +17,7 @@ application see the README that comes with it.</p>
 
 <h2 id="open"><a name="open"></a>Open a file</h2>
 
-<p>Press <b>Open File...</b> (also in the File menu and the toolbar) and choose a file. SignalViewer reads text
+<p>Press <b>Open file...</b> (also in the File menu and the toolbar) and choose a file. SignalViewer reads text
 files (<code>.csv</code>, <code>.txt</code>, <code>.tsv</code>), Excel workbooks (<code>.xls</code>,
 <code>.xlsx</code>), Apache Arrow files (<code>.feather</code>, <code>.arrow</code>, <code>.ipc</code>) and EDF
 recordings (<code>.edf</code>). Text and Excel files need one column per channel with the column names in the first
@@ -26,10 +26,10 @@ row. Details are in <a href="../reference/file_formats.html">File formats</a>. A
 <a href="projects.html">Projects</a>.</p>
 
 <p>Opening does not load the data yet. The file is scanned for its column names and types and, where possible, for
-its sampling rate. The result fills the <b>Required Information</b> form; the data table on the right stays empty
-until you press Load Data.</p>
+its sampling rate. The result fills the <b>Required information</b> form; the data table on the right stays empty
+until you press Load data.</p>
 
-<p>Files you opened before are listed under <b>Recent Data Files</b>. Double-click an entry to open it again. Entries
+<p>Files you opened before are listed under <b>Recent files</b>. Double-click an entry to open it again. Entries
 whose file no longer exists disappear from the list.</p>
 
 <h2 id="sampling-rate"><a name="sampling-rate"></a>Sampling rate</h2>
@@ -46,17 +46,17 @@ filter and detection method depends on it, so the application refuses to load da
         read as seconds, integers as microseconds.</li>
 </ul>
 <p>When no single time column is found, the field shows <code>0 Hz</code> and the status line below the form says
-<i>Missing: Sampling rate</i>. Type the rate of your recording into the field.</p>
+<i>Missing: sampling rate</i>. Type the rate of your recording into the field.</p>
 
 <h2 id="channels"><a name="channels"></a>Signal channel and info channel</h2>
 
-<p><b>Signal Channel</b> is the column holding the signal to analyse. Only numeric columns are offered; the first one
+<p><b>Signal channel</b> is the column holding the signal to analyse. Only numeric columns are offered; the first one
 is pre-selected, or the column you chose the last time if the file has it too. This channel is loaded first. Every
 other numeric column can be analysed afterwards through the channel switcher on the Graph page, without reopening the
 file (see <a href="sections.html#channels">Channels</a>).</p>
 
-<p><b>Info Channel</b> is an optional second column recorded alongside the signal, typically a temperature or an
-oxygen saturation. Choose <code>&lt;No Selection&gt;</code> when there is none. When one is chosen:</p>
+<p><b>Info channel</b> is an optional second column recorded alongside the signal, typically a temperature or an
+oxygen saturation. Choose <code>&lt;No selection&gt;</code> when there is none. When one is chosen:</p>
 <ul>
     <li>the rate table gets the mean, standard deviation, minimum, maximum and variance of the info channel per rate
         window,</li>
@@ -74,7 +74,7 @@ results get <code>date</code> and <code>time</code> columns.</p>
 
 <h2 id="load"><a name="load"></a>Load the data</h2>
 
-<p>Press <b>Load Data</b>. The button is disabled while a required field is missing; the status line under the form
+<p>Press <b>Load data</b>. The button is disabled while a required field is missing; the status line under the form
 names the field. Loading reads the signal channel and the info channel from the file and switches to the Graph page,
 where the whole recording appears as the <b>base section</b>, named <i>Section 000</i> followed by the channel name.
 From here, continue with <a href="sections.html">Working with sections</a>.</p>
@@ -86,16 +86,16 @@ file), <code>section_index</code> (row in the section), the raw signal, its proc
 <p>Loading the same file again discards all sections of the earlier load. When they hold unsaved work, you are
 asked first whether to save it as a project.</p>
 
-<h2 id="metadata"><a name="metadata"></a>The File Metadata dialog</h2>
+<h2 id="metadata"><a name="metadata"></a>The File metadata dialog</h2>
 
-<p><b>File &gt; File Metadata</b> opens a dialog with the same three values and, on its second tab, the metadata stored
+<p><b>File &gt; File metadata</b> opens a dialog with the same three values and, on its second tab, the metadata stored
 in the file itself: for EDF files the header information read by the mne library. The dialog also opens by itself
 right after opening a file that lacks a sampling rate or a usable signal column. Reference:
-<a href="../reference/dialog_metadata.html">File Metadata dialog</a>.</p>
+<a href="../reference/dialog_metadata.html">File metadata dialog</a>.</p>
 
 <h2 id="close"><a name="close"></a>Close the file</h2>
 
-<p><b>Close File</b> (button on the Import page, or File menu) discards every channel, section and result and returns
+<p><b>Close file</b> (button on the Import page, or File menu) discards every channel, section and result and returns
 the application to its start state. Opening another file closes the current one in the same way. When there is
 work that is not saved in a <a href="projects.html">project</a>, SignalViewer asks first whether to save it,
 discard it or cancel. Results that you need elsewhere are exported separately; see

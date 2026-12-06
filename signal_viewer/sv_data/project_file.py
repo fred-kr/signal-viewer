@@ -247,7 +247,7 @@ def _config_dict(section: SectionState) -> dict[str, Any] | None:
 
 def session_to_dict(session: SessionState) -> dict[str, Any]:
     """
-    The session without any data, for "Export Session State": channels, sections, lock state, manual peak edits and
+    The session without any data, for "Export session state": channels, sections, lock state, manual peak edits and
     the configuration of each section written out in place.
 
     `session.json` inside a project has the same structure, except that the configuration and the data are given
@@ -518,7 +518,7 @@ def _read_section(
     config, unreadable = _read_section_config(archive, entry.get("configuration"), where)
 
     # The section's own rate settings win over the ones in its configuration: they are also there for a section
-    # without a configuration (peaks added by hand, then Update Rate).
+    # without a configuration (peaks added by hand, then Update rate).
     rate: RateSettings | None = None
     if "rate" in entry:
         rate, rate_issues = rate_from_dict(entry["rate"], f"{where}.rate")

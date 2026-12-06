@@ -110,7 +110,7 @@
          <item>
           <widget class="QToolButton" name="sf_move_up">
            <property name="text">
-            <string>Move Up</string>
+            <string>Move up</string>
            </property>
            <property name="icon">
             <iconset theme="ChevronUp" resource="../resources.qrc">
@@ -121,7 +121,7 @@
          <item>
           <widget class="QToolButton" name="sf_move_down">
            <property name="text">
-            <string>Move Down</string>
+            <string>Move down</string>
            </property>
            <property name="icon">
             <iconset theme="ChevronDown" resource="../resources.qrc">
@@ -230,7 +230,7 @@
               <item row="4" column="0">
                <widget class="QLabel" name="label_6">
                 <property name="text">
-                 <string>Window Size</string>
+                 <string>Window size</string>
                 </property>
                </widget>
               </item>
@@ -291,7 +291,7 @@
                  </size>
                 </property>
                 <property name="text">
-                 <string>Rolling Window</string>
+                 <string>Rolling window</string>
                 </property>
                </widget>
               </item>
@@ -323,7 +323,7 @@
                  </size>
                 </property>
                 <property name="text">
-                 <string>Window Size</string>
+                 <string>Window size</string>
                 </property>
                </widget>
               </item>
@@ -406,7 +406,7 @@
          <item>
           <widget class="QToolButton" name="peak_move_up">
            <property name="text">
-            <string>Move Up</string>
+            <string>Move up</string>
            </property>
            <property name="icon">
             <iconset theme="ChevronUp" resource="../resources.qrc">
@@ -417,7 +417,7 @@
          <item>
           <widget class="QToolButton" name="peak_move_down">
            <property name="text">
-            <string>Move Down</string>
+            <string>Move down</string>
            </property>
            <property name="icon">
             <iconset theme="ChevronDown" resource="../resources.qrc">
@@ -506,7 +506,7 @@
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_11">
                     <property name="text">
-                     <string>Peak Window</string>
+                     <string>Peak window</string>
                     </property>
                    </widget>
                   </item>
@@ -516,7 +516,7 @@
                   <item row="1" column="0">
                    <widget class="QLabel" name="label_12">
                     <property name="text">
-                     <string>Beat Window</string>
+                     <string>Beat window</string>
                     </property>
                    </widget>
                   </item>
@@ -526,7 +526,7 @@
                   <item row="2" column="0">
                    <widget class="QLabel" name="label_13">
                     <property name="text">
-                     <string>Beat Offset</string>
+                     <string>Beat offset</string>
                     </property>
                    </widget>
                   </item>
@@ -536,7 +536,7 @@
                   <item row="3" column="0">
                    <widget class="QLabel" name="label_14">
                     <property name="text">
-                     <string>Minimum Delay</string>
+                     <string>Minimum delay</string>
                     </property>
                    </widget>
                   </item>
@@ -578,7 +578,7 @@
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_21">
                     <property name="text">
-                     <string>Peak Adjustment</string>
+                     <string>Peak adjustment</string>
                     </property>
                    </widget>
                   </item>
@@ -598,7 +598,7 @@
                   <item row="2" column="0">
                    <widget class="QLabel" name="label_20">
                     <property name="text">
-                     <string>Min. Distance</string>
+                     <string>Min. distance</string>
                     </property>
                    </widget>
                   </item>
@@ -612,7 +612,7 @@
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_24">
                     <property name="text">
-                     <string>Smooth Window</string>
+                     <string>Smooth window</string>
                     </property>
                    </widget>
                   </item>
@@ -632,7 +632,7 @@
                   <item row="1" column="0">
                    <widget class="QLabel" name="label_25">
                     <property name="text">
-                     <string>Average Window</string>
+                     <string>Average window</string>
                     </property>
                    </widget>
                   </item>
@@ -642,7 +642,7 @@
                   <item row="2" column="0">
                    <widget class="QLabel" name="label_22">
                     <property name="text">
-                     <string>Grad. Thresh. Weight</string>
+                     <string>Grad. thresh. weight</string>
                     </property>
                    </widget>
                   </item>
@@ -652,7 +652,7 @@
                   <item row="3" column="0">
                    <widget class="QLabel" name="label_23">
                     <property name="text">
-                     <string>Min. Length Weight</string>
+                     <string>Min. length weight</string>
                     </property>
                    </widget>
                   </item>
@@ -662,7 +662,7 @@
                   <item row="4" column="0">
                    <widget class="QLabel" name="label_26">
                     <property name="text">
-                     <string>Minimum Delay</string>
+                     <string>Minimum delay</string>
                     </property>
                    </widget>
                   </item>
@@ -690,7 +690,7 @@
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_30">
                     <property name="text">
-                     <string>Window Overlap</string>
+                     <string>Window overlap</string>
                     </property>
                    </widget>
                   </item>
@@ -700,7 +700,7 @@
                   <item row="1" column="0">
                    <widget class="QLabel" name="label_27">
                     <property name="text">
-                     <string>Window Seconds</string>
+                     <string>Window seconds</string>
                     </property>
                    </widget>
                   </item>
@@ -765,7 +765,7 @@
                   <item row="2" column="0">
                    <widget class="QLabel" name="label_peak_threshold_value">
                     <property name="text">
-                     <string>Threshold Value</string>
+                     <string>Threshold value</string>
                     </property>
                    </widget>
                   </item>
@@ -775,7 +775,7 @@
                   <item row="3" column="0">
                    <widget class="QLabel" name="label_peak_threshold_fixed_minimum">
                     <property name="text">
-                     <string>Fixed Minimum</string>
+                     <string>Fixed minimum</string>
                     </property>
                    </widget>
                   </item>
@@ -785,7 +785,7 @@
                   <item row="4" column="0">
                    <widget class="QLabel" name="label_peak_threshold_reference_window">
                     <property name="text">
-                     <string>Reference Window</string>
+                     <string>Reference window</string>
                     </property>
                    </widget>
                   </item>
@@ -795,7 +795,7 @@
                   <item row="5" column="0">
                    <widget class="QLabel" name="label_peak_threshold_prominence_window">
                     <property name="text">
-                     <string>Prominence Window</string>
+                     <string>Prominence window</string>
                     </property>
                    </widget>
                   </item>
@@ -819,7 +819,7 @@
                   <item row="1" column="0">
                    <widget class="QLabel" name="label_peak_slope_max_rise_time">
                     <property name="text">
-                     <string>Max. Rise Time</string>
+                     <string>Max. rise time</string>
                     </property>
                    </widget>
                   </item>
@@ -829,7 +829,7 @@
                   <item row="2" column="0">
                    <widget class="QLabel" name="label_peak_slope_rise_method">
                     <property name="text">
-                     <string>Minimum Rise</string>
+                     <string>Minimum rise</string>
                     </property>
                    </widget>
                   </item>
@@ -839,7 +839,7 @@
                   <item row="3" column="0">
                    <widget class="QLabel" name="label_peak_slope_rise_value">
                     <property name="text">
-                     <string>Rise Value</string>
+                     <string>Rise value</string>
                     </property>
                    </widget>
                   </item>
@@ -849,7 +849,7 @@
                   <item row="4" column="0">
                    <widget class="QLabel" name="label_peak_slope_rise_fixed">
                     <property name="text">
-                     <string>Fixed Minimum</string>
+                     <string>Fixed minimum</string>
                     </property>
                    </widget>
                   </item>
@@ -859,7 +859,7 @@
                   <item row="5" column="0">
                    <widget class="QLabel" name="label_peak_slope_rise_window">
                     <property name="text">
-                     <string>Reference Window</string>
+                     <string>Reference window</string>
                     </property>
                    </widget>
                   </item>
@@ -869,7 +869,7 @@
                   <item row="6" column="0">
                    <widget class="QLabel" name="label_peak_slope_min_slope">
                     <property name="text">
-                     <string>Minimum Slope</string>
+                     <string>Minimum slope</string>
                     </property>
                    </widget>
                   </item>
@@ -879,7 +879,7 @@
                   <item row="7" column="0">
                    <widget class="QLabel" name="label_peak_slope_pair_distance">
                     <property name="text">
-                     <string>Pair Distance</string>
+                     <string>Pair distance</string>
                     </property>
                    </widget>
                   </item>
@@ -889,7 +889,7 @@
                   <item row="8" column="0">
                    <widget class="QLabel" name="label_peak_slope_pair_ratio">
                     <property name="text">
-                     <string>Pair Ratio</string>
+                     <string>Pair ratio</string>
                     </property>
                    </widget>
                   </item>
@@ -903,7 +903,7 @@
                   <item row="0" column="0">
                    <widget class="QLabel" name="label_peak_merge_min_distance">
                     <property name="text">
-                     <string>Min. Distance</string>
+                     <string>Min. distance</string>
                     </property>
                    </widget>
                   </item>
@@ -1052,7 +1052,7 @@
          <item>
           <widget class="QPushButton" name="db_restore_defaults">
            <property name="text">
-            <string>Restore Defaults</string>
+            <string>Restore defaults</string>
            </property>
           </widget>
          </item>
@@ -1130,7 +1130,7 @@
           <item row="1" column="0">
            <widget class="QLabel" name="label_33">
             <property name="text">
-             <string>Window Length</string>
+             <string>Window length</string>
             </property>
            </widget>
           </item>
@@ -1145,7 +1145,7 @@
          <item>
           <widget class="QPushButton" name="rate_restore_defaults">
            <property name="text">
-            <string>Restore Defaults</string>
+            <string>Restore defaults</string>
            </property>
           </widget>
          </item>

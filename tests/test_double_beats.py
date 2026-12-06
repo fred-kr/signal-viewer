@@ -743,7 +743,7 @@ def test_the_editor_shows_and_returns_the_check_of_a_configuration(inputs: Param
     assert not editor.is_modified()
 
     editor.ui.db_restore_defaults.click()
-    assert editor.ui.db_enabled.isChecked(), "Restore Defaults leaves the check on"
+    assert editor.ui.db_enabled.isChecked(), "Restore defaults leaves the check on"
     assert editor.get_config().double_beat_check == SETTINGS
 
     editor.ui.db_enabled.setChecked(False)

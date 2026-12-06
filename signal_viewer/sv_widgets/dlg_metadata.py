@@ -1,4 +1,4 @@
-"""The File Metadata dialog: sampling rate, signal and info channel, and the file's own metadata tree."""
+"""The File metadata dialog: sampling rate, signal and info channel, and the file's own metadata tree."""
 
 from PySide6 import QtCore, QtWidgets
 

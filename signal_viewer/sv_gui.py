@@ -245,7 +245,7 @@ class SVGUI(QtWidgets.QMainWindow):
         self.console_window = console_window
 
     def _setup_actions(self) -> None:
-        self.action_show_section_summary = QtGui.QAction(QtGui.QIcon.fromTheme("Info"), "Show Section Summary", self)
+        self.action_show_section_summary = QtGui.QAction(QtGui.QIcon.fromTheme("Info"), "Show section summary", self)
         self.action_show_section_summary.setToolTip(
             "Show size, bounds, peak count and processing history of the active section"
         )
@@ -275,7 +275,7 @@ class SVGUI(QtWidgets.QMainWindow):
 
         self.action_open_project = action(
             "action_open_project",
-            "Open Project...",
+            "Open project...",
             "FolderOpen",
             "Open a project file (.svproj) with its channels, sections, peaks and results",
             "Opens a project file. Channels, sections, processed signals, peaks, manual edits and results come back "
@@ -284,7 +284,7 @@ class SVGUI(QtWidgets.QMainWindow):
         )
         self.action_save_project = action(
             "action_save_project",
-            "Save Project",
+            "Save project",
             "Save",
             "Save the loaded channels, their sections, peaks and results as one project file",
             "Saves the analysis as one project file (.svproj): the raw data of every loaded channel, every section "
@@ -294,7 +294,7 @@ class SVGUI(QtWidgets.QMainWindow):
         self.action_save_project.setShortcut(QtGui.QKeySequence.StandardKey.Save)
         self.action_save_project_as = action(
             "action_save_project_as",
-            "Save Project As...",
+            "Save project as...",
             "SaveEdit",
             "Save the project under a new name and keep working in the new file",
             "Saves the project under a new name. Later saves go to the new file; the old one stays as it is.",
@@ -302,7 +302,7 @@ class SVGUI(QtWidgets.QMainWindow):
         self.action_save_project_as.setShortcut("Ctrl+Shift+S")
         self.action_export_configuration = action(
             "action_export_configuration",
-            "Configuration of Active Section...",
+            "Configuration of active section...",
             None,
             "Save the configuration the active section was processed with as a JSON file",
             "Writes the processing configuration of the active section, with the section's current rate settings, "
@@ -310,7 +310,7 @@ class SVGUI(QtWidgets.QMainWindow):
         )
         self.action_export_session = action(
             "action_export_session",
-            "Session State...",
+            "Session state...",
             None,
             "Save sections, lock state, manual peak edits and configurations of every channel as a JSON file",
             "Writes what was done, without any data: every loaded channel with its section bounds, lock state, rate "
@@ -319,7 +319,7 @@ class SVGUI(QtWidgets.QMainWindow):
         )
         self.action_export_raw_data = action(
             "action_export_raw_data",
-            "Raw Data of Active Channel...",
+            "Raw data of active channel...",
             None,
             "Save the unprocessed signal (and info column) of the active channel as an Arrow or CSV file",
             "Writes the raw data of the active channel as it was read from the recording: the row index, the signal "
@@ -479,7 +479,7 @@ class SVGUI(QtWidgets.QMainWindow):
         self.ui.menu_help.addAction(self.dock_status_log.toggleViewAction())
         self.ui.menu_help.addActions([self.action_toggle_whats_this_mode, self.ui.action_show_user_guide])
 
-        # File menu: Open File, Open Project | Save, Save As, Export > | Close File, Edit Metadata | Settings.
+        # File menu: Open file, Open project | Save, Save As, Export > | Close file, Edit Metadata | Settings.
         self.menu_export = QtWidgets.QMenu("Export", self.ui.menu_file)
         self.menu_export.setObjectName("menu_export")
         self.menu_export.setIcon(QtGui.QIcon.fromTheme("ArrowExportLtr"))
@@ -531,7 +531,7 @@ class SVGUI(QtWidgets.QMainWindow):
         menu = QtWidgets.QMenu(parent=table_view)
         action_copy_table = QtGui.QAction(
             QtGui.QIcon.fromTheme("Copy"),
-            "Copy to Clipboard",
+            "Copy to clipboard",
             menu,
             toolTip="Copy the whole table as tab-separated text",
         )
@@ -549,7 +549,7 @@ class SVGUI(QtWidgets.QMainWindow):
     def show_section_summary_box(self, summary: SectionSummaryDict) -> None:
         """Opens a modal dialog showing `summary` (see `Section.get_summary`) as a searchable tree."""
         dlg = QtWidgets.QDialog(self)
-        dlg.setWindowTitle(f"Section Summary: {summary['name']}")
+        dlg.setWindowTitle(f"Section summary: {summary['name']}")
         dlg.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         dlg.setModal(True)
 
@@ -580,13 +580,13 @@ class SVGUI(QtWidgets.QMainWindow):
         """
         box = QtWidgets.QMessageBox(self)
         box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        box.setWindowTitle("Edit Peaks Manually?")
+        box.setWindowTitle("Edit peaks manually?")
         box.setText(f"This section was processed with the configuration '{config_name}'.")
         box.setInformativeText(
             "Manual edits are not part of a configuration: the configuration alone no longer reproduces this "
             "section, and Run discards the edits. The project file records every manual edit."
         )
-        btn_edit = box.addButton("Edit Peaks", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        btn_edit = box.addButton("Edit peaks", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QtWidgets.QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(btn_edit)
         check_box = QtWidgets.QCheckBox("Do not show again in this session")
@@ -599,7 +599,7 @@ class SVGUI(QtWidgets.QMainWindow):
         buttons = QtWidgets.QMessageBox.StandardButton
         box = QtWidgets.QMessageBox(self)
         box.setIcon(QtWidgets.QMessageBox.Icon.Question)
-        box.setWindowTitle("Unsaved Changes")
+        box.setWindowTitle("Unsaved changes")
         box.setText(f"Save the changes to '{name}' as a project?")
         box.setInformativeText(
             "Sections, peaks, manual edits and results that are not saved in a project file are lost."

@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Configurations - SignalViewer User Guide</title>
+<title>Configurations - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Configurations</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Configurations</p>
 
 <h1>Configurations</h1>
 
 <p>A <b>configuration</b> is everything between the raw signal of a section and its result, under one name: the
 filter steps, the standardization, the detection steps with their parameters, the rate settings and, optionally, the double beat check.
-The Parameter Inputs dock shows the selected configuration, and <b>Run</b> applies it as a whole. This page shows how to make
+The Parameter inputs dock shows the selected configuration, and <b>Run</b> applies it as a whole. This page shows how to make
 your own configuration from a template, keep it, and pass it on. It assumes you have loaded a recording and created
 a section (<a href="getting_started.html">Getting started</a>, <a href="sections.html">Working with sections</a>).</p>
 
@@ -63,7 +63,7 @@ button. It stores a copy named <i>ECG NeuroKit (copy)</i> and selects it.</p>
 
 <h2 id="unsaved"><a name="unsaved"></a>Changes stay in the dock until you save or revert them</h2>
 
-<p>Run, Update Rate, Check Double Beats and Find Peaks in Selection use what the dock shows, saved or not. Only
+<p>Run, Update rate, Double beats and Find peaks in selection use what the dock shows, saved or not. Only
 <b>Save</b> writes to your library. Trying a value therefore never overwrites a configuration you tuned
 earlier.</p>
 
@@ -75,7 +75,7 @@ earlier.</p>
         the changes are back when you select it again.</li>
     <li><b>Revert</b> in the menu of the <b>...</b> button discards the changes and shows the configuration as it
         was last saved.</li>
-    <li><b>Save As...</b> in the same menu stores the changes as a new configuration and leaves the one you started
+    <li><b>Save as...</b> in the same menu stores the changes as a new configuration and leaves the one you started
         from as it was last saved.</li>
     <li><b>Closing the application discards unsaved changes without a prompt.</b> Save what you want to keep.</li>
 </ul>
@@ -108,15 +108,15 @@ application starts. The folder is named in the
         <a href="peak_detection.html#steps">Detection steps</a>.</li>
     <li><b>Double beats:</b> whether the peaks are rated by the double beat check, and its windows and thresholds.
         See <a href="peak_detection.html#double-beats">Double beat check</a>. To change only these on a section
-        whose peaks you want to keep, press <b>Check Double Beats</b> instead of Run.</li>
+        whose peaks you want to keep, press <b>Double beats</b> instead of Run.</li>
     <li><b>Rate:</b> the rate method and the rolling window. See
         <a href="results.html#rate">Rate calculation</a>. To change only these on a section whose peaks you have
-        already corrected, press <b>Update Rate</b> instead of Run: Run discards manual peak edits.</li>
+        already corrected, press <b>Update rate</b> instead of Run: Run discards manual peak edits.</li>
     <li><b>Info:</b> the name and the description of the configuration.</li>
 </ul>
 
 <p>Every input is listed with unit, default and range in the
-<a href="../reference/dock_parameters.html#tabs">Parameter Inputs reference</a>.</p>
+<a href="../reference/dock_parameters.html#tabs">Parameter inputs reference</a>.</p>
 
 <h2 id="export"><a name="export"></a>Export a configuration</h2>
 
@@ -131,7 +131,7 @@ application starts. The folder is named in the
 with. Give it to a colleague, attach it to a lab notebook, or keep it with the paper. Its format is described in
 the <a href="../reference/configuration_file.html">configuration file reference</a>.</p>
 
-<p><b>File &gt; Export &gt; Configuration of Active Section...</b> writes the same kind of file from a section
+<p><b>File &gt; Export &gt; Configuration of active section...</b> writes the same kind of file from a section
 instead of from the library: the configuration that section was last run with, carrying the section's current rate
 settings.</p>
 

@@ -683,7 +683,7 @@ def run_peak_steps(sig: npt.NDArray[np.float64], sampling_rate: int, steps: Sequ
     Runs the detection `steps` on `sig` in order and returns the peak sample indices: the detector of the first
     step finds the candidates, every later step is a refinement of the peaks the step before it left.
 
-    The entry point of every detection in the application (a Run, and "Find Peaks in Selection" on a stretch of the
+    The entry point of every detection in the application (a Run, and "Find peaks in selection" on a stretch of the
     signal). With a single detector step the result is that of `find_peaks`.
 
     Raises

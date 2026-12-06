@@ -9,7 +9,7 @@
     <virtualFolder>signalviewer</virtualFolder>
     <filterSection>
         <toc>
-            <section title="SignalViewer User Guide" ref="index.html">
+            <section title="SignalViewer user guide" ref="index.html">
                 <section title="Getting started" ref="user_guide/getting_started.html">
                     <section title="Open a file" ref="user_guide/getting_started.html#open"/>
                     <section title="Sampling rate" ref="user_guide/getting_started.html#sampling-rate"/>
@@ -65,10 +65,10 @@
                 <section title="Import page" ref="reference/page_import.html"/>
                 <section title="Graph page" ref="reference/page_graph.html"/>
                 <section title="Results page" ref="reference/page_results.html"/>
-                <section title="Parameter Inputs dock" ref="reference/dock_parameters.html"/>
+                <section title="Parameter inputs dock" ref="reference/dock_parameters.html"/>
                 <section title="Section toolbar" ref="reference/dock_sections.html"/>
-                <section title="Status Log dock" ref="reference/dock_log.html"/>
-                <section title="File Metadata dialog" ref="reference/dialog_metadata.html"/>
+                <section title="Status log dock" ref="reference/dock_log.html"/>
+                <section title="File metadata dialog" ref="reference/dialog_metadata.html"/>
                 <section title="Settings" ref="reference/settings.html"/>
                 <section title="File formats" ref="reference/file_formats.html"/>
                 <section title="Configuration file" ref="reference/configuration_file.html"/>
@@ -125,7 +125,7 @@
             <keyword name="Slope gate" ref="user_guide/peak_detection.html#slope-gate"/>
             <keyword name="Double beat" ref="user_guide/peak_detection.html#slope-gate"/>
             <keyword name="Double beat check" ref="user_guide/peak_detection.html#double-beats"/>
-            <keyword name="Check Double Beats" ref="reference/dock_parameters.html#action-update-double-beats"/>
+            <keyword name="Double beats" ref="reference/dock_parameters.html#action-update-double-beats"/>
             <keyword name="Height steps" ref="user_guide/peak_detection.html#double-beats"/>
             <keyword name="Spacing pattern" ref="user_guide/peak_detection.html#double-beats"/>
             <keyword name="Irregular spacing" ref="user_guide/peak_detection.html#double-beats"/>
@@ -156,7 +156,7 @@
             <keyword name="Peak spacing" ref="user_guide/peak_detection.html#navigate"/>
             <keyword name="Rise height" ref="user_guide/results.html#rise"/>
             <keyword name="Rise time" ref="user_guide/results.html#rise"/>
-            <keyword name="Update Rate" ref="user_guide/results.html#rate"/>
+            <keyword name="Update rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rate" ref="user_guide/results.html#rate"/>
             <keyword name="Rolling window" ref="user_guide/results.html#rate"/>
             <keyword name="Instantaneous rate" ref="user_guide/results.html#rate"/>
@@ -182,7 +182,7 @@
             <keyword name="Menus" ref="reference/main_window.html#menus"/>
             <keyword name="Toolbars" ref="reference/main_window.html#toolbars"/>
             <keyword name="What's This" ref="reference/main_window.html#help"/>
-            <keyword name="Parameter Inputs" ref="reference/dock_parameters.html"/>
+            <keyword name="Parameter inputs" ref="reference/dock_parameters.html"/>
             <keyword name="Section toolbar" ref="reference/dock_sections.html"/>
             <keyword name="Section drop-down" ref="reference/dock_sections.html#list"/>
             <keyword name="Status log" ref="reference/dock_log.html"/>

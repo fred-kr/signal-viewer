@@ -137,7 +137,7 @@ def test_file_without_numeric_columns_cannot_be_loaded(csv_file: Path) -> None:
     assert md.numeric_columns == []
     assert md.signal_column == ""
     assert "signal_column" in md.required_fields
-    assert md.missing_fields_text() == "Missing: Signal column"
+    assert md.missing_fields_text() == "Missing: signal channel"
 
 
 def test_signal_column_setter_requires_a_numeric_column(csv_file: Path) -> None:
@@ -156,7 +156,7 @@ def test_missing_fields_text(csv_file: Path) -> None:
     md = FileMetadata(csv_file, list(SCHEMA), sampling_rate=0, schema=SCHEMA)
     md.signal_column = "Label"
 
-    assert md.missing_fields_text() == "Missing: Sampling rate, Signal column"
+    assert md.missing_fields_text() == "Missing: sampling rate, signal channel"
 
     md.sampling_rate = 100
     md.signal_column = "Alpha Sig"

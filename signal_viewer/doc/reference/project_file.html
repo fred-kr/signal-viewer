@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Project file - SignalViewer User Guide</title>
+<title>Project file - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Project file</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Reference &rsaquo; Project file</p>
 
 <h1>Project file</h1>
 
@@ -131,7 +131,7 @@ results/ch00_s001_rate.arrow</pre>
 
 <p>The recording is looked for at <code>path</code>, then at <code>relative_path</code> next to the project, then
 by <code>name</code> next to the project. It is only needed for channels the project does not hold. The header of
-an EDF recording, shown in the File Metadata dialog, is not stored: it is read from the recording when that is
+an EDF recording, shown in the File metadata dialog, is not stored: it is read from the recording when that is
 found.</p>
 
 <h2 id="session"><a name="session"></a><code>session.json</code> describes channels and sections</h2>
@@ -200,8 +200,8 @@ found.</p>
     <tr><td><code>rate</code></td><td>object</td><td>Rate settings of the section, in the form of the <a href="configuration_file.html#rate"><code>rate</code> block of a configuration</a>. Present for every section, also one without a configuration.</td></tr>
     <tr><td><code>double_beat_check</code></td><td>object or null</td><td>Settings of the section's <a href="../user_guide/peak_detection.html#double-beats">double beat check</a>, in the form of the <a href="configuration_file.html#double-beat-check"><code>double_beat_check</code> block of a configuration</a>. <code>null</code> when the section is not checked, as in the example.</td></tr>
     <tr><td><code>peaks_detected</code></td><td>boolean</td><td>Whether the peaks come from the detection steps of the configuration. <code>false</code> when the peaks were cleared after Run, or set by hand only.</td></tr>
-    <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find Peaks in Selection count as added.</td></tr>
-    <tr><td><code>markers</code></td><td>list of two integers each</td><td>The ranges marked with Mark Selection (Ctrl+M): first and last row within the section, both included, in order and not touching each other. Empty when nothing is marked.</td></tr>
+    <tr><td><code>manual_peak_edits</code></td><td>object</td><td><code>added</code> and <code>removed</code>: rows within the section (0 is the first row of the section) of the peaks added and removed by hand since the last Run. Peaks found by Find peaks in selection count as added.</td></tr>
+    <tr><td><code>markers</code></td><td>list of two integers each</td><td>The ranges marked with Mark selection (Ctrl+M): first and last row within the section, both included, in order and not touching each other. Empty when nothing is marked.</td></tr>
     <tr><td><code>configuration</code></td><td>member name or null</td><td>The <a href="configuration_file.html">configuration</a> of the last Run, with the section's current rate settings and double beat check. <code>null</code> for a section that was never run or was reset.</td></tr>
     <tr><td><code>frame</code></td><td>member name or null</td><td>Processed signal and peaks. <code>null</code> for a section nothing was done to yet.</td></tr>
     <tr><td><code>peaks</code>, <code>rate_result</code></td><td>member name or null</td><td>Result tables of a locked section, else <code>null</code>.</td></tr>
@@ -221,7 +221,7 @@ so that opening it does not depend on that.</p>
     <tr><th>Member</th><th>Rows</th><th>Columns</th></tr>
     <tr><td><code>data/ch00.arrow</code></td><td>One per sample of the recording</td><td><code>index</code> (Int32, row in the recording, from 0), <code>ecg</code> (the raw signal, as read), <code>temperature</code> (the info column; absent when the channel has none), <code>timestamp</code> (Datetime in microseconds without time zone, the clock time of the row; only when the recording has a date-time column, see <code>channels[].time</code>).</td></tr>
     <tr><td><code>sections/ch00_s001.arrow</code></td><td>One per sample of the section, in order</td><td><code>ecg_processed</code> (signal after filtering and standardization), <code>is_peak</code> (Int8: 1 at a peak), <code>is_manual</code> (Int8: 1 at a peak added by hand, -1 where one was removed, else 0). A section with the marks of a double beat check also has <code>is_height_step</code>, <code>is_spacing_irregular</code>, <code>is_rate_elevated</code> (Int8: 1 inside a marked window) and <code>spacing_pattern</code> (Int8: 0, or 2 or 3 inside a window with a pattern of that length). Row <i>i</i> belongs to row <code>bounds[0] + i</code> of the data member.</td></tr>
-    <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak Indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>rise_height</code>, <code>rise_time</code>, <code>global_index</code>, <code>temperature</code>, <code>contains_marker</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
+    <tr><td><code>results/ch00_s001_peaks.arrow</code></td><td>One per peak</td><td>The Peak indices table: <code>section_index</code>, <code>ecg_processed</code>, <code>rise_height</code>, <code>rise_time</code>, <code>global_index</code>, <code>temperature</code>, <code>contains_marker</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
     <tr><td><code>results/ch00_s001_rate.arrow</code></td><td>One per rate window</td><td>The Calculated Rate table: <code>section_index</code>, <code>peaks_in_window</code>, <code>rows_in_window</code>, <code>contains_marker</code>, the statistics of the info column, <code>rate_bpm</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
     <tr><td><code>results/ch00_s001_double_beats.arrow</code></td><td>One per window of the double beat check; only for a section that carries its marks</td><td><code>section_index</code> and <code>index</code> of the window start, <code>window_length_s</code>, <code>peaks_in_window</code>, the measures <code>height_change</code>, <code>spacing_change</code> and <code>spacing_spread</code> as fractions (null for a window with fewer than 6 peaks), and the marks <code>height_step</code>, <code>spacing_pattern</code>, <code>spacing_irregular</code>, <code>rate_elevated</code>. With a clock time, <code>date</code> and <code>time</code> follow <code>section_index</code>.</td></tr>
 </table>

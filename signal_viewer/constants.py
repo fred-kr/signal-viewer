@@ -4,7 +4,7 @@ Names of the columns the data layer adds to every section frame, and the combo b
 `RESERVED_COLUMN_NAMES` are refused as signal or info column because they would collide with those added columns.
 """
 
-COMBO_BOX_NO_SELECTION = "<No Selection>"
+COMBO_BOX_NO_SELECTION = "<No selection>"
 INDEX_COL = "index"
 SECTION_INDEX_COL = "section_index"
 IS_PEAK_COL = "is_peak"

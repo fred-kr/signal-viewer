@@ -1,7 +1,7 @@
 ################################################################################
 ## Form generated from reading UI file 'dialog_metadata.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.12.0
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -151,7 +151,7 @@ class Ui_MetadataDialog:
     # setupUi
 
     def retranslateUi(self, MetadataDialog):
-        MetadataDialog.setWindowTitle(QCoreApplication.translate("MetadataDialog", "File Metadata", None))
+        MetadataDialog.setWindowTitle(QCoreApplication.translate("MetadataDialog", "File metadata", None))
         # if QT_CONFIG(tooltip)
         self.btn_reject.setToolTip(QCoreApplication.translate("MetadataDialog", "Discard the changes", None))
         # endif // QT_CONFIG(tooltip)
@@ -162,11 +162,11 @@ class Ui_MetadataDialog:
         )
         # endif // QT_CONFIG(tooltip)
         self.btn_accept.setText(QCoreApplication.translate("MetadataDialog", "Save", None))
-        self.label_2.setText(QCoreApplication.translate("MetadataDialog", "File Name", None))
+        self.label_2.setText(QCoreApplication.translate("MetadataDialog", "File name", None))
         # if QT_CONFIG(tooltip)
         self.line_edit_file_name.setToolTip(QCoreApplication.translate("MetadataDialog", "Name of the open file", None))
         # endif // QT_CONFIG(tooltip)
-        self.label_4.setText(QCoreApplication.translate("MetadataDialog", "File Type", None))
+        self.label_4.setText(QCoreApplication.translate("MetadataDialog", "File type", None))
         # if QT_CONFIG(tooltip)
         self.line_edit_file_type.setToolTip(
             QCoreApplication.translate("MetadataDialog", "File extension; it selects the reader", None)
@@ -186,7 +186,7 @@ class Ui_MetadataDialog:
             QCoreApplication.translate("MetadataDialog", "Samples per second of the signal (Hz); required", None)
         )
         # endif // QT_CONFIG(tooltip)
-        self.label_3.setText(QCoreApplication.translate("MetadataDialog", "Sampling Rate*", None))
+        self.label_3.setText(QCoreApplication.translate("MetadataDialog", "Sampling rate*", None))
         # if QT_CONFIG(whatsthis)
         self.spin_box_sampling_rate.setWhatsThis(
             QCoreApplication.translate(
@@ -219,7 +219,7 @@ class Ui_MetadataDialog:
             )
         )
         # endif // QT_CONFIG(tooltip)
-        self.label_5.setText(QCoreApplication.translate("MetadataDialog", "Signal Channel*", None))
+        self.label_5.setText(QCoreApplication.translate("MetadataDialog", "Signal channel*", None))
         # if QT_CONFIG(whatsthis)
         self.label_6.setWhatsThis(
             QCoreApplication.translate(
@@ -238,7 +238,7 @@ class Ui_MetadataDialog:
             )
         )
         # endif // QT_CONFIG(tooltip)
-        self.label_6.setText(QCoreApplication.translate("MetadataDialog", "Info Channel", None))
+        self.label_6.setText(QCoreApplication.translate("MetadataDialog", "Info channel", None))
         # if QT_CONFIG(whatsthis)
         self.combo_box_signal_column.setWhatsThis(
             QCoreApplication.translate(
@@ -276,11 +276,11 @@ class Ui_MetadataDialog:
         self.label_8.setText(QCoreApplication.translate("MetadataDialog", "*Field is required", None))
         self.container_tabWidget.setTabText(
             self.container_tabWidget.indexOf(self.tab_required_metadata),
-            QCoreApplication.translate("MetadataDialog", "Required Metadata", None),
+            QCoreApplication.translate("MetadataDialog", "Required metadata", None),
         )
         self.container_tabWidget.setTabText(
             self.container_tabWidget.indexOf(self.tab_additional_metadata),
-            QCoreApplication.translate("MetadataDialog", "Additional Metadata", None),
+            QCoreApplication.translate("MetadataDialog", "Additional metadata", None),
         )
 
     # retranslateUi

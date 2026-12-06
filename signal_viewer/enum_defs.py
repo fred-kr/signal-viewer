@@ -116,7 +116,7 @@ class TimeAxisMode(DocumentedStrEnum):
 class GraphLowerPanel(DocumentedStrEnum):
     """What the lower plot on the Graph page shows. Switched in its right-click menu or in Settings > Plot."""
 
-    Rate = ("rate", "The rate in beats per minute. The default.")
+    Rate = ("rate", "The rate in beats per minute. The default.", "", "Rate (bpm)")
     PeakSpacing = (
         "peak_spacing",
         """
@@ -157,7 +157,7 @@ class TextFileSeparator(DocumentedStrEnum):
 
 class InputFileFormat(DocumentedStrEnum):
     """
-    File extensions the Open File dialog accepts. `DataController` picks the reader by this extension.
+    File extensions the Open file dialog accepts. `DataController` picks the reader by this extension.
 
     Lookup by value ignores case, so `InputFileFormat(".CSV")` is `InputFileFormat.CSV`. Text and Excel files need a
     column per channel; the first row holds the column names. The sampling rate is read from a time column when one

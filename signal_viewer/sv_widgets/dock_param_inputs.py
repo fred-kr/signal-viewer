@@ -1,9 +1,9 @@
 """
-The "Parameter Inputs" dock: a command bar, the configuration dropdown and, below it, the configuration editor.
+The "Parameter inputs" dock: a command bar, the configuration dropdown and, below it, the configuration editor.
 
 `ParameterInputs` owns the widgets compiled from `generated/param_inputs.ui`, the user's configuration library
 (`ConfigStore`) and one `ConfigEditor`, which shows the selected configuration and takes the edits. What the editor
-shows is a working copy: Run, Update Rate, Check Double Beats and Find Peaks in Selection use it as it is, and
+shows is a working copy: Run, Update rate, Double beats and Find peaks in selection use it as it is, and
 nothing reaches the library until Save. `ParameterInputs` is the only object that changes the library: it saves,
 duplicates, deletes, imports and exports, and reloads the dropdown after each change. Button presses become one
 signal per action carrying everything the action needs (`sig_run` a `ProcessingConfig`, `sig_update_rate` its
@@ -56,7 +56,7 @@ def format_issues(issues: tuple[Issue, ...] | list[Issue]) -> str:
 
 class ParameterInputs(QtWidgets.QWidget):
     """
-    The widget inside `InputsDock`: Run, Update Rate, Clear Peaks, Reset Signal and Check Double Beats above the
+    The widget inside `InputsDock`: Run, Update rate, Clear peaks, Reset signal and Double beats above the
     configuration dropdown, and below it the editor (`ConfigEditor`) with the steps and settings of the selected
     configuration.
 
@@ -119,16 +119,16 @@ class ParameterInputs(QtWidgets.QWidget):
         self.action_run.setShortcut(QtGui.QKeySequence("Ctrl+Return"))
         self.action_run.triggered.connect(self.run)
 
-        self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update Rate", self)
+        self.action_update_rate = QtGui.QAction(icon("ArrowSync"), "Update rate", self)
         self.action_update_rate.triggered.connect(self.update_rate)
 
-        self.action_update_double_beats = QtGui.QAction(icon("HeartPulse"), "Double Beats", self)
+        self.action_update_double_beats = QtGui.QAction(icon("HeartPulse"), "Double beats", self)
         self.action_update_double_beats.triggered.connect(self.update_double_beats)
 
-        self.action_clear_peaks = QtGui.QAction(icon("Eraser"), "Clear Peaks", self)
+        self.action_clear_peaks = QtGui.QAction(icon("Eraser"), "Clear peaks", self)
         self.action_clear_peaks.triggered.connect(self.clear_peaks)
 
-        self.action_reset_data = QtGui.QAction(icon("Broom"), "Reset Signal", self)
+        self.action_reset_data = QtGui.QAction(icon("Broom"), "Reset signal", self)
         self.action_reset_data.triggered.connect(self.reset_data)
 
         self.ui.cb_processing.addActions(
@@ -141,7 +141,7 @@ class ParameterInputs(QtWidgets.QWidget):
             ]
         )
 
-        self.action_save_configuration_as = QtGui.QAction(icon("SaveEdit"), "Save As...", self)
+        self.action_save_configuration_as = QtGui.QAction(icon("SaveEdit"), "Save as...", self)
         self.action_save_configuration_as.triggered.connect(lambda: self.save_configuration_as())
 
         self.action_revert_configuration = QtGui.QAction(icon("ArrowReset"), "Revert", self)
@@ -330,12 +330,12 @@ class ParameterInputs(QtWidgets.QWidget):
 
     @QtCore.Slot()
     def reset_data(self) -> None:
-        """Asks for the raw signal back ("Reset Signal")."""
+        """Asks for the raw signal back ("Reset signal")."""
         self.sig_reset_data.emit()
 
     @QtCore.Slot()
     def clear_peaks(self) -> None:
-        """Asks for all peaks to be removed ("Clear Peaks")."""
+        """Asks for all peaks to be removed ("Clear peaks")."""
         self.sig_clear_peaks.emit()
 
     @QtCore.Slot()
@@ -349,16 +349,16 @@ class ParameterInputs(QtWidgets.QWidget):
 
     @QtCore.Slot()
     def update_rate(self) -> None:
-        """ "Update Rate": emits the rate settings the editor shows."""
+        """ "Update rate": emits the rate settings the editor shows."""
         self.sig_update_rate.emit(self.config_to_apply().rate)
 
     @QtCore.Slot()
     def update_double_beats(self) -> None:
-        """ "Check Double Beats": emits the double beat check the editor shows, `None` when it is switched off."""
+        """ "Double beats": emits the double beat check the editor shows, `None` when it is switched off."""
         self.sig_update_double_beats.emit(self.config_to_apply().double_beat_check)
 
     def get_peak_detection_request(self) -> PeakDetectionRequest:
-        """The detection steps the editor shows (used by Find Peaks in Selection)."""
+        """The detection steps the editor shows (used by Find peaks in selection)."""
         return self.config_to_apply().detection
 
     # --- Saving and reverting ----------------------------------------------------------------------------------------
@@ -406,7 +406,7 @@ class ParameterInputs(QtWidgets.QWidget):
         try:
             saved = self.store.save(edited)
         except (ValueError, OSError) as e:
-            self._show_message("Save Configuration", f"The configuration was not saved.\n\n{e}")
+            self._show_message("Save configuration", f"The configuration was not saved.\n\n{e}")
             return None
         # The saved state is the new baseline of the editor. Set before the dropdown is filled again, so that the
         # edits are not taken for a draft of the configuration they started from.
@@ -432,7 +432,7 @@ class ParameterInputs(QtWidgets.QWidget):
         try:
             copy = self.store.duplicate(self.current_config().id)
         except OSError as e:
-            self._show_message("Duplicate Configuration", f"The copy was not saved.\n\n{e}")
+            self._show_message("Duplicate configuration", f"The copy was not saved.\n\n{e}")
             return
         self._reload_configurations(select=copy.id)
 
@@ -443,7 +443,7 @@ class ParameterInputs(QtWidgets.QWidget):
         if config.is_template:
             return
         if not self._confirm(
-            "Delete Configuration",
+            "Delete configuration",
             f"Delete the configuration '{config.name}'?\n\n"
             "Sections that were processed with it keep their signal, peaks and their own record of it.",
         ):
@@ -472,7 +472,7 @@ class ParameterInputs(QtWidgets.QWidget):
             config = result.config
             if config is None or has_errors(result.issues):
                 self._show_report(
-                    "Import Configuration",
+                    "Import configuration",
                     f"'{label}' cannot be used by this version of Signal Viewer and was not imported.",
                     result.issues,
                     ask=False,
@@ -480,7 +480,7 @@ class ParameterInputs(QtWidgets.QWidget):
                 continue
             notable = [issue for issue in result.issues if issue.severity != "info"]
             if notable and not self._show_report(
-                "Import Configuration",
+                "Import configuration",
                 f"'{label}' does not match this version of Signal Viewer exactly and was adjusted as listed below. "
                 "Import the adjusted configuration?",
                 result.issues,
@@ -514,7 +514,7 @@ class ParameterInputs(QtWidgets.QWidget):
         try:
             self.store.export(config.id, path)
         except OSError as e:
-            self._show_message("Export Configuration", f"The configuration was not written.\n\n{e}")
+            self._show_message("Export configuration", f"The configuration was not written.\n\n{e}")
             return None
         logger.info(f"Exported configuration '{config.name}' to {path}")
         return path
@@ -524,20 +524,20 @@ class ParameterInputs(QtWidgets.QWidget):
 
     def _ask_new_name(self, proposal: str) -> str | None:
         name, accepted = QtWidgets.QInputDialog.getText(
-            self, "Save as New Configuration", "Name of the new configuration:", text=proposal
+            self, "Save as new configuration", "Name of the new configuration:", text=proposal
         )
         name = name.strip()
         return name if accepted and name else None
 
     def _ask_import_path(self) -> Path | None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, "Import Configuration", Config.internal.last_input_dir, IMPORT_FILE_FILTER
+            self, "Import configuration", Config.internal.last_input_dir, IMPORT_FILE_FILTER
         )
         return Path(path) if path else None
 
     def _ask_export_path(self, file_name: str) -> Path | None:
         start = str(Path(Config.internal.last_output_dir) / file_name)
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export Configuration", start, EXPORT_FILE_FILTER)
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Export configuration", start, EXPORT_FILE_FILTER)
         return Path(path) if path else None
 
     def _confirm(self, title: str, text: str) -> bool:
@@ -571,12 +571,12 @@ class InputsDock(QtWidgets.QDockWidget):
     """
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__("Parameter Inputs", parent=parent)
+        super().__init__("Parameter inputs", parent=parent)
         self.setObjectName("DockWidgetParameterInputs")
         self.setAllowedAreas(QtCore.Qt.DockWidgetArea.AllDockWidgetAreas)
         self.setWindowIcon(QtGui.QIcon.fromTheme("Options"))
         self.toggleViewAction().setIcon(QtGui.QIcon.fromTheme("Options"))
-        self.toggleViewAction().setToolTip("Show or hide the Parameter Inputs dock")
+        self.toggleViewAction().setToolTip("Show or hide the Parameter inputs dock")
 
         self.ui = ParameterInputs()
         self.setWidget(self.ui)

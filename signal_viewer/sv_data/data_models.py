@@ -25,8 +25,8 @@ from signal_viewer.utils import _clean_column_names, format_file_path, human_rea
 ItemDataRole = QtCore.Qt.ItemDataRole
 type ModelIndex = QtCore.QModelIndex | QtCore.QPersistentModelIndex
 
-# Display names of `FileMetadata.required_fields` entries.
-REQUIRED_FIELD_LABELS = {"sampling_rate": "Sampling rate", "signal_column": "Signal column"}
+# Display names of `FileMetadata.required_fields` entries, lower case for the list after "Missing: ".
+REQUIRED_FIELD_LABELS = {"sampling_rate": "sampling rate", "signal_column": "signal channel"}
 
 
 class DataFrameModel(QtCore.QAbstractTableModel):
@@ -168,7 +168,7 @@ class FileListModel(QtCore.QAbstractListModel):
             return None
 
         if orientation == QtCore.Qt.Orientation.Horizontal:
-            return "Recent Files"
+            return "Recent files"
 
         return str(section + 1)
 

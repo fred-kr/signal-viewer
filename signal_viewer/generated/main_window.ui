@@ -83,7 +83,7 @@
               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Asks first when there is work that is not saved in a project.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
              <property name="text">
-              <string>Close File</string>
+              <string>Close file</string>
              </property>
              <property name="iconSize">
               <size>
@@ -105,7 +105,7 @@
               </sizepolicy>
              </property>
              <property name="text">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt; font-weight:700;&quot;&gt;Data Import&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt; font-weight:700;&quot;&gt;Data import&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
             </widget>
            </item>
@@ -118,7 +118,7 @@
               </sizepolicy>
              </property>
              <property name="title">
-              <string>Required Information </string>
+              <string>Required information </string>
              </property>
              <layout class="QFormLayout" name="formLayout">
               <item row="0" column="0">
@@ -133,7 +133,7 @@
                  <enum>QFrame::Shape::NoFrame</enum>
                 </property>
                 <property name="text">
-                 <string>Sampling Rate</string>
+                 <string>Sampling rate</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
@@ -177,7 +177,7 @@
                  <string>&lt;p&gt;The column (channel) whose values are the signal. Only numeric columns are offered. This channel is loaded first; every other numeric column can be edited later through the channel switcher on the Graph page.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html#channels&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
                 </property>
                 <property name="text">
-                 <string>Signal Channel</string>
+                 <string>Signal channel</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
@@ -210,7 +210,7 @@
                  <string>&lt;p&gt;An optional column recorded alongside the signal, such as temperature or oxygen saturation. The rate table gets its mean, standard deviation, minimum and maximum per rate window, and the result plot shows the rate against it.&lt;/p&gt;&lt;p&gt;Choose &amp;lt;No Selection&amp;gt; when there is none.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html#channels&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
                 </property>
                 <property name="text">
-                 <string>Info Channel</string>
+                 <string>Info channel</string>
                 </property>
                </widget>
               </item>
@@ -233,10 +233,10 @@
               <string>Choose a data file to open</string>
              </property>
              <property name="whatsThis">
-              <string>&lt;p&gt;Opens a file dialog. The chosen file is scanned for its columns (channels) and, where possible, its sampling rate; nothing is loaded yet. Numeric columns appear in the Signal Channel and Info Channel lists.&lt;/p&gt;&lt;p&gt;Supported formats: CSV, TXT, TSV, XLS, XLSX, Feather/Arrow and EDF.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+              <string>&lt;p&gt;Opens a file dialog. The chosen file is scanned for its columns (channels) and, where possible, its sampling rate; nothing is loaded yet. Numeric columns appear in the Signal channel and Info channel lists.&lt;/p&gt;&lt;p&gt;Supported formats: CSV, TXT, TSV, XLS, XLSX, Feather/Arrow and EDF.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
              </property>
              <property name="text">
-              <string>Open File...</string>
+              <string>Open file...</string>
              </property>
              <property name="iconSize">
               <size>
@@ -270,7 +270,7 @@
               <item>
                <widget class="QLabel" name="label_3">
                 <property name="text">
-                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:10pt; font-weight:700;&quot;&gt;Recent Files&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:10pt; font-weight:700;&quot;&gt;Recent files&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
                </widget>
               </item>
@@ -305,10 +305,10 @@
               <string>Load the selected signal channel and open the Graph page</string>
              </property>
              <property name="whatsThis">
-              <string>&lt;p&gt;Reads the Signal Channel (and the Info Channel) from the file and opens the Graph page with the whole recording as the base section. Other channels are read when you first switch to them.&lt;/p&gt;&lt;p&gt;Disabled while a required field is missing; the missing fields are listed below the form.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html#load&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+              <string>&lt;p&gt;Reads the Signal channel (and the Info channel) from the file and opens the Graph page with the whole recording as the base section. Other channels are read when you first switch to them.&lt;/p&gt;&lt;p&gt;Disabled while a required field is missing; the missing fields are listed below the form.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html#load&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
              </property>
              <property name="text">
-              <string>Load Data</string>
+              <string>Load data</string>
              </property>
              <property name="iconSize">
               <size>
@@ -418,7 +418,7 @@
         <item row="0" column="0">
          <widget class="QLabel" name="label_4">
           <property name="text">
-           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt; font-weight:700;&quot;&gt;Section Data and Results&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-size:11pt; font-weight:700;&quot;&gt;Section data and results&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
           </property>
          </widget>
         </item>
@@ -429,7 +429,7 @@
           </property>
           <widget class="QWidget" name="tab_result_mpl_widget">
            <attribute name="title">
-            <string>Plot View</string>
+            <string>Plot view</string>
            </attribute>
            <layout class="QVBoxLayout" name="verticalLayout">
             <item>
@@ -452,7 +452,7 @@
           </widget>
           <widget class="QWidget" name="tab_result_peaks_info">
            <attribute name="title">
-            <string>Peak Indices</string>
+            <string>Peak indices</string>
            </attribute>
            <layout class="QVBoxLayout" name="verticalLayout_2">
             <item>
@@ -475,7 +475,7 @@
           </widget>
           <widget class="QWidget" name="tab_result_rate_info">
            <attribute name="title">
-            <string>Calculated Rate / Summary Statistics</string>
+            <string>Calculated rate / summary statistics</string>
            </attribute>
            <layout class="QVBoxLayout" name="verticalLayout_4">
             <item>
@@ -609,16 +609,16 @@
      <normaloff>:/icon-themes/light/scalable/FolderOpen.svg</normaloff>:/icon-themes/light/scalable/FolderOpen.svg</iconset>
    </property>
    <property name="text">
-    <string>Open File...</string>
+    <string>Open file...</string>
    </property>
    <property name="iconText">
-    <string>Open File...</string>
+    <string>Open file...</string>
    </property>
    <property name="toolTip">
     <string>Select a file to open</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Opens a file dialog. The chosen file is scanned for its columns (channels) and, where possible, its sampling rate; nothing is loaded yet. Numeric columns appear in the Signal Channel and Info Channel lists.&lt;/p&gt;&lt;p&gt;Supported formats: CSV, TXT, TSV, XLS, XLSX, Feather/Arrow and EDF.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Opens a file dialog. The chosen file is scanned for its columns (channels) and, where possible, its sampling rate; nothing is loaded yet. Numeric columns appear in the Signal channel and Info channel lists.&lt;/p&gt;&lt;p&gt;Supported formats: CSV, TXT, TSV, XLS, XLSX, Feather/Arrow and EDF.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/getting_started.html&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+O</string>
@@ -656,7 +656,7 @@
     <bool>false</bool>
    </property>
    <property name="text">
-    <string>File Metadata</string>
+    <string>File metadata</string>
    </property>
    <property name="toolTip">
     <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Open a more detailed view of the current file's metadata.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -677,7 +677,7 @@
      <normaloff>:/icon-themes/light/scalable/DocumentDismiss.svg</normaloff>:/icon-themes/light/scalable/DocumentDismiss.svg</iconset>
    </property>
    <property name="text">
-    <string>Close File</string>
+    <string>Close file</string>
    </property>
    <property name="toolTip">
     <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Close the current file and reset the app state.&lt;/p&gt;&lt;p&gt;Asks first when there is work that is not saved in a project.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -692,13 +692,13 @@
      <normaloff>://icons/CheckmarkCircle.svg</normaloff>://icons/CheckmarkCircle.svg</iconset>
    </property>
    <property name="text">
-    <string>Lock Section</string>
+    <string>Lock section</string>
    </property>
    <property name="toolTip">
     <string>Compute the result of the active section and lock it against edits</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Computes the final peak and rate tables of the active section in the background and locks it so that processing and peaks cannot change any more. Only locked sections appear on the Results page and in the export.&lt;/p&gt;&lt;p&gt;At least three peaks are needed. To edit a locked section again use Unlock Section.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#lock&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Computes the final peak and rate tables of the active section in the background and locks it so that processing and peaks cannot change any more. Only locked sections appear on the Results page and in the export.&lt;/p&gt;&lt;p&gt;At least three peaks are needed. To edit a locked section again use Unlock section.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#lock&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
@@ -713,13 +713,13 @@
      <normaloff>://icons/AddCircle.svg</normaloff>://icons/AddCircle.svg</iconset>
    </property>
    <property name="text">
-    <string>New Section</string>
+    <string>New section</string>
    </property>
    <property name="toolTip">
     <string>Select a range of the base section to turn into a new section</string>
    </property>
    <property name="whatsThis">
-    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm Section in the panel that opens under this button, or Cancel Section (Esc).&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
+    <string>&lt;p&gt;Available while the base section (Section 000) is active. Shows a draggable region on the plot: move its edges to the wanted range, then press Confirm section in the panel that opens under this button, or Cancel section (Esc).&lt;/p&gt;&lt;p&gt;The region starts right after the previous section with the same length.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;help:user_guide/sections.html#create&quot;&gt;Open the user guide&lt;/a&gt;&lt;/p&gt;</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
@@ -731,7 +731,7 @@
      <normaloff>://icons/Checkmark.svg</normaloff>://icons/Checkmark.svg</iconset>
    </property>
    <property name="text">
-    <string>Confirm Section</string>
+    <string>Confirm section</string>
    </property>
    <property name="toolTip">
     <string>Create a new section with the data of the selected region</string>
@@ -749,7 +749,7 @@
      <normaloff>://icons/Dismiss.svg</normaloff>://icons/Dismiss.svg</iconset>
    </property>
    <property name="text">
-    <string>Cancel Section</string>
+    <string>Cancel section</string>
    </property>
    <property name="toolTip">
     <string>Cancel the section creation process (Esc)</string>
@@ -772,7 +772,7 @@
     <bool>false</bool>
    </property>
    <property name="text">
-    <string>Section Overview</string>
+    <string>Section overview</string>
    </property>
    <property name="toolTip">
     <string>Shows the current sections as colored regions in the plot</string>
@@ -786,7 +786,7 @@
   </action>
   <action name="action_remove_peaks_in_selection">
    <property name="text">
-    <string>Remove Peaks in Selection</string>
+    <string>Remove peaks in selection</string>
    </property>
    <property name="toolTip">
     <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+D to remove all peaks inside that area.</string>
@@ -803,7 +803,7 @@
   </action>
   <action name="action_find_peaks_in_selection">
    <property name="text">
-    <string>Find Peaks in Selection</string>
+    <string>Find peaks in selection</string>
    </property>
    <property name="toolTip">
     <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+F to search that area for peaks.</string>
@@ -820,7 +820,7 @@
   </action>
   <action name="action_mark_selection">
    <property name="text">
-    <string>Mark Selection</string>
+    <string>Mark selection</string>
    </property>
    <property name="toolTip">
     <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+M to mark that area. Every exported peak, rate window and section touching a marked sample gets contains_marker = TRUE.</string>
@@ -837,7 +837,7 @@
   </action>
   <action name="action_unmark_selection">
    <property name="text">
-    <string>Remove Markers in Selection</string>
+    <string>Remove markers in selection</string>
    </property>
    <property name="toolTip">
     <string>Select an area of the plot by pressing Ctrl and dragging your mouse while holding left-click. Then, press Ctrl+Shift+M to remove the markers inside that area.</string>
@@ -858,7 +858,7 @@
      <normaloff>://icons/BookQuestionMark.svg</normaloff>://icons/BookQuestionMark.svg</iconset>
    </property>
    <property name="text">
-    <string>User Guide</string>
+    <string>User guide</string>
    </property>
    <property name="toolTip">
     <string>Open the user guide at the page for the current view (F1)</string>
@@ -886,7 +886,7 @@
   </action>
   <action name="action_about_app">
    <property name="text">
-    <string>About App</string>
+    <string>About app</string>
    </property>
    <property name="toolTip">
     <string>Version and links of this application</string>
@@ -901,7 +901,7 @@
      <normaloff>://icons/SubtractCircle.svg</normaloff>://icons/SubtractCircle.svg</iconset>
    </property>
    <property name="text">
-    <string>Remove Section</string>
+    <string>Remove section</string>
    </property>
    <property name="toolTip">
     <string>Delete the active section and its results</string>
@@ -919,7 +919,7 @@
      <normaloff>://icons/LockOpen.svg</normaloff>://icons/LockOpen.svg</iconset>
    </property>
    <property name="text">
-    <string>Unlock Section</string>
+    <string>Unlock section</string>
    </property>
    <property name="toolTip">
     <string>Make the locked active section editable again</string>

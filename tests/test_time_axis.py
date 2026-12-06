@@ -248,7 +248,7 @@ def test_right_click_menu_switches_the_time_axis(sv_app) -> None:
 
 
 def test_a_confirmed_section_is_selected_and_editable(sv_app) -> None:
-    """After New Section > Confirm the new section is active, so it can be edited at once (base section is locked)."""
+    """After New section > Confirm the new section is active, so it can be edited at once (base section is locked)."""
     sv_app.gui.ui.action_create_new_section.setChecked(True)
     sv_app.plot.region_selector.setRegion((1000, 3000))
     sv_app._on_confirm_section()

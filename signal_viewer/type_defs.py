@@ -198,7 +198,7 @@ class ProcessingParametersDict(TypedDict):
 
 
 class SectionSummaryDict(TypedDict):
-    """What the "Show Section Summary" dialog displays (`Section.get_summary()`)."""
+    """What the "Show section summary" dialog displays (`Section.get_summary()`)."""
 
     name: str
     size: int
@@ -329,7 +329,7 @@ class PeakStep:
 @attrs.frozen
 class PeakDetectionRequest:
     """
-    The detection part of a configuration; also what "Find Peaks in Selection" runs on a stretch of the signal.
+    The detection part of a configuration; also what "Find peaks in selection" runs on a stretch of the signal.
 
     `steps` run in order: the first is a detector, every later one a refinement of the peaks found so far
     (`peak_detection.run_peak_steps` checks that).

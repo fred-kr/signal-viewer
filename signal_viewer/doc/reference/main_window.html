@@ -2,20 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Main window, menus and shortcuts - SignalViewer User Guide</title>
+<title>Main window, menus and shortcuts - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Reference &rsaquo; Main window</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Reference &rsaquo; Main window</p>
 
 <h1>Main window, menus and shortcuts</h1>
 
 <p>The main window has three pages in tabs along the top: <a href="page_import.html">Import</a>,
 <a href="page_graph.html">Graph</a> and <a href="page_results.html">Results</a>. The toolbar above them switches
 the channel and the section and holds the <a href="dock_sections.html">section commands</a>. Two dock windows can be
-attached to the sides of the window: <a href="dock_parameters.html">Parameter Inputs</a>, which appears on the Graph
-page, and the <a href="dock_log.html">Status Log</a>, hidden by default. Docks can be
+attached to the sides of the window: <a href="dock_parameters.html">Parameter inputs</a>, which appears on the Graph
+page, and the <a href="dock_log.html">Status log</a>, hidden by default. Docks can be
 dragged to another side, floated or closed; the View menu brings them back. The window remembers its size and the
 dock layout between runs. The title shows the open recording or project, followed by an asterisk while there is
 work that is not saved in a <a href="../user_guide/projects.html">project</a>.</p>
@@ -27,47 +27,47 @@ window and blocks input until the task finishes.</p>
 
 <table border="1" cellspacing="0" cellpadding="5">
     <tr><th>Menu</th><th>Entry</th><th>Effect</th></tr>
-    <tr><td rowspan="11">File</td><td>Open File...</td><td>Ctrl+O. Choose and open a recording or a project. Closes the open file first.</td></tr>
-    <tr><td>Open Project...</td><td>Choose and open a <a href="../user_guide/projects.html#open">project file</a> (.svproj).</td></tr>
-    <tr><td>Save Project</td><td>Ctrl+S. Save the loaded channels, sections, peaks and results as one project file. Asks for a file name the first time.</td></tr>
-    <tr><td>Save Project As...</td><td>Ctrl+Shift+S. Save the project under a new name and continue in the new file.</td></tr>
+    <tr><td rowspan="11">File</td><td>Open file...</td><td>Ctrl+O. Choose and open a recording or a project. Closes the open file first.</td></tr>
+    <tr><td>Open project...</td><td>Choose and open a <a href="../user_guide/projects.html#open">project file</a> (.svproj).</td></tr>
+    <tr><td>Save project</td><td>Ctrl+S. Save the loaded channels, sections, peaks and results as one project file. Asks for a file name the first time.</td></tr>
+    <tr><td>Save project as...</td><td>Ctrl+Shift+S. Save the project under a new name and continue in the new file.</td></tr>
     <tr><td>Export &gt; Results to Excel...</td><td>Write the results of every section of every loaded channel (<a href="../user_guide/results.html#export">Export to Excel</a>).</td></tr>
     <tr><td>Export &gt; Results to CSV...</td><td>Write the result table shown on the Results page.</td></tr>
-    <tr><td>Export &gt; Configuration of Active Section...</td><td>Write the configuration the active section was run with as a <a href="configuration_file.html">configuration file</a>.</td></tr>
-    <tr><td>Export &gt; Session State...</td><td>Write sections, lock state, rate settings, manual peak edits and configurations of every loaded channel as JSON, without data.</td></tr>
-    <tr><td>Export &gt; Raw Data of Active Channel...</td><td>Write the raw signal and info channel of the active channel as <code>.arrow</code> or <code>.csv</code>.</td></tr>
-    <tr><td>Close File</td><td>Discard everything and return to the start state.</td></tr>
-    <tr><td>File Metadata</td><td>Open the <a href="dialog_metadata.html">File Metadata dialog</a>.</td></tr>
-    <tr><td rowspan="2">View</td><td>Status Log</td><td>Show or hide the Status Log dock.</td></tr>
-    <tr><td>Parameter Inputs</td><td>Show or hide the Parameter Inputs dock.</td></tr>
-    <tr><td rowspan="5">Plot</td><td>Remove Peaks in Selection</td><td>Ctrl+D. Remove every peak inside the Ctrl+drag rectangle.</td></tr>
-    <tr><td>Mark Selection</td><td>Ctrl+M. Mark the time span of the rectangle (see <a href="../user_guide/peak_detection.html#markers">Markers</a>).</td></tr>
-    <tr><td>Remove Markers in Selection</td><td>Ctrl+Shift+M. Remove the markers inside the rectangle.</td></tr>
-    <tr><td>Find Peaks in Selection</td><td>Ctrl+F. Run the detection steps shown in the Parameter Inputs dock inside the rectangle and add the peaks found.</td></tr>
-    <tr><td>Section Overview</td><td>Show the sections as coloured regions on the plot of the base section.</td></tr>
+    <tr><td>Export &gt; Configuration of active section...</td><td>Write the configuration the active section was run with as a <a href="configuration_file.html">configuration file</a>.</td></tr>
+    <tr><td>Export &gt; Session state...</td><td>Write sections, lock state, rate settings, manual peak edits and configurations of every loaded channel as JSON, without data.</td></tr>
+    <tr><td>Export &gt; Raw data of active channel...</td><td>Write the raw signal and info channel of the active channel as <code>.arrow</code> or <code>.csv</code>.</td></tr>
+    <tr><td>Close file</td><td>Discard everything and return to the start state.</td></tr>
+    <tr><td>File metadata</td><td>Open the <a href="dialog_metadata.html">File metadata dialog</a>.</td></tr>
+    <tr><td rowspan="2">View</td><td>Status log</td><td>Show or hide the Status log dock.</td></tr>
+    <tr><td>Parameter inputs</td><td>Show or hide the Parameter inputs dock.</td></tr>
+    <tr><td rowspan="5">Plot</td><td>Remove peaks in selection</td><td>Ctrl+D. Remove every peak inside the Ctrl+drag rectangle.</td></tr>
+    <tr><td>Mark selection</td><td>Ctrl+M. Mark the time span of the rectangle (see <a href="../user_guide/peak_detection.html#markers">Markers</a>).</td></tr>
+    <tr><td>Remove markers in selection</td><td>Ctrl+Shift+M. Remove the markers inside the rectangle.</td></tr>
+    <tr><td>Find peaks in selection</td><td>Ctrl+F. Run the detection steps shown in the Parameter inputs dock inside the rectangle and add the peaks found.</td></tr>
+    <tr><td>Section overview</td><td>Show the sections as coloured regions on the plot of the base section.</td></tr>
     <tr><td>Settings</td><td>Preferences</td><td>Ctrl+, . Open the <a href="settings.html">Settings dialog</a>.</td></tr>
-    <tr><td rowspan="5">Help</td><td>About App</td><td>Version of SignalViewer and a link to its source code.</td></tr>
+    <tr><td rowspan="5">Help</td><td>About app</td><td>Version of SignalViewer and a link to its source code.</td></tr>
     <tr><td>About Qt</td><td>Version of the Qt libraries.</td></tr>
-    <tr><td>Status Log</td><td>Show or hide the Status Log dock (same as in View).</td></tr>
+    <tr><td>Status log</td><td>Show or hide the Status log dock (same as in View).</td></tr>
     <tr><td>What's This?</td><td>Shift+F1. Enter What's This mode; the next click explains the control it hits.</td></tr>
-    <tr><td>User Guide</td><td>F1. Open this guide at the page for the current view.</td></tr>
+    <tr><td>User guide</td><td>F1. Open this guide at the page for the current view.</td></tr>
 </table>
 
-<p>Save Project, Save Project As and the Export entries are available once data is loaded. Open File, Open
-Project, Close File and closing the window ask first when there is unsaved work: <b>Save</b>, <b>Discard</b> or
+<p>Save project, Save project as and the Export entries are available once data is loaded. Open file, Open
+Project, Close file and closing the window ask first when there is unsaved work: <b>Save</b>, <b>Discard</b> or
 <b>Cancel</b> (see <a href="../user_guide/projects.html#unsaved">Unsaved changes</a>).</p>
 
 <h2 id="toolbars"><a name="toolbars"></a>Toolbars</h2>
 
 <ul>
-    <li><b>Main toolbar</b>: Open File..., What's This?, User Guide, Preferences, the <b>Channel</b> drop-down that switches the
+    <li><b>Main toolbar</b>: Open file..., What's This?, User guide, Preferences, the <b>Channel</b> drop-down that switches the
         channel being edited (see <a href="../user_guide/sections.html#channels">Channels</a>) and the
         <b>Section</b> drop-down that switches the active section.</li>
-    <li><b>Section toolbar</b>: New Section, Lock Section, Unlock Section, Remove Section and Show Section Summary,
-        plus a panel with Confirm Section and Cancel Section under New Section while a new section is being
+    <li><b>Section toolbar</b>: New section, Lock section, Unlock section, Remove section and Show section summary,
+        plus a panel with Confirm section and Cancel section under New section while a new section is being
         selected. Enabled
         on the Graph page. See <a href="dock_sections.html">Section toolbar</a>.</li>
-    <li>The <a href="dock_parameters.html">Parameter Inputs dock</a> has its own command bar with Run and the other
+    <li>The <a href="dock_parameters.html">Parameter inputs dock</a> has its own command bar with Run and the other
         processing commands.</li>
 </ul>
 
@@ -78,15 +78,15 @@ Project, Close File and closing the window ask first when there is unsaved work:
     <tr><td>F1</td><td>Everywhere</td><td>Open the user guide at the page for the current view.</td></tr>
     <tr><td>Shift+F1</td><td>Everywhere</td><td>What's This mode.</td></tr>
     <tr><td>Ctrl+,</td><td>Everywhere</td><td>Preferences.</td></tr>
-    <tr><td>Ctrl+O</td><td>Everywhere</td><td>Open File.</td></tr>
-    <tr><td>Ctrl+S</td><td>Everywhere, with data loaded</td><td>Save Project.</td></tr>
-    <tr><td>Ctrl+Shift+S</td><td>Everywhere, with data loaded</td><td>Save Project As.</td></tr>
-    <tr><td>Ctrl+Return</td><td>Graph page, unlocked user section</td><td>Run: apply the configuration shown in the Parameter Inputs dock to the active section.</td></tr>
-    <tr><td>Ctrl+F</td><td>Graph page</td><td>Find Peaks in Selection.</td></tr>
-    <tr><td>Ctrl+D</td><td>Graph page</td><td>Remove Peaks in Selection.</td></tr>
-    <tr><td>Ctrl+M</td><td>Graph page</td><td>Mark Selection.</td></tr>
-    <tr><td>Ctrl+Shift+M</td><td>Graph page</td><td>Remove Markers in Selection.</td></tr>
-    <tr><td>Ctrl+R</td><td>Import page</td><td>Close File (the button's shortcut).</td></tr>
+    <tr><td>Ctrl+O</td><td>Everywhere</td><td>Open file.</td></tr>
+    <tr><td>Ctrl+S</td><td>Everywhere, with data loaded</td><td>Save project.</td></tr>
+    <tr><td>Ctrl+Shift+S</td><td>Everywhere, with data loaded</td><td>Save project as.</td></tr>
+    <tr><td>Ctrl+Return</td><td>Graph page, unlocked user section</td><td>Run: apply the configuration shown in the Parameter inputs dock to the active section.</td></tr>
+    <tr><td>Ctrl+F</td><td>Graph page</td><td>Find peaks in selection.</td></tr>
+    <tr><td>Ctrl+D</td><td>Graph page</td><td>Remove peaks in selection.</td></tr>
+    <tr><td>Ctrl+M</td><td>Graph page</td><td>Mark selection.</td></tr>
+    <tr><td>Ctrl+Shift+M</td><td>Graph page</td><td>Remove markers in selection.</td></tr>
+    <tr><td>Ctrl+R</td><td>Import page</td><td>Close file (the button's shortcut).</td></tr>
     <tr><td>Ctrl+left-drag, middle-drag</td><td>Signal plot</td><td>Draw the selection rectangle for Ctrl+F / Ctrl+D / Ctrl+M.</td></tr>
     <tr><td>Alt+Left, Alt+Right</td><td>User guide window</td><td>Back, Forward.</td></tr>
 </table>
@@ -94,13 +94,13 @@ Project, Close File and closing the window ask first when there is unsaved work:
 <h2 id="help"><a name="help"></a>Where help appears</h2>
 
 <ul>
-    <li><b>Tooltips</b> appear when the mouse rests on a control. In the Parameter Inputs dock they state meaning,
+    <li><b>Tooltips</b> appear when the mouse rests on a control. In the Parameter inputs dock they state meaning,
         unit, default and range of an input; the drop-down entries have tooltips too.</li>
     <li><b>What's This</b> (Shift+F1, then click) shows a longer explanation. Most of them end with a link that opens
         the matching page of this guide.</li>
-    <li><b>F1</b> opens this guide at the page for the Import, Graph or Results page, or at the Parameter Inputs
+    <li><b>F1</b> opens this guide at the page for the Import, Graph or Results page, or at the Parameter inputs
         reference when the dock has keyboard focus.</li>
-    <li>Warnings and errors pop up as message boxes and are kept in the <a href="dock_log.html">Status Log</a>.</li>
+    <li>Warnings and errors pop up as message boxes and are kept in the <a href="dock_log.html">Status log</a>.</li>
 </ul>
 
 </body>

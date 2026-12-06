@@ -103,7 +103,7 @@ def _setup_input(widget: QtWidgets.QWidget, spec: ParamSpec) -> None:
     Configures the input of one parameter from its spec and stores the default as the `defaultValue` property.
 
     The property is what `_restore_default` and the help texts (`help_texts.default_and_range`) read, so the value
-    shown in the tooltip is always the one Reset and "Restore Defaults" set.
+    shown in the tooltip is always the one Reset and "Restore defaults" set.
     """
     if isinstance(widget, DecimalSpinBox):
         widget.setRange(cast(float, spec.minimum), cast(float, spec.maximum))
@@ -158,7 +158,7 @@ class ConfigEditor(QtWidgets.QWidget):
     `set_config`, and calls `set_config` again to take the edits back or to make a saved state the new baseline.
 
     Each step list has a Reset button that gives the selected step the defaults of its method
-    (`reset_filter_step`, `reset_peak_step`); the Double beats and Rate tabs each have a Restore Defaults button
+    (`reset_filter_step`, `reset_peak_step`); the Double beats and Rate tabs each have a Restore defaults button
     (`restore_double_beat_defaults`, `restore_rate_defaults`).
 
     A template is shown with a read-only name and description; its other inputs can be changed, and the owner saves
@@ -465,14 +465,14 @@ class ConfigEditor(QtWidgets.QWidget):
     @QtCore.Slot()
     def restore_double_beat_defaults(self) -> None:
         """
-        "Restore Defaults" of the Double beats tab: the window lengths and thresholds. Whether the check is on stays.
+        "Restore defaults" of the Double beats tab: the window lengths and thresholds. Whether the check is on stays.
         """
         for widget in self._double_beat_inputs.values():
             _restore_default(widget)
 
     @QtCore.Slot()
     def restore_rate_defaults(self) -> None:
-        """ "Restore Defaults" of the Rate tab: all four inputs."""
+        """ "Restore defaults" of the Rate tab: all four inputs."""
         for widget in self.rate_widgets:
             _restore_default(widget)
 

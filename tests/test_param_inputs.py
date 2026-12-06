@@ -420,7 +420,7 @@ def test_the_other_commands_use_unsaved_changes_too(inputs: ParameterInputs) -> 
     assert rates == [RateSettings(window_length=30)]
     assert checks == [inputs.editor.get_double_beat_settings()] and checks[0] is not None
     params = inputs.get_peak_detection_request().detector.params
-    assert params is not None and params["mindelay"] == 0.5, "Find Peaks in Selection runs the steps shown"
+    assert params is not None and params["mindelay"] == 0.5, "Find peaks in selection runs the steps shown"
 
 
 def test_a_changed_name_alone_does_not_make_a_modified_run(inputs: ParameterInputs, store: ConfigStore) -> None:
@@ -997,7 +997,7 @@ def test_edited_detection_steps_are_saved_and_run(
     assert threshold is not None
     assert (threshold["method"], threshold["value"]) == (PeakThresholdMethod.PercentOfMedianProminence, 30.0)
     assert ConfigStore(store.directory).user_configs == [saved], "the steps are on disk for the next start"
-    assert inputs.get_peak_detection_request() == saved.detection, "Find Peaks in Selection runs the same steps"
+    assert inputs.get_peak_detection_request() == saved.detection, "Find peaks in selection runs the same steps"
     assert ui.peak_steps.currentRow() == 1, "the selected step stays selected after Save and Run"
 
 
@@ -1378,7 +1378,7 @@ def test_library_actions_have_tooltips(inputs: ParameterInputs) -> None:
     assert menu is not None
     actions = [action for action in menu.actions() if not action.isSeparator()]
     assert [action.text() for action in actions] == [
-        "Save As...",
+        "Save as...",
         "Revert",
         "Duplicate",
         "Delete...",

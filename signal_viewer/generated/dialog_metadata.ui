@@ -17,7 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>File Metadata</string>
+   <string>File metadata</string>
   </property>
   <property name="windowIcon">
    <iconset>
@@ -67,7 +67,7 @@
      </property>
      <widget class="QWidget" name="tab_required_metadata">
       <attribute name="title">
-       <string>Required Metadata</string>
+       <string>Required metadata</string>
       </attribute>
       <layout class="QVBoxLayout" name="verticalLayout">
        <item>
@@ -76,7 +76,7 @@
           <item row="0" column="0">
            <widget class="QLabel" name="label_2">
             <property name="text">
-             <string>File Name</string>
+             <string>File name</string>
             </property>
            </widget>
           </item>
@@ -93,7 +93,7 @@
           <item row="1" column="0">
            <widget class="QLabel" name="label_4">
             <property name="text">
-             <string>File Type</string>
+             <string>File type</string>
             </property>
            </widget>
           </item>
@@ -116,7 +116,7 @@
              <string>Samples per second of the signal (Hz); required</string>
             </property>
             <property name="text">
-             <string>Sampling Rate*</string>
+             <string>Sampling rate*</string>
             </property>
            </widget>
           </item>
@@ -154,7 +154,7 @@
              <string>The column (channel) of the file holding the signal to analyse</string>
             </property>
             <property name="text">
-             <string>Signal Channel*</string>
+             <string>Signal channel*</string>
             </property>
            </widget>
           </item>
@@ -167,7 +167,7 @@
              <string>Optional second column (e.g. temperature) shown with the signal and summarised per rate window</string>
             </property>
             <property name="text">
-             <string>Info Channel</string>
+             <string>Info channel</string>
             </property>
            </widget>
           </item>
@@ -208,7 +208,7 @@
      </widget>
      <widget class="QWidget" name="tab_additional_metadata">
       <attribute name="title">
-       <string>Additional Metadata</string>
+       <string>Additional metadata</string>
       </attribute>
       <layout class="QVBoxLayout" name="verticalLayout_2">
        <item>

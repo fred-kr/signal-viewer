@@ -404,7 +404,7 @@ HELP_TEXTS: dict[str, HelpText] = {
     "peak_threshold_method": HelpText(
         "How a peak is judged too small. Each entry's tooltip describes the method.",
         whats_this="How the step decides that a peak is too small to count. The tooltip of each entry describes the method. "
-        "Inputs the method does not use are disabled. Choosing a method sets Threshold Value to a starting point for that "
+        "Inputs the method does not use are disabled. Choosing a method sets Threshold value to a starting point for that "
         "method, because the number means something else for each of them.",
     ),
     "peak_threshold_value": HelpText(

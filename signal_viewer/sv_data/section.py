@@ -1465,7 +1465,7 @@ class Section:
         self._result_data.rate_data = pl.DataFrame()
 
     def get_summary(self) -> SectionSummaryDict:
-        """What the Section Summary dialog shows."""
+        """What the Section summary dialog shows."""
         return {
             "name": self.section_id.pretty_name(),
             "size": self.data.height,

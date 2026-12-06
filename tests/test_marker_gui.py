@@ -1,6 +1,6 @@
 """
 Wiring tests for the marker actions: the whole application off-screen, a Ctrl+drag rectangle placed on the plot,
-then Plot > Mark Selection (Ctrl+M) and Remove Markers in Selection (Ctrl+Shift+M).
+then Plot > Mark selection (Ctrl+M) and Remove markers in selection (Ctrl+Shift+M).
 
 What a marker does to the data and the export is covered in `test_markers.py`; this module covers the actions, the
 bands on the two plots, that marking counts as unsaved work, and that markers come back from a saved project.

@@ -1,5 +1,5 @@
 """
-The Status Log dock: a read-only text view that receives every loguru record.
+The Status log dock: a read-only text view that receives every loguru record.
 
 `LoggingWindow` registers itself as a loguru sink. Records arrive on whatever thread logged them, so the sink only
 emits `sig_log_message`; the queued connection to `append` moves the text to the GUI thread, and `SVGUI` connects the
@@ -20,7 +20,7 @@ class LoggingWindow(QtWidgets.QTextEdit):
     Read-only log view that is also a loguru sink.
 
     `append_html` is the sink; it may be called from any thread and therefore only emits `sig_log_message` (message,
-    level, record). The queued connection to `append` writes on the GUI thread. A context menu offers "Clear Log".
+    level, record). The queued connection to `append` writes on the GUI thread. A context menu offers "Clear log".
     """
 
     sig_log_message: QtCore.Signal = QtCore.Signal(str, enum.IntEnum, dict)
@@ -38,12 +38,12 @@ class LoggingWindow(QtWidgets.QTextEdit):
         self.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
         self.sig_log_message.connect(self.append)
-        self.action_clear_log = QtGui.QAction("Clear Log", parent=self)
+        self.action_clear_log = QtGui.QAction("Clear log", parent=self)
         self.action_clear_log.triggered.connect(self.clear)
 
     @QtCore.Slot(QtCore.QPoint)
     def show_context_menu(self, pos: QtCore.QPoint) -> None:
-        """Context menu with the Clear Log action."""
+        """Context menu with the Clear log action."""
         menu = QtWidgets.QMenu(parent=self)
         menu.addAction(self.action_clear_log)
         menu.exec(self.mapToGlobal(pos))
@@ -78,7 +78,7 @@ class StatusMessageDock(QtWidgets.QDockWidget):
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("StatusMessageDock")
-        self.setWindowTitle("Status Log")
+        self.setWindowTitle("Status log")
         self.setVisible(False)
         self.toggleViewAction().setIcon(QtGui.QIcon.fromTheme("Status"))
 

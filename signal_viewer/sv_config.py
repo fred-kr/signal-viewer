@@ -35,9 +35,9 @@ app_dir = get_app_dir()
 
 
 def _enum_combo_box[T: DocumentedStrEnum](enum_class: type[T]) -> EnumComboBox[T]:
-    """An `EnumComboBox` for a setting, with the member descriptions as item tooltips."""
+    """An `EnumComboBox` for a setting: the members' sentence-case labels, with their descriptions as tooltips."""
     combo: EnumComboBox[T] = EnumComboBox()
-    combo.set_enum_class(enum_class, doc_data=enum_tooltip)
+    combo.set_enum_class(enum_class, text_data=lambda member: member.label, doc_data=enum_tooltip)
     return combo
 
 
@@ -164,7 +164,7 @@ class InternalConfig:
     )
     last_configuration_id: str = config_field(
         default="template.ppg_elgendi",
-        description="Id of the processing configuration that was selected in the Parameter Inputs dock.",
+        description="Id of the processing configuration that was selected in the Parameter inputs dock.",
     )
 
 

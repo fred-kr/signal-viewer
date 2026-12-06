@@ -525,13 +525,13 @@ def test_the_file_menu_holds_the_project_and_export_actions(app: App) -> None:
     entries = [a.text() for a in gui.ui.menu_file.actions() if not a.isSeparator()]
     exports = [a.text() for a in gui.menu_export.actions() if not a.isSeparator()]
 
-    assert entries[:5] == ["Open File...", "Open Project...", "Save Project", "Save Project As...", "Export"]
+    assert entries[:5] == ["Open file...", "Open project...", "Save project", "Save project as...", "Export"]
     assert exports == [
         "Results to Excel...",
         "Results to CSV...",
-        "Configuration of Active Section...",
-        "Session State...",
-        "Raw Data of Active Channel...",
+        "Configuration of active section...",
+        "Session state...",
+        "Raw data of active channel...",
     ]
     assert gui.action_save_project.shortcut().toString() == "Ctrl+S"
 
@@ -584,7 +584,7 @@ def test_the_dropdown_follows_region_clicks_new_and_removed_sections(app: App, m
 
     sv_app.gui.ui.action_remove_section.trigger()
     assert combo.count() == 2 and combo.currentIndex() == 0
-    assert app.section is base, "Remove Section deleted the active section, not another one"
+    assert app.section is base, "Remove section deleted the active section, not another one"
 
 
 def test_show_section_summary_shows_the_active_section(app: App, monkeypatch: pytest.MonkeyPatch) -> None:

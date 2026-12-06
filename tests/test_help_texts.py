@@ -193,6 +193,30 @@ def test_documented_enum_members_describe_themselves(enum_class: type[Documented
         )
 
 
+@pytest.mark.parametrize(
+    ("member", "label"),
+    [
+        (enum_defs.TimeAxisMode.TimeOfDay, "Time of day"),
+        (enum_defs.TimeAxisMode.SectionElapsed, "Elapsed time since section start"),
+        (enum_defs.GraphLowerPanel.PeakSpacing, "Peak spacing"),
+        (enum_defs.GraphLowerPanel.Rate, "Rate (bpm)"),
+        (enum_defs.StandardizationMethod.ZScoreRobust, "Z score robust"),
+        (enum_defs.FilterMethod.FIR, "FIR"),
+        (enum_defs.AppColorScheme.System, "System"),
+    ],
+)
+def test_enum_labels_are_sentence_case(member: DocumentedStrEnum, label: str) -> None:
+    assert member.label == label
+
+
+def test_settings_combo_boxes_show_the_labels(qapp: QtWidgets.QApplication) -> None:
+    from signal_viewer.sv_config import _enum_combo_box
+
+    combo = _enum_combo_box(enum_defs.TimeAxisMode)
+    assert [combo.itemText(i) for i in range(combo.count())] == [m.label for m in enum_defs.TimeAxisMode]
+    assert "Time of day" in [combo.itemText(i) for i in range(combo.count())]
+
+
 def test_documented_enum_values_still_round_trip() -> None:
     assert enum_defs.FilterMethod("butterworth_zi") is enum_defs.FilterMethod.ButterworthZI
     assert str(enum_defs.PeakDetectionAlgorithm.ECG_Emrich_2023) == "emrich2023"

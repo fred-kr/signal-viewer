@@ -2,20 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Preprocessing the signal - SignalViewer User Guide</title>
+<title>Preprocessing the signal - SignalViewer user guide</title>
 <link rel="stylesheet" href="../stylesheet.css">
 </head>
 <body>
 
-<p class="nav"><a href="../index.html">SignalViewer User Guide</a> &rsaquo; Preprocessing the signal</p>
+<p class="nav"><a href="../index.html">SignalViewer user guide</a> &rsaquo; Preprocessing the signal</p>
 
 <h1>Preprocessing the signal</h1>
 
 <p>Preprocessing removes drift, noise and mains interference before peaks are detected. It is the first part of a
 <a href="configurations.html">configuration</a>: a list of filter steps followed by an optional standardization.
-<b>Run</b> in the Parameter Inputs dock (right side of the Graph page) applies the configuration the dock shows to
+<b>Run</b> in the Parameter inputs dock (right side of the Graph page) applies the configuration the dock shows to
 the active section: it processes the signal and then detects the peaks. The raw signal is never changed. Processing
-writes a processed copy, and <b>Reset Signal</b> brings the raw signal back at any time.</p>
+writes a processed copy, and <b>Reset signal</b> brings the raw signal back at any time.</p>
 
 <h2 id="templates"><a name="templates"></a>Start with a template</h2>
 
@@ -35,7 +35,7 @@ steps are in <a href="configurations.html#create">Make your own configuration fr
 page describes the filter step list at the top of the Steps tab and the <b>Preprocessing parameters</b> group
 below it. Every
 input has a tooltip with its meaning, unit, default and range; the complete list is in the
-<a href="../reference/dock_parameters.html#preprocessing">Parameter Inputs reference</a>.</p>
+<a href="../reference/dock_parameters.html#preprocessing">Parameter inputs reference</a>.</p>
 
 <h2 id="steps"><a name="steps"></a>Filter steps are applied from top to bottom</h2>
 
@@ -50,7 +50,7 @@ the list change it:</p>
 <ul>
     <li><b>Add</b> inserts a Butterworth step with default values below the selected step.</li>
     <li><b>Remove</b> deletes the selected step.</li>
-    <li><b>Move Up</b> and <b>Move Down</b> change the order.</li>
+    <li><b>Move up</b> and <b>Move down</b> change the order.</li>
     <li><b>Reset</b> gives the selected step the default values of its method.</li>
 </ul>
 
@@ -74,8 +74,8 @@ settings. Each method uses a different subset of the parameters; only the inputs
     <tr><td>Butterworth</td><td>Lower cutoff, Upper cutoff, Order</td><td>Zero-phase (forward and backward). The usual choice for a band-pass.</td></tr>
     <tr><td>ButterworthLegacy</td><td>Lower cutoff, Upper cutoff, Order</td><td>Same filter in transfer-function form; less stable at high orders. For reproducing old results.</td></tr>
     <tr><td>ButterworthZI</td><td>Lower cutoff, Upper cutoff, Order</td><td>One direction with matched initial conditions: a phase delay, but no edge artefacts.</td></tr>
-    <tr><td>SavGol</td><td>Order, Window Size</td><td>Savitzky-Golay smoothing; Order is the polynomial degree.</td></tr>
-    <tr><td>FIR</td><td>Lower cutoff, Upper cutoff, Window Size</td><td>Zero-phase FIR band-pass; Window Size is the number of taps. The minimum window size stands for the neurokit2 default.</td></tr>
+    <tr><td>SavGol</td><td>Order, Window size</td><td>Savitzky-Golay smoothing; Order is the polynomial degree.</td></tr>
+    <tr><td>FIR</td><td>Lower cutoff, Upper cutoff, Window size</td><td>Zero-phase FIR band-pass; Window size is the number of taps. The minimum window size stands for the neurokit2 default.</td></tr>
     <tr><td>Bessel</td><td>Lower cutoff, Upper cutoff, Order</td><td>Preserves peak shapes better than Butterworth at the same order.</td></tr>
     <tr><td>Powerline</td><td>Powerline</td><td>Removes mains interference at 50 Hz (Europe) or 60 Hz (North America).</td></tr>
 </table>
@@ -92,8 +92,8 @@ configuration, and the section is back at its raw signal.</p>
 filtered signal so that amplitude thresholds of the detection methods behave the same across recordings. It runs
 after the last filter step. The standardization inputs are hidden and shown together with the filter inputs.</p>
 <ul>
-    <li><b>ZScore</b> subtracts the mean and divides by the standard deviation. With <b>Rolling Window</b> both are
-        computed inside a moving window of <b>Window Size</b> samples, which also removes slow drift; the window
+    <li><b>ZScore</b> subtracts the mean and divides by the standard deviation. With <b>Rolling window</b> both are
+        computed inside a moving window of <b>Window size</b> samples, which also removes slow drift; the window
         should span several beats.</li>
     <li><b>ZScoreRobust</b> subtracts the median and divides by the median absolute deviation, so artefacts influence
         the scaling far less. It cannot be combined with a rolling window.</li>
@@ -104,11 +104,11 @@ after the last filter step. The standardization inputs are hidden and shown toge
 <p><b>Run</b> (Ctrl+Return) processes the signal and then detects the peaks. It always starts
 from the raw signal: earlier processing of the section and all its peaks are discarded first, then the filter
 steps and the standardization are applied in order. The detection follows on the processed signal, and the section
-takes over the rate settings of the configuration. <i>Show Section Summary</i> in the toolbar names the
+takes over the rate settings of the configuration. <i>Show section summary</i> in the toolbar names the
 configuration a section was run with and lists its steps.</p>
 
 <p><b>Reset</b> below the step list puts the inputs of the selected filter step back to the default values of its
-method, without touching the signal, the other steps or the standardization. <b>Reset Signal</b> in the command bar
+method, without touching the signal, the other steps or the standardization. <b>Reset signal</b> in the command bar
 of the dock restores the raw signal of the section and removes its peaks and its record of the configuration.</p>
 
 <p class="note">Processing is not possible on the base section or on a locked section. Detected peaks and manual

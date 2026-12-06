@@ -114,7 +114,7 @@ class HelpWindow(QtWidgets.QMainWindow):
     def __init__(self, doc_dir: Path = DOCDIR, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("HelpWindow")
-        self.setWindowTitle("SignalViewer User Guide")
+        self.setWindowTitle("SignalViewer user guide")
         self.setWindowIcon(QtGui.QIcon.fromTheme("BookQuestionMark"))
         self._doc_dir = doc_dir
         self._items_by_page: dict[str, QtWidgets.QTreeWidgetItem] = {}

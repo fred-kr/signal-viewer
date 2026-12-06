@@ -56,7 +56,7 @@ from signal_viewer.type_defs import (
 )
 from signal_viewer.utils import app_version, safe_multi_disconnect
 
-PROJECT_FILE_FILTER = f"Signal Viewer projects (*{PROJECT_SUFFIX})"
+PROJECT_FILE_FILTER = f"SignalViewer projects (*{PROJECT_SUFFIX})"
 
 
 @contextlib.contextmanager
@@ -244,13 +244,13 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def clear_peaks(self) -> None:
-        """Removes every peak of the active section ("Clear Peaks")."""
+        """Removes every peak of the active section ("Clear peaks")."""
         self.data.clear_peaks()
 
     @QtCore.Slot()
     def _on_find_peaks_in_selection(self) -> None:
         """
-        "Find Peaks in Selection" (Ctrl+F): runs the detection steps of the configuration selected in the dock inside
+        "Find peaks in selection" (Ctrl+F): runs the detection steps of the configuration selected in the dock inside
         the Ctrl+drag rectangle and adds the peaks found to the existing ones. Counts as a manual edit.
         """
         rect = self.plot.get_selection_area()
@@ -267,7 +267,7 @@ class SVApp(QtCore.QObject):
 
     def _set_markers_in_selection(self, marked: bool) -> None:
         """
-        "Mark Selection" (Ctrl+M) / "Remove Markers in Selection" (Ctrl+Shift+M): marks or unmarks every sample
+        "Mark selection" (Ctrl+M) / "Remove markers in selection" (Ctrl+Shift+M): marks or unmarks every sample
         between the left and right edge of the Ctrl+drag rectangle. Markers annotate the recording and leave the
         peaks alone, so this is not a manual peak edit.
         """
@@ -279,7 +279,7 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot(str, object)
     def _on_sig_scatter_data_changed(self, action: UpdatePeaksAction, indices: npt.NDArray[np.intp]) -> None:
-        """A click on the plot or "Remove Peaks in Selection" asks to add or remove peaks by hand."""
+        """A click on the plot or "Remove peaks in selection" asks to add or remove peaks by hand."""
         if not self._confirm_manual_edit(self.data.active_section):
             return
         self.data.update_peaks(action, indices)
@@ -342,13 +342,13 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot(object)
     def update_rate(self, rate: RateSettings) -> None:
-        """Forwards "Update Rate": the active section's rate is recomputed with `rate`; signal and peaks stay."""
+        """Forwards "Update rate": the active section's rate is recomputed with `rate`; signal and peaks stay."""
         self.data.update_rate(rate)
 
     @QtCore.Slot(object)
     def update_double_beats(self, settings: DoubleBeatSettings | None) -> None:
         """
-        Forwards "Check Double Beats": the active section's peaks are rated with `settings`, or its marks removed
+        Forwards "Double beats": the active section's peaks are rated with `settings`, or its marks removed
         for `None`; signal and peaks stay.
         """
         if self.data.has_data:
@@ -363,7 +363,7 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def reset_signal_data(self) -> None:
-        """Forwards "Reset Signal": the raw signal comes back, peaks are dropped."""
+        """Forwards "Reset signal": the raw signal comes back, peaks are dropped."""
         self.data.reset_signal()
 
     @QtCore.Slot(object)
@@ -453,7 +453,7 @@ class SVApp(QtCore.QObject):
     @QtCore.Slot(bool)
     def _on_create_new_section(self, checked: bool) -> None:
         """
-        "New Section" toggled on: shows the region selector on the plot, placed right after the previous section with
+        "New section" toggled on: shows the region selector on the plot, placed right after the previous section with
         the same length, together with the Confirm / Cancel buttons. Toggled off: hides both.
         """
         self.gui.show_section_confirm_cancel(checked)
@@ -520,7 +520,7 @@ class SVApp(QtCore.QObject):
     @QtCore.Slot(object)
     def _on_active_section_changed(self, section: Section) -> None:
         """
-        A section became active: enables the base-section-only actions (New Section, Section Overview), updates the
+        A section became active: enables the base-section-only actions (New section, Section overview), updates the
         labels and redraws every view from the section.
         """
         is_base_section = section is self.data.get_base_section()
@@ -554,19 +554,19 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_remove_active_section(self) -> None:
-        """ "Remove Section": deletes the active section."""
+        """ "Remove section": deletes the active section."""
         if self.data.has_data:
             self.delete_section(self.data.sections.index_of(self.data.active_section))
 
     @QtCore.Slot()
     def _on_show_active_section_summary(self) -> None:
-        """ "Show Section Summary": opens the summary of the active section."""
+        """ "Show section summary": opens the summary of the active section."""
         if self.data.has_data:
             self.show_section_summary(self.data.sections.index_of(self.data.active_section))
 
     @QtCore.Slot(dict)
     def update_metadata(self, metadata_dict: MetadataDict) -> None:
-        """Applies the values the File Metadata dialog reported (sampling rate, signal and info column)."""
+        """Applies the values the File metadata dialog reported (sampling rate, signal and info column)."""
         sampling_rate = metadata_dict.get("sampling_rate", None)
         info_col = metadata_dict.get("info_column", None)
         signal_col = metadata_dict.get("signal_column", None)
@@ -648,7 +648,7 @@ class SVApp(QtCore.QObject):
     @QtCore.Slot(set)
     def show_metadata_dialog(self, required_fields: set[str] | None = None) -> None:
         """
-        Opens the File Metadata dialog. Also the handler of `sig_user_input_required`, which fires when a freshly opened
+        Opens the File metadata dialog. Also the handler of `sig_user_input_required`, which fires when a freshly opened
         file lacks a sampling rate or a usable signal column.
         """
         # The dialog's widgets are kept current by `_bind_metadata`; nothing to fill here.
@@ -675,13 +675,13 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_open_file(self) -> None:
-        """ "Open File...": asks for a recording or a project, closes the open file and opens the chosen one."""
+        """ "Open file...": asks for a recording or a project, closes the open file and opens the chosen one."""
         if not self.confirm_discard_changes():
             return
         recordings = " ".join(f"*{fmt}" for fmt in InputFileFormat)
         path = self._ask_open_path(
-            "Open File",
-            f"Supported Files ({recordings} *{PROJECT_SUFFIX});;Recordings ({recordings});;{PROJECT_FILE_FILTER}",
+            "Open file",
+            f"Supported files ({recordings} *{PROJECT_SUFFIX});;Recordings ({recordings});;{PROJECT_FILE_FILTER}",
         )
         if path is None:
             logger.info("File selection cancelled by user.")
@@ -690,10 +690,10 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_open_project(self) -> None:
-        """ "Open Project...": asks for a project file and opens it in place of what is loaded."""
+        """ "Open project...": asks for a project file and opens it in place of what is loaded."""
         if not self.confirm_discard_changes():
             return
-        path = self._ask_open_path("Open Project", PROJECT_FILE_FILTER)
+        path = self._ask_open_path("Open project", PROJECT_FILE_FILTER)
         if path is not None:
             self.open_project(path)
 
@@ -712,7 +712,7 @@ class SVApp(QtCore.QObject):
     def _on_file_opened(self, file_path: str) -> None:
         """
         Opens `file_path`: reads its metadata (not its data), fills the Import page, binds the table models and adds the
-        file to the recent-files list. Loading happens when the user presses "Load Data" (`read_data`).
+        file to the recent-files list. Loading happens when the user presses "Load data" (`read_data`).
         """
         fname = Path(file_path).name
         self.gui.ui.line_edit_active_file.setText(fname)
@@ -745,7 +745,7 @@ class SVApp(QtCore.QObject):
     @QtCore.Slot()
     def read_data(self) -> None:
         """
-        "Load Data": reads the selected channel, sets the local-extrema radius defaults to half the sampling rate and
+        "Load data": reads the selected channel, sets the local-extrema radius defaults to half the sampling rate and
         switches to the Graph page.
 
         Loading again reads the recording anew and discards every section, so it asks about unsaved work first. It is
@@ -786,7 +786,7 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _on_close_file(self) -> None:
-        """ "Close File": asks about unsaved work, then closes."""
+        """ "Close file": asks about unsaved work, then closes."""
         if self.confirm_discard_changes():
             self.close_file()
 
@@ -859,7 +859,7 @@ class SVApp(QtCore.QObject):
 
     def confirm_discard_changes(self) -> bool:
         """
-        The question in front of everything that discards the loaded state: Close File, opening another file or
+        The question in front of everything that discards the loaded state: Close file, opening another file or
         project, loading the data again, closing the window. Returns whether to go on.
 
         Nothing is asked while there is no unsaved work. Otherwise the user saves (going on only when the save
@@ -885,7 +885,7 @@ class SVApp(QtCore.QObject):
             result = read_project(path)
         contents = result.contents
         if contents is None:
-            self.gui.show_issue_report("Open Project", f"'{path.name}' cannot be opened.", result.issues)
+            self.gui.show_issue_report("Open project", f"'{path.name}' cannot be opened.", result.issues)
             return False
 
         self.close_file()
@@ -913,7 +913,7 @@ class SVApp(QtCore.QObject):
         if result.issues:
             reduced = any(issue.severity == "warning" for issue in result.issues)
             self.gui.show_issue_report(
-                "Open Project",
+                "Open project",
                 f"'{path.name}' was opened"
                 + (", but not everything in it could be restored." if reduced else ". Notes on the file:"),
                 result.issues,
@@ -952,14 +952,14 @@ class SVApp(QtCore.QObject):
         return True
 
     def save_project_as(self) -> bool:
-        """ "Save Project As...": asks for a file name and saves there. Returns whether the project was written."""
+        """ "Save project as...": asks for a file name and saves there. Returns whether the project was written."""
         if not self.data.has_data:
             return False
         if self._project_path is not None:
             default = self._project_path.name
         else:
             default = f"{Path(self.data.metadata.file_name).stem}{PROJECT_SUFFIX}"
-        path = self._ask_save_path("Save Project", default, PROJECT_FILE_FILTER)
+        path = self._ask_save_path("Save project", default, PROJECT_FILE_FILTER)
         if path is None:
             return False
         if path.suffix.lower() != PROJECT_SUFFIX:
@@ -1019,12 +1019,12 @@ class SVApp(QtCore.QObject):
 
     @QtCore.Slot()
     def _lock_section(self) -> None:
-        """ "Lock Section": computes the result of the active section in the background and locks it."""
+        """ "Lock section": computes the result of the active section in the background and locks it."""
         self.data.lock_active()
 
     @QtCore.Slot()
     def _unlock_section(self) -> None:
-        """ "Unlock Section": makes the active section editable again."""
+        """ "Unlock section": makes the active section editable again."""
         self.data.unlock_active()
 
     # --- Export ------------------------------------------------------------------------------------------------------
@@ -1187,7 +1187,7 @@ class SVApp(QtCore.QObject):
             return None
         name = config.name if config is not None else str((stored or {}).get("name") or "configuration")
         if path is None:
-            path = self._ask_save_path("Export Configuration", f"{slugify(name)}.json", "Configuration (*.json)")
+            path = self._ask_save_path("Export configuration", f"{slugify(name)}.json", "Configuration (*.json)")
             if path is None:
                 return None
         path = Path(path)
@@ -1212,7 +1212,7 @@ class SVApp(QtCore.QObject):
             return None
         if path is None:
             stem = Path(self._document or self.data.metadata.file_name).stem
-            path = self._ask_save_path("Export Session State", f"{stem}_session.json", "Session state (*.json)")
+            path = self._ask_save_path("Export session state", f"{stem}_session.json", "Session state (*.json)")
             if path is None:
                 return None
         path = Path(path)
@@ -1233,7 +1233,7 @@ class SVApp(QtCore.QObject):
         frame = self.data.base_df
         if path is None:
             stem = f"{Path(self.data.metadata.file_name).stem}_{self.data.get_base_section().signal_name}"
-            path = self._ask_save_path("Export Raw Data", f"{stem}.arrow", "Arrow IPC (*.arrow);;CSV (*.csv)")
+            path = self._ask_save_path("Export raw data", f"{stem}.arrow", "Arrow IPC (*.arrow);;CSV (*.csv)")
             if path is None:
                 return None
         path = Path(path)

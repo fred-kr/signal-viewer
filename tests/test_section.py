@@ -95,7 +95,7 @@ def test_section_without_info_column() -> None:
 
 def test_unknown_columns_raise() -> None:
     with pytest.raises(ValueError, match="Info column"):
-        Section(make_df(), "sig", FS, info_column="<No Selection>")
+        Section(make_df(), "sig", FS, info_column="<No selection>")
     with pytest.raises(ValueError, match="Signal column"):
         Section(make_df(), "missing", FS)
 

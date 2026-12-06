@@ -635,7 +635,7 @@ class PlotController(QtCore.QObject):
 
     @QtCore.Slot(bool)
     def set_regions_visible(self, visible: bool) -> None:
-        """Shows or hides every section region ("Section Overview"); new regions follow the same state."""
+        """Shows or hides every section region ("Section overview"); new regions follow the same state."""
         for region in self.regions:
             region.setVisible(visible)
         self._show_regions = visible
@@ -817,8 +817,8 @@ class PlotController(QtCore.QObject):
         submenu = QtWidgets.QMenu("Lower plot", menu)
         group = QtGui.QActionGroup(submenu)
         group.setExclusive(True)
-        for panel, text in ((GraphLowerPanel.Rate, "Rate (bpm)"), (GraphLowerPanel.PeakSpacing, "Peak spacing")):
-            action = QtGui.QAction(text, submenu, checkable=True)
+        for panel in GraphLowerPanel:
+            action = QtGui.QAction(panel.label, submenu, checkable=True)
             action.setToolTip(enum_tooltip(panel))
             action.setChecked(panel == self._lower_panel)
             action.triggered.connect(lambda _checked=False, p=panel: self.set_lower_panel(p))
