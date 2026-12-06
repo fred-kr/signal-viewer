@@ -600,44 +600,6 @@ class SectionResult:
     rate_data: pl.DataFrame = attrs.field(factory=pl.DataFrame)
     is_locked: bool = attrs.field(default=False)
 
-    # def has_peak_data(self) -> bool:
-    #     """Whether a peak result frame exists (the section was locked at least once)."""
-    #     return not self.peak_data.is_empty()
-
-    # def has_rate_data(self) -> bool:
-    #     """Whether a rate frame exists."""
-    #     return not self.rate_data.is_empty()
-
-    # def to_dict(self) -> SectionResultDict:
-    #     """Both frames as structured numpy arrays."""
-    #     return SectionResultDict(
-    #         peak_data=self.peak_data.to_numpy(structured=True),
-    #         rate_data=self.rate_data.to_numpy(structured=True),
-    #     )
-
-
-# @attrs.define(frozen=True, repr=True)
-# class DetailedSectionResult:
-#     """
-#     Class containing detailed information about a section. Created when a complete result is requested by the user.
-#     """
-
-#     metadata: SectionMetadata = attrs.field()
-#     section_dataframe: pl.DataFrame = attrs.field()
-#     manual_peak_edits: ManualPeakEdits = attrs.field()
-#     section_result: SectionResult = attrs.field()
-#     rate_per_temperature: pl.DataFrame = attrs.field()
-
-#     def to_dict(self) -> DetailedSectionResultDict:
-#         """Everything as plain dictionaries and structured arrays."""
-#         return DetailedSectionResultDict(
-#             metadata=self.metadata.to_dict(),
-#             section_dataframe=self.section_dataframe.to_numpy(structured=True),
-#             manual_peak_edits=self.manual_peak_edits.to_dict(),
-#             section_result=self.section_result.to_dict(),
-#             rate_per_temperature=self.rate_per_temperature.to_numpy(structured=True),
-#         )
-
 
 class Section:
     """

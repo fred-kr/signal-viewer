@@ -410,7 +410,6 @@ class SVGUI(QtWidgets.QMainWindow):
                 self.ui.action_unlock_section,
                 self.ui.action_remove_section,
                 self.action_show_section_summary,
-                # self.ui.action_show_section_overview,
             ]
         )
         self._sections_available = False

@@ -324,9 +324,6 @@ class DataController(QtCore.QObject):
         self.result_model_rate.set_df(pl.DataFrame())
         self.has_data = False
 
-    # def _all_sections(self) -> list[Section]:
-    #     return [s for channel in self._channels.values() for s in channel.sections.all_sections]
-
     def _model_of(self, section: Section) -> SectionListModel | None:
         """The list model holding `section`, whichever channel it belongs to."""
         for channel in self._channels.values():
@@ -535,7 +532,6 @@ class DataController(QtCore.QObject):
         # matched against the next file's columns.
         Config.internal.last_signal_column = self.metadata.signal_column
         Config.internal.last_info_column = self.metadata.info_column
-        # Config.internal.last_sampling_rate = self.metadata.sampling_rate
 
         self._reset_channels()
         # Reading happens before `has_data` flips, so a failed read leaves the controller empty.

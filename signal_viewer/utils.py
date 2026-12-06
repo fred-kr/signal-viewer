@@ -1,9 +1,9 @@
 """
 Small helpers without a better home.
 
-Qt object lookup (`get_app`, `get_gui`), pen/brush/color factories that accept everything pyqtgraph accepts,
-signal disconnection that tolerates unconnected slots, string formatting for the GUI, the package version, and the
-column-name cleaning adapted from pyjanitor that gives every loaded column a safe, lower-case name.
+Qt object lookup (`get_app`), signal disconnection that tolerates unconnected slots, string formatting for the GUI,
+the package version, and the column-name cleaning adapted from pyjanitor that gives every loaded column a safe,
+lower-case name.
 """
 
 import datetime
@@ -135,7 +135,6 @@ def _clean_column_names(
     case_type: str,
     remove_special: bool,
     strip_accents: bool,
-    # truncate_limit: int,
 ) -> str:
     """
     Function to clean the column names of a polars DataFrame.
@@ -151,7 +150,6 @@ def _clean_column_names(
         obj,
         strip_underscores=strip_underscores,
     )
-    # obj = obj[:truncate_limit]
     return obj
 
 

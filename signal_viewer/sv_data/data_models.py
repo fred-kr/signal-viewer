@@ -214,14 +214,6 @@ class FileListModel(QtCore.QAbstractListModel):
 
         self.sig_files_changed.emit()
 
-    # def set_recent_files(self, recent_files: list[str]) -> None:
-    #     """Replaces the whole list."""
-    #     self.beginResetModel()
-    #     self._recent_files = recent_files
-    #     self.endResetModel()
-
-    #     self.sig_files_changed.emit()
-
     def get_recent_files(self) -> list[str]:
         """The paths, newest first."""
         return self._recent_files

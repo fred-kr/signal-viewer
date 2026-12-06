@@ -142,42 +142,6 @@ type PeakDetectionAlgorithmParameters = (
 """Parameters of whichever detector a `PeakStep` names; `None` for methods without parameters."""
 
 
-# class PeaksAmplitudeThreshold(TypedDict):
-#     """
-#     `PeakRefinementMethod.AmplitudeThreshold`. `value` is in signal units, percent or a MAD factor, depending on
-#     `method`; `reference_window` in seconds (0 = the whole signal) makes the relative methods local;
-#     `fixed_minimum` (0 = off) is a second threshold in signal units (a prominence for `PercentOfMedianProminence`)
-#     that a peak has to pass as well; `prominence_window` in seconds is how far on either side of a peak its
-#     prominence is measured.
-#     """
-
-#     direction: PeakDirection
-#     method: PeakThresholdMethod
-#     value: float
-#     reference_window: float
-#     fixed_minimum: float
-#     prominence_window: float
-
-
-# class PeaksSlopeGate(TypedDict):
-#     """
-#     `PeakRefinementMethod.SlopeGate`. `max_rise_time` and `rise_window` (0 = the whole signal) in seconds;
-#     `rise_value` in signal units or percent, depending on `rise_method`; `rise_fixed` (0 = off) a floor in signal
-#     units under the percentage of `PercentOfTypicalRise`; `min_slope` in signal units per second (0 = off). The
-#     pair rule: `pair_distance` in seconds (0 = off) and `pair_ratio` (0 to 1).
-#     """
-
-#     direction: PeakDirection
-#     max_rise_time: float
-#     rise_method: RiseThresholdMethod
-#     rise_value: float
-#     rise_window: float
-#     rise_fixed: float
-#     min_slope: float
-#     pair_distance: float
-#     pair_ratio: float
-
-
 type PeakStepMethod = PeakDetectionAlgorithm | PeakRefinementMethod
 """The method of a detection step: a detector for the first step, a refinement for every later one."""
 
@@ -262,23 +226,6 @@ class SectionSummaryDict(TypedDict):
     end_index: int
     peak_count: int
     processing_parameters: ProcessingParametersDict
-
-
-# class SectionResultDict(TypedDict):
-#     """`SectionResult.to_dict()`: the peak and rate frames as structured numpy arrays."""
-
-#     peak_data: npt.NDArray[np.void]
-#     rate_data: npt.NDArray[np.void]
-
-
-# class DetailedSectionResultDict(TypedDict):
-#     """`DetailedSectionResult.to_dict()`: metadata, the full section frame, manual edits and the result frames."""
-
-#     metadata: SectionMetadataDict
-#     section_dataframe: npt.NDArray[np.void]
-#     manual_peak_edits: ManualPeakEditsDict
-#     section_result: SectionResultDict
-#     rate_per_temperature: npt.NDArray[np.void]
 
 
 class LogRecordDict(TypedDict):

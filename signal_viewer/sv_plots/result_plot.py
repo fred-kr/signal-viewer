@@ -483,11 +483,6 @@ class ResultPlotController(QtCore.QObject):
         """The matplotlib `Figure` of the widget."""
         return self._widget.getFigure()
 
-    # @property
-    # def scope(self) -> ResultPlotScope:
-    #     """Whether the active section or every locked section is drawn."""
-    #     return self._scope
-
     def set_section(self, section: Section | None) -> None:
         """Set the active section and redraw if the widget is visible."""
         self._section = section
@@ -516,11 +511,6 @@ class ResultPlotController(QtCore.QObject):
         self._lower_panel = panel
         self.invalidate()
 
-    # @property
-    # def fit_model(self) -> ResultFitModel:
-    #     """The model fitted into the rate-vs-info panel."""
-    #     return self._fit_model
-
     @QtCore.Slot(object)
     def set_fit_model(self, model: ResultFitModel | str) -> None:
         """Changes the fitted model and redraws if visible."""
@@ -529,11 +519,6 @@ class ResultPlotController(QtCore.QObject):
             return
         self._fit_model = model
         self.invalidate()
-
-    # @property
-    # def spline_k(self) -> int | None:
-    #     """Knot count of the spline GAM; None lets the fit derive it from the sample size."""
-    #     return self._spline_k
 
     @QtCore.Slot(object)
     def set_spline_k(self, k: int | None) -> None:
