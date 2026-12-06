@@ -408,7 +408,19 @@ def test_view_all_shows_the_whole_signal(sv_app) -> None:
     vb.setXRange(1000, 1200, padding=0.0)
     vb.menu.action_view_all.trigger()
     x0, x1 = vb.viewRange()[0]
-    assert x0 <= 0 and x1 >= N - 1
+    assert x0 == pytest.approx(0) and x1 == pytest.approx(N - 1), "edge to edge, no padding"
+
+
+def test_no_empty_space_beside_the_signal(sv_app) -> None:
+    view_boxes = [pw.getPlotItem().vb for pw in (sv_app.plot.pw_main, sv_app.plot.pw_rate)]
+    for vb in view_boxes:
+        x0, x1 = vb.viewRange()[0]
+        assert x0 == pytest.approx(0) and x1 == pytest.approx(N - 1), "after loading"
+    for vb in view_boxes:
+        vb.setXRange(-500, 1000, padding=0.0)
+        assert vb.viewRange()[0][0] >= 0, "the view stops at the first sample"
+        vb.translateBy(x=10 * N)
+        assert vb.viewRange()[0][1] <= N - 1, "and at the last"
 
 
 def menu_action(plot_widget, text: str) -> QtGui.QAction:

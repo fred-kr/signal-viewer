@@ -528,7 +528,8 @@ class PlotController(QtCore.QObject):
     @QtCore.Slot(object)
     def set_view_limits(self, plt_data_item: pg.PlotDataItem) -> None:
         """
-        Sets the plot view limits to fit the data.
+        Limits the time axis of the plots to the data of `plt_data_item` and shows all of it, edge to edge: no empty
+        space before the first or after the last sample, neither at the start nor when scrolling or zooming out.
 
         Parameters
         ----------
@@ -537,14 +538,16 @@ class PlotController(QtCore.QObject):
         """
         if plt_data_item.xData is None or plt_data_item.xData.size == 0:
             return
-        len_data = plt_data_item.xData.size
-        self.pw_main.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
-        self.pw_rate.plotItem.vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data, maxYRange=1e5, minYRange=0.1)
-        self._track_vb.setLimits(xMin=-0.25 * len_data, xMax=1.25 * len_data)
+        x_first, x_last = float(plt_data_item.xData[0]), float(plt_data_item.xData[-1])
+        if x_last <= x_first:
+            x_last = x_first + 1  # a single sample: a span pyqtgraph can show
+        self.pw_main.plotItem.vb.setLimits(xMin=x_first, xMax=x_last, maxYRange=1e5, minYRange=0.1)
+        self.pw_rate.plotItem.vb.setLimits(xMin=x_first, xMax=x_last, maxYRange=1e5, minYRange=0.1)
+        self._track_vb.setLimits(xMin=x_first, xMax=x_last)
         for plot_widget in (self.pw_main, self.pw_rate):
-            cast(ScrollingViewBox, plot_widget.getPlotItem().vb).full_x_range = (0, len_data)
-        self.pw_main.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
-        self.pw_rate.plotItem.vb.setRange(xRange=(0, len_data), disableAutoRange=False)
+            vb = cast(ScrollingViewBox, plot_widget.getPlotItem().vb)
+            vb.full_x_range = (x_first, x_last)
+            vb.setXRange(x_first, x_last, padding=0.0)  # also ends x auto-range, which would refit to the drawn samples
 
     def reset(self) -> None:
         """Resets all plot items, regions, and data items to initial state."""

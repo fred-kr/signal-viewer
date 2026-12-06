@@ -137,6 +137,12 @@ class ScrollingViewBox(ViewBox):
             return
         self.setXRange(*self.full_x_range)
 
+    def suggestPadding(self, axis: int) -> float:
+        """No padding along the time axis, so the signal reaches both edges of the plot. The y-axis keeps pyqtgraph's."""
+        if axis == ViewBox.XAxis:
+            return 0.0
+        return super().suggestPadding(axis)
+
     def _applyMenuEnabled(self) -> None:
         if self.menuEnabled():
             if not isinstance(self.menu, PlotContextMenu):
