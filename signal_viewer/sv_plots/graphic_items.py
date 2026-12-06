@@ -52,9 +52,33 @@ def _get_button_type(ev: mouseEvents.MouseDragEvent) -> MouseButtons:
         return MouseButtons.Unknown
 
 
-class EditingViewBox(ViewBox):
+class ScrollingViewBox(ViewBox):
     """
-    `pyqtgraph.ViewBox.ViewBox` that makes selection of data easier.
+    `pyqtgraph.ViewBox.ViewBox` whose mouse wheel scrolls along the time axis instead of zooming it.
+
+    Wheel: scroll by `scroll_fraction` of the visible time span per notch. Ctrl+wheel: zoom the time axis around the
+    cursor (pyqtgraph's own wheel). The view limits set with `setLimits` stop the scrolling at the ends of the data.
+    """
+
+    scroll_fraction = 0.1
+
+    def wheelEvent(self, ev: QtWidgets.QGraphicsSceneWheelEvent, axis: int | None = None) -> None:
+        zoom = bool(ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier)
+        x_enabled = cast("list[bool]", self.state["mouseEnabled"])[0]
+        if zoom or axis == 1 or not x_enabled:
+            super().wheelEvent(ev, axis)
+            return
+        (x_min, x_max), _ = self.viewRange()
+        notches = ev.delta() / 120  # 120 per notch of a standard wheel; trackpads send fractions of it
+        self._resetTarget()
+        self.translateBy(x=-notches * self.scroll_fraction * (x_max - x_min))
+        ev.accept()
+        self.sigRangeChangedManually.emit(self.state["mouseEnabled"])
+
+
+class EditingViewBox(ScrollingViewBox):
+    """
+    `ScrollingViewBox` that makes selection of data easier.
     """
 
     def __init__(self, *args: Any, **kargs: Any) -> None:
@@ -178,22 +202,6 @@ class EditingViewBox(ViewBox):
         self.selection_box.show()
 
 
-# class TimeAxisItem(AxisItem):
-#     """
-#     Custom `pyqtgraph.AxisItem` subclass for displaying millisecond timestamps in a human readable format.
-#     """
-
-#     def tickStrings(self, values: list[float], scale: float, spacing: float) -> list[str]:
-#         strings: list[str] = []
-#         for v in values:
-#             vs = v * scale
-#             minutes, seconds = divmod(int(vs), 60)
-#             hours, minutes = divmod(minutes, 60)
-#             vstr = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-#             strings.append(vstr)
-#         return strings
-
-
 def _format_hms_timedelta(seconds: float, show_seconds: bool = False, show_accuracy_warnings: bool = False) -> str:
     seconds_whole = int(seconds)
     milliseconds = int((seconds - seconds_whole) * 1000)
@@ -292,7 +300,7 @@ class OriginalTimeAxisItem(DateAxisItem):
         return [_format_hms_timedelta(value * scale, show_seconds=show_seconds) for value in values]
 
 
-_EPOCH = dt.datetime(1970, 1, 1)  # noqa: DTZ001  (the clock time of a recording carries no time zone)
+_EPOCH = dt.datetime(1970, 1, 1)
 _MINUTE, _HOUR = 60, 3600
 
 # Tick spacings in seconds, finest first. The axis takes the finest one whose labels still fit next to each other.

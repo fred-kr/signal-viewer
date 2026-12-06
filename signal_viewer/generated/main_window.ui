@@ -588,7 +588,6 @@
     <addaction name="action_find_peaks_in_selection"/>
     <addaction name="action_mark_selection"/>
     <addaction name="action_unmark_selection"/>
-    <addaction name="action_toggle_auto_scaling"/>
    </widget>
    <widget class="QMenu" name="menu_help">
     <property name="title">

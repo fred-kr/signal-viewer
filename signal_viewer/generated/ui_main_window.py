@@ -33,7 +33,6 @@ class Ui_MainWindow(object):
         if not MainWindow.objectName():
             MainWindow.setObjectName(u"MainWindow")
         MainWindow.resize(1656, 929)
-        MainWindow.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonFollowStyle)
         MainWindow.setDockNestingEnabled(True)
         MainWindow.setDockOptions(QMainWindow.DockOption.AllowNestedDocks|QMainWindow.DockOption.AllowTabbedDocks|QMainWindow.DockOption.AnimatedDocks|QMainWindow.DockOption.VerticalTabs)
         self.action_open_file = QAction(MainWindow)
@@ -511,7 +510,6 @@ class Ui_MainWindow(object):
         self.menu_plot.addAction(self.action_find_peaks_in_selection)
         self.menu_plot.addAction(self.action_mark_selection)
         self.menu_plot.addAction(self.action_unmark_selection)
-        self.menu_plot.addAction(self.action_toggle_auto_scaling)
         self.menu_help.addSeparator()
         self.menu_help.addAction(self.action_about_app)
         self.menu_help.addAction(self.action_about_qt)

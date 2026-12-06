@@ -27,6 +27,7 @@ from signal_viewer.sv_plots.graphic_items import (
     ClickableRegionItem,
     EditingViewBox,
     RangeStripItem,
+    ScrollingViewBox,
     TimeDeltaAxisItem,
 )
 from signal_viewer.sv_plots.result_plot import spacing_axis_top
@@ -92,7 +93,9 @@ class PlotController(QtCore.QObject):
         self._time_menus: list[QtWidgets.QMenu] = []
         self._lower_panel = GraphLowerPanel(Config.plot.graph_lower_panel)
         self._lower_panel_actions: dict[GraphLowerPanel, QtGui.QAction] = {}
-        self._lower_panel_section: Section | None = None  # what the lower plot shows; redrawn when the panel is switched
+        self._lower_panel_section: Section | None = (
+            None  # what the lower plot shows; redrawn when the panel is switched
+        )
 
         self._setup_plot_widgets()
         self._setup_plot_items()
@@ -105,7 +108,7 @@ class PlotController(QtCore.QObject):
         widget_layout.setContentsMargins(0, 0, 0, 0)
         widget_layout.setSpacing(2)
         main_plot_widget = pg.PlotWidget(viewBox=EditingViewBox(name="main_plot"))
-        rate_plot_widget = pg.PlotWidget(viewBox=ViewBox(name="rate_plot"))
+        rate_plot_widget = pg.PlotWidget(viewBox=ScrollingViewBox(name="rate_plot"))
 
         widget_layout.addWidget(main_plot_widget)
         widget_layout.addWidget(rate_plot_widget)
@@ -123,14 +126,17 @@ class PlotController(QtCore.QObject):
             plt_item.setDownsampling(auto=True)
             plt_item.setClipToView(True)
             plt_item.addLegend(colCount=3)
-            plt_item.addLegend().anchor(itemPos=(0, 1), parentPos=(0, 1), offset=(5, -5))
+            cast(pg.LegendItem, plt_item.addLegend()).anchor(itemPos=(0, 0), parentPos=(0, 0), offset=(5, 5))
             plt_item.setMouseEnabled(x=True, y=False)
 
-        p_main.vb.enableAutoRange(EditingViewBox.YAxis, enable=True)
-        p_main.vb.setAutoPan(y=True)
+        if p_main.vb:
+            p_main.vb.enableAutoRange(EditingViewBox.YAxis, enable=True)
+            # p_main.vb.setAutoPan(y=True)
+            p_main.vb.setAutoVisible(x=False, y=True)
 
-        p_rate.vb.enableAutoRange(ViewBox.YAxis, enable=True)
-        p_rate.vb.setAutoVisible(y=False)
+        if p_rate.vb:
+            p_rate.vb.enableAutoRange(ViewBox.YAxis, enable=True)
+            p_rate.vb.setAutoVisible(y=False)
 
         for plot_widget in (self.pw_main, self.pw_rate):
             self._add_time_axis_menu(plot_widget)
@@ -594,7 +600,9 @@ class PlotController(QtCore.QObject):
         """
         start, seconds_per_sample = None, 1 / max(section.sampling_rate, 1)
         elapsed_offset = section.global_bounds[0] * seconds_per_sample
-        reference = clock_reference(section.data.get_column(TIMESTAMP_COL)) if TIMESTAMP_COL in section.data.columns else None
+        reference = (
+            clock_reference(section.data.get_column(TIMESTAMP_COL)) if TIMESTAMP_COL in section.data.columns else None
+        )
         if reference is not None:
             start, seconds_per_sample = reference
             file_start = self._file_start_time()
@@ -644,7 +652,7 @@ class PlotController(QtCore.QObject):
         group = QtGui.QActionGroup(submenu)
         group.setExclusive(True)
         for mode, text in (
-            (TimeAxisMode.Original, "Original (since section start)"),
+            (TimeAxisMode.Original, "Elapsed since section start"),
             (TimeAxisMode.Elapsed, "Elapsed since file start"),
             (TimeAxisMode.TimeOfDay, "Time of day"),
         ):
@@ -734,7 +742,6 @@ class PlotController(QtCore.QObject):
             self.clear_peaks()
 
         self.signal_curve.setData(y_data)
-        self.pw_main.plotItem.vb.menu.autoRange()  # calling autoRange() on the vb menu ignores the region when switching to base section, not sure why but it works
 
     def set_rate_data(self, y_data: npt.ArrayLike, x_data: npt.ArrayLike | None = None, clear: bool = False) -> None:
         """
@@ -939,11 +946,10 @@ class PlotController(QtCore.QObject):
         """
         return self.pw_main.plotItem.vb.mapped_selection_rect
 
-    @QtCore.Slot()
-    def fit_y_axis(self) -> None:
-        """Rescales both axes of the main plot to the data ("Scale y-axis")."""
-        # TODO: Update implementation so that scaling and panning are independent and correctly communicated to the user
-        # enable = 0.99
-        # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)
-        self.pw_main.getPlotItem().getViewBox().autoRange()
-        # self.pw_main.plotItem.vb.menu.autoRange()
+    # @QtCore.Slot()
+    # def fit_y_axis(self) -> None:
+    #     """Rescales both axes of the main plot to the data ("Scale y-axis")."""
+    #     # enable = 0.99
+    #     # self.pw_main.getPlotItem().getViewBox().enableAutoRange(pg.ViewBox.YAxis, enable=enable)
+    #     self.pw_main.getPlotItem().getViewBox().autoRange()
+    #     # self.pw_main.plotItem.vb.menu.autoRange()
