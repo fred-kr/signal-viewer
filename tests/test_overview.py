@@ -14,7 +14,6 @@ import pytest
 from PySide6 import QtWidgets
 
 from signal_viewer.sv_app import SVApp
-from signal_viewer.sv_config import Config
 from signal_viewer.sv_gui import SVGUI
 from signal_viewer.sv_plots.graphic_items import ScrollingViewBox
 
@@ -79,26 +78,6 @@ def test_the_wheel_on_the_overview_scrolls_like_the_plots(sv_app: SVApp) -> None
     sv_app.plot.pw_overview.getPlotItem().vb.sig_wheel.emit(-2.0)  # two notches towards the user
     step = 2 * ScrollingViewBox.scroll_fraction * 1000
     assert main_x_range(sv_app) == pytest.approx((1000 + step, 2000 + step))
-
-
-def test_the_expanded_state_is_remembered(qapp: QtWidgets.QApplication) -> None:
-    Config.internal.overview_expanded = True
-    app = SVApp()
-    try:
-        assert app.plot.overview_panel.get_expanded()
-        app.plot.overview_panel.collapse()
-        assert Config.internal.overview_expanded is False
-    finally:
-        app.gui.close()
-        app.gui.deleteLater()
-
-    app = SVApp()
-    try:
-        assert not app.plot.overview_panel.get_expanded()
-    finally:
-        app.gui.close()
-        app.gui.deleteLater()
-        Config.internal.overview_expanded = True
 
 
 def test_the_left_axes_line_up(sv_app: SVApp) -> None:

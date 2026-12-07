@@ -1,7 +1,7 @@
 """
 `PlotController`: the pyqtgraph plots of the Graph page. From the top: the signal with its peaks, the double beat
-track (only for a section with a double beat check), the rate or peak spacing, and the collapsible overview of the
-whole section, which repeats the double beat marks along its bottom edge. The first three share the time axis.
+track (only for a section with a double beat check), the rate or peak spacing, and the overview of the whole
+section, which repeats the double beat marks along its bottom edge. The first three share the time axis.
 """
 
 import datetime as dt
@@ -179,7 +179,6 @@ class PlotController(QtCore.QObject):
         if p_rate.vb:
             p_rate.vb.enableAutoRange(ViewBox.YAxis, enable=True)
             p_rate.vb.setAutoVisible(y=False)
-            p_rate.getAxis("top").
 
         for plot_widget in (self.pw_main, self.pw_rate):
             self._add_time_axis_menu(plot_widget)
@@ -431,10 +430,6 @@ class PlotController(QtCore.QObject):
             self.region_selector = None
 
     # --- Overview ----------------------------------------------------------------------------------------------------
-
-    @QtCore.Slot(bool)
-    def _on_overview_expanded_changed(self, expanded: bool) -> None:
-        Config.internal.overview_expanded = expanded
 
     @QtCore.Slot(object, object)
     def _sync_overview_window(self, _vb: object = None, x_range: Sequence[float] | None = None) -> None:
