@@ -17,7 +17,6 @@ import pyqtgraph as pg
 from loguru import logger
 from pyqtgraph.graphicsItems.ViewBox import ViewBox
 from PySide6 import QtCore, QtGui, QtWidgets
-from pyside_widgets import CollapsibleWidget
 
 from signal_viewer.constants import (
     HEIGHT_STEP_COL,
@@ -148,25 +147,16 @@ class PlotController(QtCore.QObject):
         overview_widget = pg.PlotWidget(viewBox=OverviewViewBox())
         overview_widget.setFixedHeight(OVERVIEW_HEIGHT)
         overview_widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
-        overview_panel = CollapsibleWidget(
-            title="Overview", content_widget=overview_widget, expanded=Config.internal.overview_expanded, animated=False
-        )
-        overview_panel.setToolTip(
-            "The whole active section; the shaded window is the span shown in the plots above. With a double beat "
-            "check, the rows along the bottom edge are those of the double beat track."
-        )
-        overview_panel.sig_expanded_changed.connect(self._on_overview_expanded_changed)
 
         widget_layout.addWidget(main_plot_widget)
         widget_layout.addWidget(track_widget)
         widget_layout.addWidget(rate_plot_widget)
-        widget_layout.addWidget(overview_panel)
+        widget_layout.addWidget(overview_widget)
         self._gui.ui.plot_container.setLayout(widget_layout)
         self.pw_main = main_plot_widget
         self.pw_track = track_widget
         self.pw_rate = rate_plot_widget
         self.pw_overview = overview_widget
-        self.overview_panel = overview_panel
 
     def _setup_plot_items(self) -> None:
         p_main = cast(pg.PlotItem, self.pw_main.getPlotItem())
@@ -189,6 +179,7 @@ class PlotController(QtCore.QObject):
         if p_rate.vb:
             p_rate.vb.enableAutoRange(ViewBox.YAxis, enable=True)
             p_rate.vb.setAutoVisible(y=False)
+            p_rate.getAxis("top").
 
         for plot_widget in (self.pw_main, self.pw_rate):
             self._add_time_axis_menu(plot_widget)
