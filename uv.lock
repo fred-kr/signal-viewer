@@ -2165,7 +2165,7 @@ wheels = [
 
 [[package]]
 name = "signal-viewer"
-version = "0.6.1.dev1"
+version = "0.7.0b1"
 source = { editable = "." }
 dependencies = [
     { name = "attrs" },
