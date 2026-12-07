@@ -443,9 +443,13 @@ def test_zoom_buttons_show_while_hovering(sv_app) -> None:
     item.mouseHovering = True
     item.updateButtons()
     assert all(b.isVisible() for b in item.zoom_buttons)
-    a_right = item.autoBtn.pos().x() + item.autoBtn.boundingRect().width()
-    assert item.zoom_in_btn.pos().x() > a_right and item.zoom_out_btn.pos().x() > item.zoom_in_btn.pos().x()
-    assert item.zoom_in_btn.pos().y() == pytest.approx(item.autoBtn.pos().y())
+    a_rect = item.mapRectFromItem(item.autoBtn, item.autoBtn.boundingRect())
+    assert a_rect.width() == pytest.approx(item.zoom_in_btn.boundingRect().width()), "the A button matches the size"
+    assert a_rect.bottom() == pytest.approx(item.size().height()), "the A button stays in the lower left corner"
+    out_bottom = item.zoom_out_btn.pos().y() + item.zoom_out_btn.boundingRect().height()
+    in_bottom = item.zoom_in_btn.pos().y() + item.zoom_in_btn.boundingRect().height()
+    assert out_bottom < a_rect.top() and in_bottom < item.zoom_out_btn.pos().y(), "stacked above it, zoom in on top"
+    assert item.zoom_in_btn.pos().x() == item.zoom_out_btn.pos().x() == pytest.approx(item.autoBtn.pos().x())
 
 
 def test_zoom_buttons_zoom_the_time_axis(sv_app) -> None:
